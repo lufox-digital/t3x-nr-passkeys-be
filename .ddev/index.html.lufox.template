@@ -167,7 +167,7 @@
 
         /* Material Symbols Rounded, filled, weight 400 */
         .icon {
-            font-family: 'Material Symbols Rounded';
+            font-family: 'Material Symbols Rounded', sans-serif;
             font-weight: 400;
             font-style: normal;
             font-variation-settings: 'FILL' 1, 'wght' 400, 'opsz' 24;
