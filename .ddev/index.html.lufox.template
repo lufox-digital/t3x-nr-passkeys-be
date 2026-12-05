@@ -4,13 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{EXTENSION_NAME}} - DDEV Development Environment</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚀</text></svg>">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22289%22%20height%3D%22335%22%20viewBox%3D%2277.3%2053.3%20289.3%20335.4%22%3E%3Cpath%20fill%3D%22%232563EB%22%20d%3D%22M163.4742%2C360.0033l32.4265%2C27.209c1.0806.9067%2C2.4461%2C1.4037%2C3.8567%2C1.4037h44.1891c1.4106%2C0%2C2.7761-.497%2C3.8567-1.4037l112.4702-94.3735c2.1456-1.8003.8725-5.2981-1.9284-5.2981h-111.8068c-1.4106%2C0-2.7761.497-3.8567%2C1.4037l-79.2073%2C66.4626c-1.4289%2C1.1989-1.4289%2C3.3973%2C0%2C4.5963h0Z%22%3E%3C%2Fpath%3E%3Cpath%20fill%3D%22%232563EB%22%20d%3D%22M366.4276%2C56.3897c0-2.5488-2.9774-3.9365-4.9293-2.2974l-111.5565%2C93.6793c-1.0808.9077-2.4471%2C1.4052-3.8585%2C1.4052h-48.4146c-1.4114%2C0-2.7776-.4976-3.8585-1.4052L82.2537%2C54.0923c-1.9519-1.6391-4.9293-.2515-4.9293%2C2.2974v228.5812c0%2C1.7736.7847%2C3.4562%2C2.1433%2C4.5963l57.9059%2C48.5887c1.1152.9359%2C2.7415.9359%2C3.8567%2C0l194.6676-163.345h-.0319l28.486-23.9026c1.3425-1.1264%2C2.0772-2.89%2C2.0752-4.9809l-.0172-17.6837h.0172V56.3898h.0004Z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;500;600;700;800&family=Open+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,1,0&display=swap" rel="stylesheet">
     <style>
         /* ═══════════════════════════════════════════════════════════════
-           NETRESEARCH DDEV LANDING PAGE TEMPLATE
+           LUFOX DDEV LANDING PAGE TEMPLATE
+           Design: Lufox Digital GmbH brand (palette, Manrope / IBM Plex,
+           Material Symbols Rounded, logo files of the Lufox Design System)
            Template Variables:
            - {{EXTENSION_NAME}} : Display name of the extension
            - {{EXTENSION_DESCRIPTION}} : Short description
@@ -28,20 +30,19 @@
            THEME VARIABLES
            ═══════════════════════════════════════ */
         :root {
-            /* Netresearch Brand Colors (constant) */
-            --nr-turquoise: #2F99A4;
-            --nr-turquoise-light: #3db5c2;
-            --nr-turquoise-dark: #247a83;
-            --nr-orange: #FF4D00;
-            --nr-anthracite: #585961;
+            /* Lufox fixed colours */
+            --lx-brand-blue: #2563EB;
+            --lx-brand-blue-hover: #1D4ED8;
+            --lx-brand-blue-light: #60A5FA;
+            --lx-on-blue: #FFFFFF;
 
-            /* Semantic Colors */
-            --color-v12: #22c55e;
-            --color-v12-bg: rgba(34, 197, 94, 0.1);
-            --color-v13: #3b82f6;
-            --color-v13-bg: rgba(59, 130, 246, 0.1);
-            --color-v14: #a855f7;
-            --color-v14-bg: rgba(168, 85, 247, 0.1);
+            /* Semantic Colors (TYPO3 version markers) */
+            --color-v12: #15803d;
+            --color-v12-bg: rgba(34, 197, 94, 0.12);
+            --color-v13: #1d4ed8;
+            --color-v13-bg: rgba(59, 130, 246, 0.12);
+            --color-v14: #7e22ce;
+            --color-v14-bg: rgba(168, 85, 247, 0.12);
 
             /* Spacing */
             --space-xs: 0.25rem;
@@ -52,70 +53,87 @@
             --space-2xl: 3rem;
             --space-3xl: 4rem;
 
+            /* Shape */
+            --radius: 4px;
+
             /* Typography */
-            --font-display: 'Raleway', sans-serif;
-            --font-body: 'Open Sans', sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
+            --font-display: Manrope, "Helvetica Neue", Arial, sans-serif;
+            --font-body: "IBM Plex Sans", system-ui, sans-serif;
+            --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
             /* Transitions */
-            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-            --ease-out-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --ease-roll: cubic-bezier(.7, 0, .2, 1);
             --theme-transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
         }
 
         /* Light Theme (default) */
         :root, [data-theme="light"] {
-            --page-bg: #e8eaed;
-            --header-bg: var(--nr-turquoise);
+            --page-bg: #F5F3EE;
             --card-bg: #FFFFFF;
-            --card-bg-alt: #f7f8f9;
-            --text-primary: #3d3e44;
-            --text-secondary: #6e6f78;
-            --border-color: #CCCDCC;
-            --border-color-light: rgba(0, 0, 0, 0.06);
-            --shadow-color: rgba(0, 0, 0, 0.08);
-            --terminal-bg: #3d3e44;
-            --terminal-text: rgba(255, 255, 255, 0.9);
-            --terminal-comment: rgba(255, 255, 255, 0.6);
-            --footer-bg: var(--nr-anthracite);
-            --footer-text: rgba(255, 255, 255, 0.7);
+            --card-bg-alt: #F5F3EE;
+            --text-primary: #15171C;
+            --text-secondary: #3D4048;
+            --text-subtle: #5F626A;
+            --border-color: #DDDAD2;
+            --border-color-light: rgba(21, 23, 28, 0.08);
+            --focus-ring: #2563EB;
+            --terminal-bg: #15171C;
+            --terminal-text: #F5F3EE;
+            --terminal-comment: #9A9DA4;
+            --footer-bg: #15171C;
+            --footer-text: #C5C7CC;
+            --footer-subtle: #9A9DA4;
+            --logo-light: block;
+            --logo-dark: none;
         }
 
         /* Dark Theme */
         [data-theme="dark"] {
-            --page-bg: #1a1a1a;
-            --header-bg: #252525;
-            --card-bg: #2d2d2d;
-            --card-bg-alt: #252525;
-            --text-primary: #e5e5e5;
-            --text-secondary: #a0a0a0;
-            --border-color: #404040;
-            --border-color-light: rgba(255, 255, 255, 0.06);
-            --shadow-color: rgba(0, 0, 0, 0.3);
-            --terminal-bg: #1a1a1a;
-            --terminal-text: rgba(255, 255, 255, 0.9);
-            --terminal-comment: rgba(255, 255, 255, 0.5);
-            --footer-bg: #1a1a1a;
-            --footer-text: rgba(255, 255, 255, 0.6);
+            --page-bg: #15171C;
+            --card-bg: #1F2228;
+            --card-bg-alt: #15171C;
+            --text-primary: #F5F3EE;
+            --text-secondary: #C5C7CC;
+            --text-subtle: #9A9DA4;
+            --border-color: #3D4048;
+            --border-color-light: rgba(245, 243, 238, 0.08);
+            --focus-ring: #60A5FA;
+            --terminal-bg: #1F2228;
+            --terminal-text: #F5F3EE;
+            --terminal-comment: #9A9DA4;
+            --footer-bg: #15171C;
+            --footer-text: #C5C7CC;
+            --footer-subtle: #9A9DA4;
+            --logo-light: none;
+            --logo-dark: block;
+            --color-v12: #4ade80;
+            --color-v13: #60A5FA;
+            --color-v14: #c084fc;
         }
 
         /* System Theme - follows OS preference */
         @media (prefers-color-scheme: dark) {
             [data-theme="system"] {
-                --page-bg: #1a1a1a;
-                --header-bg: #252525;
-                --card-bg: #2d2d2d;
-                --card-bg-alt: #252525;
-                --text-primary: #e5e5e5;
-                --text-secondary: #a0a0a0;
-                --border-color: #404040;
-                --border-color-light: rgba(255, 255, 255, 0.06);
-                --shadow-color: rgba(0, 0, 0, 0.3);
-                --terminal-bg: #1a1a1a;
-                --terminal-text: rgba(255, 255, 255, 0.9);
-                --terminal-comment: rgba(255, 255, 255, 0.5);
-                --footer-bg: #1a1a1a;
-                --footer-text: rgba(255, 255, 255, 0.6);
+                --page-bg: #15171C;
+                --card-bg: #1F2228;
+                --card-bg-alt: #15171C;
+                --text-primary: #F5F3EE;
+                --text-secondary: #C5C7CC;
+                --text-subtle: #9A9DA4;
+                --border-color: #3D4048;
+                --border-color-light: rgba(245, 243, 238, 0.08);
+                --focus-ring: #60A5FA;
+                --terminal-bg: #1F2228;
+                --terminal-text: #F5F3EE;
+                --terminal-comment: #9A9DA4;
+                --footer-bg: #15171C;
+                --footer-text: #C5C7CC;
+                --footer-subtle: #9A9DA4;
+                --logo-light: none;
+                --logo-dark: block;
+                --color-v12: #4ade80;
+                --color-v13: #60A5FA;
+                --color-v14: #c084fc;
             }
         }
 
@@ -132,18 +150,36 @@
 
         /* Focus States for Accessibility */
         :focus-visible {
-            outline: 2px solid var(--nr-turquoise);
-            outline-offset: 2px;
+            outline: 2px solid var(--focus-ring);
+            outline-offset: 3px;
         }
 
         body {
             font-family: var(--font-body);
+            font-size: 16px;
             color: var(--text-primary);
             background: var(--page-bg);
             line-height: 1.6;
             min-height: 100vh;
             overflow-x: hidden;
             transition: var(--theme-transition);
+        }
+
+        /* Material Symbols Rounded, filled, weight 400 */
+        .icon {
+            font-family: 'Material Symbols Rounded', sans-serif;
+            font-weight: 400;
+            font-style: normal;
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'opsz' 24;
+            font-size: 24px;
+            line-height: 1;
+            letter-spacing: normal;
+            text-transform: none;
+            white-space: nowrap;
+            direction: ltr;
+            font-feature-settings: 'liga';
+            -webkit-font-smoothing: antialiased;
+            color: currentColor;
         }
 
         /* Main Container */
@@ -156,8 +192,7 @@
         /* Main Card Container */
         .main-card {
             background: var(--card-bg);
-            border-radius: 16px;
-            box-shadow: 0 4px 24px var(--shadow-color);
+            border-radius: var(--radius);
             overflow: hidden;
             transition: var(--theme-transition);
         }
@@ -166,47 +201,40 @@
            THEME SWITCHER
            ═══════════════════════════════════════ */
         .theme-switcher {
-            position: absolute;
-            top: var(--space-lg);
-            right: var(--space-lg);
             display: flex;
             align-items: center;
             gap: var(--space-xs);
             background: var(--card-bg-alt);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: var(--radius);
             padding: 4px;
-            z-index: 10;
         }
 
         .theme-btn {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 32px;
-            height: 32px;
+            width: 36px;
+            height: 36px;
             border: none;
             background: transparent;
-            border-radius: 6px;
+            border-radius: var(--radius);
             cursor: pointer;
             color: var(--text-secondary);
-            font-size: 1rem;
-            transition: all 0.2s ease;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .theme-btn .icon {
+            font-size: 20px;
         }
 
         .theme-btn:hover {
-            background: var(--border-color);
+            background: var(--border-color-light);
             color: var(--text-primary);
         }
 
         .theme-btn.active {
-            background: var(--nr-turquoise);
-            color: white;
-        }
-
-        .theme-btn svg {
-            width: 18px;
-            height: 18px;
+            background: var(--lx-brand-blue);
+            color: var(--lx-on-blue);
         }
 
         /* ═══════════════════════════════════════
@@ -214,28 +242,36 @@
            ═══════════════════════════════════════ */
         .header {
             position: relative;
-            padding: var(--space-3xl) var(--space-2xl) var(--space-2xl);
+            padding: var(--space-xl) var(--space-2xl) var(--space-2xl);
             background: var(--card-bg);
-            border-bottom: 1px solid var(--border-color);
-            border-top: 4px solid var(--nr-turquoise);
+            border-bottom: 1px solid var(--border-color-light);
             transition: var(--theme-transition);
         }
 
-        .header-content {
+        .header-bar {
             display: flex;
-            align-items: flex-start;
-            gap: var(--space-xl);
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-lg);
+            margin-bottom: var(--space-2xl);
         }
 
         .logo-container {
             flex-shrink: 0;
-            width: 80px;
-            height: 80px;
+            height: 32px;
         }
 
-        .logo-container svg {
-            width: 100%;
-            height: 100%;
+        .logo {
+            height: 32px;
+            width: auto;
+        }
+
+        .logo--light {
+            display: var(--logo-light);
+        }
+
+        .logo--dark {
+            display: var(--logo-dark);
         }
 
         .header-text {
@@ -244,62 +280,33 @@
 
         .header-title {
             font-family: var(--font-display);
-            font-size: clamp(1.75rem, 4vw, 2.5rem);
-            font-weight: 700;
+            font-size: clamp(38px, 4.6vw, 64px);
+            font-weight: 800;
             color: var(--text-primary);
-            letter-spacing: -0.02em;
-            line-height: 1.2;
-            margin-bottom: var(--space-sm);
+            letter-spacing: -0.03em;
+            line-height: 1.12;
+            margin-bottom: var(--space-md);
         }
 
         .header-description {
-            font-size: 1.1rem;
+            font-size: clamp(18px, 1.6vw, 21px);
+            font-weight: 500;
+            line-height: 1.55;
             color: var(--text-secondary);
-            margin-bottom: var(--space-sm);
-            max-width: 600px;
+            margin-bottom: var(--space-md);
+            max-width: 68ch;
         }
 
         .header-package {
             display: inline-block;
-            font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
-            font-size: 0.9rem;
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 500;
             color: var(--text-secondary);
-            background: var(--page-bg);
+            background: var(--card-bg-alt);
             padding: var(--space-xs) var(--space-md);
-            border-radius: var(--radius-sm);
-            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
             margin-bottom: var(--space-lg);
-        }
-
-        .badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: var(--space-sm);
-        }
-
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: var(--space-xs);
-            padding: var(--space-xs) var(--space-md);
-            background: var(--nr-turquoise);
-            color: white;
-            font-family: var(--font-display);
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            border-radius: 100px;
-        }
-
-        .badge--secondary {
-            background: var(--nr-anthracite);
-        }
-
-        .badge--outline {
-            background: transparent;
-            border: 1.5px solid var(--nr-turquoise);
-            color: var(--nr-turquoise);
         }
 
         /* Git Info */
@@ -317,34 +324,35 @@
             display: flex;
             align-items: center;
             gap: var(--space-sm);
-            font-size: 0.85rem;
+            font-size: 16px;
             color: var(--text-secondary);
         }
 
         .git-branch {
             display: inline-flex;
             padding: var(--space-xs) var(--space-sm);
-            background: var(--nr-turquoise);
-            color: white;
+            background: var(--lx-brand-blue);
+            color: var(--lx-on-blue);
             font-family: var(--font-mono);
-            font-size: 0.75rem;
+            font-size: 16px;
             font-weight: 500;
-            border-radius: 4px;
+            line-height: 1.25;
+            border-radius: var(--radius);
         }
 
         .git-commit {
             font-family: var(--font-mono);
-            font-size: 0.8rem;
-            color: var(--nr-turquoise);
-            background: rgba(47, 153, 164, 0.15);
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-primary);
+            background: var(--card-bg-alt);
             padding: 2px 8px;
-            border-radius: 4px;
+            border-radius: var(--radius);
         }
 
         .git-commit-msg {
-            font-size: 0.8rem;
+            font-size: 16px;
             color: var(--text-secondary);
-            font-style: italic;
             max-width: 300px;
             white-space: nowrap;
             overflow: hidden;
@@ -356,22 +364,22 @@
             align-items: center;
             gap: var(--space-xs);
             padding: var(--space-xs) var(--space-sm);
-            background: var(--nr-turquoise);
-            color: white;
-            font-family: var(--font-display);
-            font-size: 0.75rem;
+            background: var(--lx-brand-blue);
+            color: var(--lx-on-blue);
+            font-family: var(--font-body);
+            font-size: 16px;
             font-weight: 600;
             text-decoration: none;
-            border-radius: 6px;
-            transition: all 0.2s ease;
+            border-radius: var(--radius);
+            transition: background-color 0.45s var(--ease-roll);
         }
 
         .pr-link:hover {
-            background: var(--nr-turquoise-dark);
+            background: var(--lx-brand-blue-hover);
         }
 
         .pr-title {
-            font-size: 0.8rem;
+            font-size: 16px;
             color: var(--text-secondary);
             max-width: 250px;
             white-space: nowrap;
@@ -384,10 +392,12 @@
            ═══════════════════════════════════════ */
         .content {
             padding: var(--space-2xl);
+            background: var(--page-bg);
+            transition: var(--theme-transition);
         }
 
         .section {
-            margin-bottom: var(--space-2xl);
+            margin-bottom: var(--space-3xl);
         }
 
         .section:last-child {
@@ -395,27 +405,38 @@
         }
 
         .section-header {
-            display: flex;
-            align-items: center;
-            gap: var(--space-md);
             margin-bottom: var(--space-lg);
         }
 
-        .section-icon {
-            width: 32px;
-            height: 32px;
+        /* Eyebrow above every H2 */
+        .section-eyebrow {
             display: flex;
             align-items: center;
-            justify-content: center;
-            background: rgba(47, 153, 164, 0.15);
-            border-radius: 8px;
-            font-size: 1rem;
+            gap: var(--space-sm);
+            margin-bottom: 14px;
+            font-family: var(--font-display);
+            font-size: clamp(20px, 1.8vw, 24px);
+            font-weight: 700;
+            line-height: 1.2;
+            letter-spacing: -0.005em;
+            color: var(--text-primary);
+        }
+
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
         }
 
         .section-title {
             font-family: var(--font-display);
-            font-size: 1.25rem;
-            font-weight: 700;
+            font-size: clamp(26px, 2.8vw, 38px);
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.025em;
             color: var(--text-primary);
         }
 
@@ -425,25 +446,23 @@
         .instances-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: var(--space-lg);
+            gap: var(--space-md);
         }
 
         .instance-card {
             background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
+            border-radius: var(--radius);
             padding: var(--space-xl);
-            transition: all 0.3s ease;
+            transition: box-shadow 0.2s ease, background-color 0.3s ease;
         }
 
         .instance-card:hover {
-            border-color: var(--nr-turquoise);
-            box-shadow: 0 8px 24px var(--shadow-color);
+            box-shadow: inset 0 0 0 2px var(--lx-brand-blue);
         }
 
-        .instance-card--v12 { --card-accent: var(--color-v12); }
-        .instance-card--v13 { --card-accent: var(--color-v13); }
-        .instance-card--v14 { --card-accent: var(--color-v14); }
+        .instance-card--v12 { --card-accent: var(--color-v12); --card-accent-bg: var(--color-v12-bg); }
+        .instance-card--v13 { --card-accent: var(--color-v13); --card-accent-bg: var(--color-v13-bg); }
+        .instance-card--v14 { --card-accent: var(--color-v14); --card-accent-bg: var(--color-v14-bg); }
 
         .instance-header {
             display: flex;
@@ -454,31 +473,32 @@
 
         .instance-version {
             font-family: var(--font-display);
-            font-size: 1.125rem;
+            font-size: clamp(22px, 2vw, 28px);
             font-weight: 700;
+            letter-spacing: -0.015em;
             color: var(--text-primary);
         }
 
         .instance-badge {
             padding: var(--space-xs) var(--space-sm);
-            background: var(--color-v12-bg);
-            color: var(--card-accent, var(--nr-turquoise));
-            font-family: var(--font-mono);
-            font-size: 0.7rem;
+            background: var(--card-accent-bg, var(--card-bg-alt));
+            color: var(--card-accent, var(--text-primary));
+            font-family: var(--font-body);
+            font-size: 16px;
             font-weight: 500;
-            border-radius: 6px;
-            text-transform: uppercase;
+            line-height: 1;
+            border-radius: var(--radius);
         }
 
         .instance-description {
-            font-size: 0.9rem;
+            font-size: 16px;
             color: var(--text-secondary);
             margin-bottom: var(--space-lg);
         }
 
         .instance-links {
             display: flex;
-            gap: var(--space-sm);
+            gap: 12px;
         }
 
         .instance-link {
@@ -486,43 +506,44 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: var(--space-sm) var(--space-md);
-            font-family: var(--font-display);
-            font-size: 0.85rem;
+            padding: 12px var(--space-md);
+            font-family: var(--font-body);
+            font-size: 16px;
             font-weight: 600;
+            line-height: 1.25;
             text-decoration: none;
-            border-radius: 8px;
-            transition: all 0.2s ease;
+            border-radius: var(--radius);
+            transition: background-color 0.45s var(--ease-roll), color 0.45s var(--ease-roll);
         }
 
         .instance-link--primary {
-            background: var(--nr-turquoise);
-            color: white;
+            background: var(--lx-brand-blue);
+            color: var(--lx-on-blue);
         }
 
         .instance-link--primary:hover {
-            background: var(--nr-turquoise-dark);
+            background: var(--lx-brand-blue-hover);
         }
 
         .instance-link--secondary {
             background: transparent;
-            color: var(--nr-turquoise);
-            border: 1.5px solid var(--nr-turquoise);
+            color: var(--text-primary);
+            font-weight: 500;
+            box-shadow: inset 0 0 0 1.5px var(--text-primary);
         }
 
         .instance-link--secondary:hover {
-            background: var(--nr-turquoise);
-            color: white;
+            background: var(--text-primary);
+            color: var(--card-bg);
         }
 
         /* ═══════════════════════════════════════
            CREDENTIALS BOX
            ═══════════════════════════════════════ */
         .credentials-box {
-            background: var(--card-bg-alt);
-            border: 1px solid var(--border-color);
-            border-left: 4px solid var(--nr-orange);
-            border-radius: 12px;
+            background: var(--card-bg);
+            border-left: 4px solid var(--lx-brand-blue);
+            border-radius: var(--radius);
             padding: var(--space-lg);
             transition: var(--theme-transition);
         }
@@ -536,14 +557,15 @@
 
         .credentials-title {
             font-family: var(--font-display);
-            font-size: 1rem;
+            font-size: clamp(22px, 2vw, 28px);
             font-weight: 700;
+            letter-spacing: -0.015em;
             color: var(--text-primary);
         }
 
         .credentials-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
             gap: var(--space-lg);
         }
 
@@ -554,28 +576,26 @@
         }
 
         .credential-label {
-            font-size: 0.75rem;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-subtle);
         }
 
         .credential-value {
             font-family: var(--font-mono);
-            font-size: 0.95rem;
+            font-size: 16px;
             font-weight: 500;
             color: var(--text-primary);
-            background: var(--card-bg);
+            background: var(--card-bg-alt);
             padding: var(--space-sm) var(--space-md);
-            border-radius: 6px;
-            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
             user-select: all;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: box-shadow 0.2s ease;
         }
 
         .credential-value:hover {
-            border-color: var(--nr-turquoise);
+            box-shadow: inset 0 0 0 2px var(--lx-brand-blue);
         }
 
         /* ═══════════════════════════════════════
@@ -583,7 +603,7 @@
            ═══════════════════════════════════════ */
         .tools-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: var(--space-md);
         }
 
@@ -592,17 +612,15 @@
             align-items: center;
             gap: var(--space-md);
             padding: var(--space-lg);
-            background: var(--card-bg-alt);
-            border: 1px solid transparent;
-            border-radius: 12px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
             text-decoration: none;
             color: inherit;
-            transition: all 0.2s ease;
+            transition: box-shadow 0.2s ease, background-color 0.3s ease;
         }
 
         .tool-card:hover {
-            background: var(--card-bg);
-            border-color: var(--nr-turquoise);
+            box-shadow: inset 0 0 0 2px var(--lx-brand-blue);
         }
 
         .tool-icon {
@@ -611,10 +629,13 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: var(--card-bg);
-            border-radius: 10px;
-            font-size: 1.25rem;
+            color: var(--text-primary);
             flex-shrink: 0;
+        }
+
+        .tool-icon .icon {
+            font-size: 32px;
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'opsz' 40;
         }
 
         .tool-info {
@@ -624,13 +645,13 @@
 
         .tool-name {
             font-family: var(--font-display);
-            font-size: 0.95rem;
-            font-weight: 600;
+            font-size: 18px;
+            font-weight: 700;
             color: var(--text-primary);
         }
 
         .tool-description {
-            font-size: 0.8rem;
+            font-size: 16px;
             color: var(--text-secondary);
         }
 
@@ -639,27 +660,26 @@
            ═══════════════════════════════════════ */
         .commands-terminal {
             background: var(--terminal-bg);
-            border-radius: 12px;
+            border-radius: var(--radius);
             overflow: hidden;
             transition: var(--theme-transition);
         }
 
         .terminal-header {
             padding: var(--space-sm) var(--space-lg);
-            background: rgba(0, 0, 0, 0.2);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(245, 243, 238, 0.08);
         }
 
         .terminal-title {
             font-family: var(--font-mono);
-            font-size: 0.75rem;
-            color: rgba(255, 255, 255, 0.5);
+            font-size: 16px;
+            color: var(--terminal-comment);
         }
 
         .terminal-body {
             padding: var(--space-lg);
             font-family: var(--font-mono);
-            font-size: 0.85rem;
+            font-size: 16px;
             line-height: 1.8;
         }
 
@@ -667,7 +687,7 @@
             display: flex;
             gap: var(--space-sm);
             padding: var(--space-sm) 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(245, 243, 238, 0.04);
         }
 
         .command-line:last-child {
@@ -675,7 +695,7 @@
         }
 
         .command-prompt {
-            color: var(--nr-turquoise-light);
+            color: var(--lx-brand-blue-light);
             user-select: none;
         }
 
@@ -686,63 +706,90 @@
 
         .command-comment {
             color: var(--terminal-comment);
-            font-style: italic;
         }
 
         /* ═══════════════════════════════════════
-           FOOTER
+           FOOTER (dark surface)
            ═══════════════════════════════════════ */
         .footer {
-            padding: var(--space-xl) var(--space-2xl);
+            padding: var(--space-2xl);
             background: var(--footer-bg);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-lg);
+            transition: var(--theme-transition);
+        }
+
+        .footer-logo {
+            height: 24px;
+            width: auto;
+            align-self: flex-start;
+        }
+
+        .footer-row {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: var(--space-md);
-            transition: var(--theme-transition);
-        }
-
-        .footer-brand {
-            display: flex;
-            align-items: center;
-            gap: var(--space-sm);
-        }
-
-        .footer-logo {
-            width: 32px;
-            height: 32px;
-            opacity: 0.9;
         }
 
         .footer-text {
-            font-size: 0.85rem;
+            font-size: 16px;
             color: var(--footer-text);
         }
 
         .footer-link {
-            color: var(--nr-turquoise-light);
+            color: #FFFFFF;
             text-decoration: none;
             font-weight: 500;
         }
 
         .footer-link:hover {
-            color: white;
+            color: var(--lx-brand-blue-light);
+        }
+
+        .footer-legal {
+            display: flex;
+            gap: var(--space-lg);
+        }
+
+        .footer-legal a {
+            font-size: 16px;
+            color: var(--footer-subtle);
+            text-decoration: none;
+        }
+
+        .footer-legal a:hover {
+            color: var(--lx-brand-blue-light);
         }
 
         .footer-meta {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: var(--space-md);
-            font-size: 0.8rem;
-            color: var(--footer-text);
+            font-family: var(--font-mono);
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--footer-subtle);
         }
 
         .footer-divider {
             width: 4px;
             height: 4px;
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(245, 243, 238, 0.2);
             border-radius: 50%;
+        }
+
+        /* ═══════════════════════════════════════
+           MOTION
+           ═══════════════════════════════════════ */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition: none !important;
+                scroll-behavior: auto !important;
+            }
         }
 
         /* ═══════════════════════════════════════
@@ -754,35 +801,16 @@
             }
 
             .header {
-                padding: var(--space-xl) var(--space-lg);
-            }
-
-            .header-content {
-                flex-direction: column;
-                align-items: center;
-                text-align: center;
-            }
-
-            .badges {
-                justify-content: center;
+                padding: var(--space-lg);
             }
 
             .git-info {
                 flex-direction: column;
-                align-items: center;
-                text-align: center;
-            }
-
-            .theme-switcher {
-                position: relative;
-                top: 0;
-                right: 0;
-                margin-bottom: var(--space-lg);
-                align-self: center;
+                align-items: flex-start;
             }
 
             .content {
-                padding: var(--space-lg);
+                padding: var(--space-lg) var(--space-md);
             }
 
             .instances-grid,
@@ -792,12 +820,12 @@
             }
 
             .footer {
-                flex-direction: column;
-                text-align: center;
+                padding: var(--space-xl) var(--space-lg);
             }
 
             .footer-meta {
                 flex-direction: column;
+                align-items: flex-start;
                 gap: var(--space-xs);
             }
 
@@ -811,10 +839,6 @@
                 flex-direction: column;
             }
 
-            .terminal-body {
-                font-size: 0.75rem;
-            }
-
             .command-comment {
                 display: none;
             }
@@ -824,10 +848,6 @@
         @media print {
             body {
                 background: white;
-            }
-
-            .main-card {
-                box-shadow: none;
             }
 
             .theme-switcher {
@@ -843,38 +863,28 @@
                  HEADER
                  ═══════════════════════════════════════ -->
             <header class="header">
-                <!-- Theme Switcher -->
-                <div class="theme-switcher" role="group" aria-label="Theme selection">
-                    <button class="theme-btn" data-theme="light" title="Light mode" aria-label="Light mode">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <circle cx="12" cy="12" r="5"/>
-                            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
-                        </svg>
-                    </button>
-                    <button class="theme-btn" data-theme="system" title="System preference" aria-label="System preference">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="2" y="3" width="20" height="14" rx="2"/>
-                            <path d="M8 21h8M12 17v4"/>
-                        </svg>
-                    </button>
-                    <button class="theme-btn" data-theme="dark" title="Dark mode" aria-label="Dark mode">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                        </svg>
-                    </button>
+                <div class="header-bar">
+                    <div class="logo-container">
+                        <!-- Lufox logo files: lufox_horizontal_schwarz-blau.svg (light), lufox_horizontal_blau-weiss.svg (dark) -->
+                        <svg class="logo logo--light" role="img" aria-label="Lufox Digital GmbH" xmlns="http://www.w3.org/2000/svg" width="1340" height="335" viewBox="134.3 94.6 1340.4 335.4"><path fill="#000000" d="M220.4742,401.2969l32.4265,27.209c1.0806.9067,2.4461,1.4037,3.8567,1.4037h44.1891c1.4106,0,2.7761-.497,3.8567-1.4037l112.4702-94.3735c2.1456-1.8003.8725-5.2981-1.9284-5.2981h-111.8068c-1.4106,0-2.7761.497-3.8567,1.4037l-79.2073,66.4626c-1.4289,1.1989-1.4289,3.3973,0,4.5963h0Z"></path><path fill="#2563EB" d="M423.4276,97.6833c0-2.5488-2.9774-3.9365-4.9293-2.2974l-111.5565,93.6793c-1.0808.9077-2.4471,1.4052-3.8585,1.4052h-48.4146c-1.4114,0-2.7776-.4976-3.8585-1.4052l-111.5565-93.6793c-1.9519-1.6391-4.9293-.2515-4.9293,2.2974v228.5812c0,1.7736.7847,3.4562,2.1433,4.5963l57.9059,48.5887c1.1152.9359,2.7415.9359,3.8567,0l194.6676-163.345h-.0319l28.486-23.9026c1.3425-1.1264,2.0772-2.89,2.0752-4.9809l-.0172-17.6837h.0172v-71.854h.0004,0Z"></path><path fill="#000000" d="M557.3377,398.7805V132.1619h50.361v219.5899h114.7947v47.0287h-165.1559.0002Z"></path><path fill="#000000" d="M818.4426,399.3166c-15.0308,0-27.2824-2.5822-36.7484-7.7412-9.4708-5.1578-16.8384-11.6996-22.103-19.6204-5.268-7.9197-9.0263-16.1699-11.2731-24.7509-2.2499-8.5784-3.6119-16.4083-4.0832-23.4905-.4744-7.0798-.7101-12.2401-.7101-15.4805v-109.0837h48.9995v91.803c0,4.4416.2363,10.1117.7089,17.0111.4727,6.9019,1.9545,13.8319,4.4383,20.7906,2.4862,6.9612,6.5394,12.7805,12.1616,17.4603,5.6197,4.68,13.5821,7.0197,23.8792,7.0197,4.1403,0,8.5787-.6576,13.3144-1.9792,4.7313-1.3192,9.1695-3.8711,13.315-7.6513,4.1403-3.7802,7.5437-9.3597,10.2071-16.7403s3.994-17.069,3.994-29.0702l27.6958,13.3201c0,15.362-3.0796,29.7622-9.231,43.2015-6.1566,13.4407-15.4185,24.3004-27.7858,32.5808-12.3672,8.2802-27.9597,12.421-46.779,12.421v.0004h-.0002v-.0003h0ZM880.5786,399.2774v-66.1793h-6.0359v-133.4662h48.6444v199.6454h-42.6085Z"></path><path fill="#000000" d="M955.7965,239.0457v-38.8814h128.1254v38.8814h-128.1254ZM989.9674,398.7805v-195.6664c0-4.9697.1198-10.6071.3643-16.912.2408-6.3022,1.2418-12.667,3.0005-19.0943,1.7561-6.4239,5.0001-12.2429,9.7277-17.4573,6.0617-6.7877,12.6387-11.4245,19.7316-13.9107,7.0916-2.4837,13.97-3.8189,20.6393-4.0009,6.6653-.1816,12.3652-.273,17.093-.273h24.3672v40.0066h-22.5481c-7.7596,0-13.5201,1.9719-17.2758,5.9103-3.7596,3.9404-5.6379,8.6372-5.6379,14.093v207.3046h-49.4619Z"></path><path fill="#000000" d="M1185.7528,399.1749c-18.4122,0-34.5631-4.2092-48.4554-12.6227-13.8934-8.4146-24.7107-20.0291-32.4452-34.8444-7.7385-14.8117-11.6064-31.8438-11.6064-51.0972,0-19.4806,3.9525-36.6295,11.8601-51.4443,7.9052-14.8117,18.8069-26.3704,32.6991-34.6706,13.8934-8.3002,29.8752-12.4506,47.948-12.4506,18.4097,0,34.5902,4.2099,48.5411,12.6232,13.9486,8.4166,24.8208,20.0323,32.6144,34.8439,7.7936,14.8148,11.691,31.8474,11.691,51.0984,0,19.3673-3.9268,36.4581-11.7756,51.271-7.8512,14.8141-18.7505,26.3999-32.6991,34.757-13.951,8.3572-30.0739,12.5363-48.3719,12.5363h0ZM1185.7528,355.2527c14.7955,0,25.8381-5.1011,33.123-15.3033s10.9287-23.314,10.9287-39.339c0-16.6004-3.7014-29.8559-11.0978-39.7724-7.3989-9.9132-18.3829-14.8711-32.954-14.8711-10.0535,0-18.2982,2.3073-24.7365,6.9168-6.438,4.6127-11.2106,11.0102-14.3162,19.1948-3.1082,8.1864-4.6597,17.6974-4.6597,28.5319,0,16.7168,3.699,30.0012,11.0978,39.8581,7.3966,9.8557,18.2688,14.7842,32.6144,14.7842h.0002-.0001Z"></path><path fill="#000000" d="M1276.3661,398.7805l70.4316-100.4114-68.9718-98.2048h58.3899l39.4117,58.8492,38.6832-58.8492h58.3899l-68.9731,98.205,70.7974,100.4114h-58.3885l-40.5087-61.0568-40.8717,61.0568h-58.3899v-.0002Z"></path></svg>
+                        <svg class="logo logo--dark" role="img" aria-label="Lufox Digital GmbH" xmlns="http://www.w3.org/2000/svg" width="1340" height="335" viewBox="134.3 94.6 1340.4 335.4"><path fill="#FFFFFF" d="M220.4742,401.2969l32.4265,27.209c1.0806.9067,2.4461,1.4037,3.8567,1.4037h44.1891c1.4106,0,2.7761-.497,3.8567-1.4037l112.4702-94.3735c2.1456-1.8003.8725-5.2981-1.9284-5.2981h-111.8068c-1.4106,0-2.7761.497-3.8567,1.4037l-79.2073,66.4626c-1.4289,1.1989-1.4289,3.3973,0,4.5963h0Z"></path><path fill="#2563EB" d="M423.4276,97.6833c0-2.5488-2.9774-3.9365-4.9293-2.2974l-111.5565,93.6793c-1.0808.9077-2.4471,1.4052-3.8585,1.4052h-48.4146c-1.4114,0-2.7776-.4976-3.8585-1.4052l-111.5565-93.6793c-1.9519-1.6391-4.9293-.2515-4.9293,2.2974v228.5812c0,1.7736.7847,3.4562,2.1433,4.5963l57.9059,48.5887c1.1152.9359,2.7415.9359,3.8567,0l194.6676-163.345h-.0319l28.486-23.9026c1.3425-1.1264,2.0772-2.89,2.0752-4.9809l-.0172-17.6837h.0172v-71.854h.0004Z"></path><path fill="#FFFFFF" d="M557.3377,398.7805V132.1619h50.361v219.5899h114.7947v47.0287h-165.1559.0002Z"></path><path fill="#FFFFFF" d="M818.4426,399.3166c-15.0308,0-27.2824-2.5822-36.7484-7.7412-9.4708-5.1578-16.8384-11.6996-22.103-19.6204-5.268-7.9197-9.0263-16.1699-11.2731-24.7509-2.2499-8.5784-3.6119-16.4083-4.0832-23.4905-.4744-7.0798-.7101-12.2401-.7101-15.4805v-109.0837h48.9995v91.803c0,4.4416.2363,10.1117.7089,17.0111.4727,6.9019,1.9545,13.8319,4.4383,20.7906,2.4862,6.9612,6.5394,12.7805,12.1616,17.4603,5.6197,4.68,13.5821,7.0197,23.8792,7.0197,4.1403,0,8.5787-.6576,13.3144-1.9792,4.7313-1.3192,9.1695-3.8711,13.315-7.6513,4.1403-3.7802,7.5437-9.3597,10.2071-16.7403s3.994-17.069,3.994-29.0702l27.6958,13.3201c0,15.362-3.0796,29.7622-9.231,43.2015-6.1566,13.4407-15.4185,24.3004-27.7858,32.5808-12.3672,8.2802-27.9597,12.421-46.779,12.421v.0004h-.0002v-.0003ZM880.5786,399.2774v-66.1793h-6.0359v-133.4662h48.6444v199.6454h-42.6085Z"></path><path fill="#FFFFFF" d="M955.7965,239.0457v-38.8814h128.1254v38.8814h-128.1254ZM989.9674,398.7805v-195.6664c0-4.9697.1198-10.6071.3643-16.912.2408-6.3022,1.2418-12.667,3.0005-19.0943,1.7561-6.4239,5.0001-12.2429,9.7277-17.4573,6.0617-6.7877,12.6387-11.4245,19.7316-13.9107,7.0916-2.4837,13.97-3.8189,20.6393-4.0009,6.6653-.1816,12.3652-.273,17.093-.273h24.3672v40.0066h-22.5481c-7.7596,0-13.5201,1.9719-17.2758,5.9103-3.7596,3.9404-5.6379,8.6372-5.6379,14.093v207.3046h-49.4619Z"></path><path fill="#FFFFFF" d="M1185.7528,399.1749c-18.4122,0-34.5631-4.2092-48.4554-12.6227-13.8934-8.4146-24.7107-20.0291-32.4452-34.8444-7.7385-14.8117-11.6064-31.8438-11.6064-51.0972,0-19.4806,3.9525-36.6295,11.8601-51.4443,7.9052-14.8117,18.8069-26.3704,32.6991-34.6706,13.8934-8.3002,29.8752-12.4506,47.948-12.4506,18.4097,0,34.5902,4.2099,48.5411,12.6232,13.9486,8.4166,24.8208,20.0323,32.6144,34.8439,7.7936,14.8148,11.691,31.8474,11.691,51.0984,0,19.3673-3.9268,36.4581-11.7756,51.271-7.8512,14.8141-18.7505,26.3999-32.6991,34.757-13.951,8.3572-30.0739,12.5363-48.3719,12.5363h0ZM1185.7528,355.2527c14.7955,0,25.8381-5.1011,33.123-15.3033s10.9287-23.314,10.9287-39.339c0-16.6004-3.7014-29.8559-11.0978-39.7724-7.3989-9.9132-18.3829-14.8711-32.954-14.8711-10.0535,0-18.2982,2.3073-24.7365,6.9168-6.438,4.6127-11.2106,11.0102-14.3162,19.1948-3.1082,8.1864-4.6597,17.6974-4.6597,28.5319,0,16.7168,3.699,30.0012,11.0978,39.8581,7.3966,9.8557,18.2688,14.7842,32.6144,14.7842h.0002-.0001Z"></path><path fill="#FFFFFF" d="M1276.3661,398.7805l70.4316-100.4114-68.9718-98.2048h58.3899l39.4117,58.8492,38.6832-58.8492h58.3899l-68.9731,98.205,70.7974,100.4114h-58.3885l-40.5087-61.0568-40.8717,61.0568h-58.3899v-.0002Z"></path></svg>
+                    </div>
+
+                    <!-- Theme Switcher -->
+                    <div class="theme-switcher" role="group" aria-label="Theme selection">
+                        <button class="theme-btn" data-theme="light" title="Light mode" aria-label="Light mode">
+                            <span class="icon" aria-hidden="true">light_mode</span>
+                        </button>
+                        <button class="theme-btn" data-theme="system" title="System preference" aria-label="System preference">
+                            <span class="icon" aria-hidden="true">computer</span>
+                        </button>
+                        <button class="theme-btn" data-theme="dark" title="Dark mode" aria-label="Dark mode">
+                            <span class="icon" aria-hidden="true">dark_mode</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="header-content">
-                    <div class="logo-container">
-                        <!-- Netresearch Official Logo SVG -->
-                        <svg viewBox="-75 -75 440 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Netresearch Logo">
-                            <title>Lufox Digital GmbH</title>
-                            <g>
-                                <path fill="#2999a4" d="M209.6,0V31.62h32.77a26.38,26.38,0,0,1,26.44,26.43V242a26.38,26.38,0,0,1-26.44,26.44H209.6V300h47.93a42.77,42.77,0,0,0,42.86-42.86V42.89A42.76,42.76,0,0,0,257.53,0ZM43.25,0A42.76,42.76,0,0,0,.39,42.89V257.18A42.76,42.76,0,0,0,43.25,300H91.18V268.46H58.4A26.38,26.38,0,0,1,32,242v-184A26.37,26.37,0,0,1,58.4,31.62H91.18V0Z" transform="translate(-0.39 -0.04)"/>
-                                <path fill="#595a62" d="M221.44,120.41c0-34.48-13.94-57.82-48.93-57.82-26.62,0-48.54,7.74-64.17,26.56l-.7-22.06-28.31.06V232.94h31.59V124.69c7.14-18.38,32.14-34.8,53-34.5,27.38.4,25.2,26.24,26,45.81v96.94h31.58" transform="translate(-0.39 -0.04)"/>
-                            </g>
-                        </svg>
-                    </div>
                     <div class="header-text">
                         <h1 class="header-title">{{EXTENSION_NAME}}</h1>
                         <p class="header-description">{{EXTENSION_DESCRIPTION}}</p>
@@ -883,11 +893,11 @@
                         <!-- Git & PR Info -->
                         <div class="git-info">
                             <div class="git-item">
-                                <span>🌿</span>
+                                <span class="icon" aria-hidden="true">fork_right</span>
                                 <span class="git-branch">{{GIT_BRANCH}}</span>
                             </div>
                             <div class="git-item">
-                                <span>📝</span>
+                                <span class="icon" aria-hidden="true">commit</span>
                                 <span class="git-commit">{{GIT_COMMIT_SHORT}}</span>
                                 <span class="git-commit-msg">{{GIT_COMMIT_MSG}}</span>
                             </div>
@@ -895,7 +905,7 @@
                             <!-- BEGIN_PR_INFO -->
                             <div class="git-item">
                                 <a href="{{PR_URL}}" target="_blank" rel="noopener" class="pr-link">
-                                    🔀 PR #{{PR_NUMBER}}
+                                    <span class="icon" aria-hidden="true">merge</span> PR #{{PR_NUMBER}}
                                 </a>
                                 <span class="pr-title">{{PR_TITLE}}</span>
                             </div>
@@ -911,8 +921,10 @@
                      ═══════════════════════════════════════ -->
                 <section class="section">
                     <div class="section-header">
-                        <div class="section-icon">🚀</div>
-                        <h2 class="section-title">TYPO3 Instances</h2>
+                        <h2>
+                            <span class="section-eyebrow"><span class="icon" aria-hidden="true">rocket_launch</span>Environments<span class="visually-hidden">:</span></span>
+                            <span class="section-title">TYPO3 Instances</span>
+                        </h2>
                     </div>
                     <div class="instances-grid">
                         <!-- TYPO3 v12 -->
@@ -962,7 +974,7 @@
                 <section class="section">
                     <div class="credentials-box">
                         <div class="credentials-header">
-                            <span>🔑</span>
+                            <span class="icon" aria-hidden="true">key</span>
                             <h3 class="credentials-title">Backend Credentials</h3>
                         </div>
                         <div class="credentials-grid">
@@ -983,40 +995,42 @@
                      ═══════════════════════════════════════ -->
                 <section class="section">
                     <div class="section-header">
-                        <div class="section-icon">🛠️</div>
-                        <h2 class="section-title">Development Tools</h2>
+                        <h2>
+                            <span class="section-eyebrow"><span class="icon" aria-hidden="true">build</span>Tooling<span class="visually-hidden">:</span></span>
+                            <span class="section-title">Development Tools</span>
+                        </h2>
                     </div>
                     <div class="tools-grid">
                         <a href="https://docs.{{DDEV_PROJECT}}.ddev.site/" target="_blank" rel="noopener" class="tool-card">
-                            <div class="tool-icon">📚</div>
+                            <div class="tool-icon"><span class="icon" aria-hidden="true">menu_book</span></div>
                             <div class="tool-info">
                                 <div class="tool-name">Documentation</div>
                                 <div class="tool-description">Rendered RST docs</div>
                             </div>
                         </a>
                         <a href="https://{{DDEV_PROJECT}}.ddev.site:8026/" target="_blank" rel="noopener" class="tool-card">
-                            <div class="tool-icon">📧</div>
+                            <div class="tool-icon"><span class="icon" aria-hidden="true">mail</span></div>
                             <div class="tool-info">
                                 <div class="tool-name">Mailpit</div>
                                 <div class="tool-description">Email testing</div>
                             </div>
                         </a>
                         <a href="{{GITHUB_REPO}}" target="_blank" rel="noopener" class="tool-card">
-                            <div class="tool-icon">📖</div>
+                            <div class="tool-icon"><span class="icon" aria-hidden="true">code</span></div>
                             <div class="tool-info">
                                 <div class="tool-name">GitHub</div>
                                 <div class="tool-description">Source code</div>
                             </div>
                         </a>
                         <a href="https://extensions.typo3.org/extension/{{TER_EXTENSION_KEY}}" target="_blank" rel="noopener" class="tool-card">
-                            <div class="tool-icon">🧩</div>
+                            <div class="tool-icon"><span class="icon" aria-hidden="true">extension</span></div>
                             <div class="tool-info">
                                 <div class="tool-name">TER</div>
                                 <div class="tool-description">TYPO3 Extension Repository</div>
                             </div>
                         </a>
                         <a href="https://packagist.org/packages/{{COMPOSER_PACKAGE}}" target="_blank" rel="noopener" class="tool-card">
-                            <div class="tool-icon">📦</div>
+                            <div class="tool-icon"><span class="icon" aria-hidden="true">inventory_2</span></div>
                             <div class="tool-info">
                                 <div class="tool-name">Packagist</div>
                                 <div class="tool-description">Composer package</div>
@@ -1030,8 +1044,10 @@
                      ═══════════════════════════════════════ -->
                 <section class="section">
                     <div class="section-header">
-                        <div class="section-icon">⌨️</div>
-                        <h2 class="section-title">Quick Commands</h2>
+                        <h2>
+                            <span class="section-eyebrow"><span class="icon" aria-hidden="true">terminal</span>Shell<span class="visually-hidden">:</span></span>
+                            <span class="section-title">Quick Commands</span>
+                        </h2>
                     </div>
                     <div class="commands-terminal">
                         <div class="terminal-header">
@@ -1077,16 +1093,16 @@
                  FOOTER
                  ═══════════════════════════════════════ -->
             <footer class="footer">
-                <div class="footer-brand">
-                    <svg class="footer-logo" viewBox="-75 -75 440 440" xmlns="http://www.w3.org/2000/svg">
-                        <g>
-                            <path fill="#2999a4" d="M209.6,0V31.62h32.77a26.38,26.38,0,0,1,26.44,26.43V242a26.38,26.38,0,0,1-26.44,26.44H209.6V300h47.93a42.77,42.77,0,0,0,42.86-42.86V42.89A42.76,42.76,0,0,0,257.53,0ZM43.25,0A42.76,42.76,0,0,0,.39,42.89V257.18A42.76,42.76,0,0,0,43.25,300H91.18V268.46H58.4A26.38,26.38,0,0,1,32,242v-184A26.37,26.37,0,0,1,58.4,31.62H91.18V0Z" transform="translate(-0.39 -0.04)"/>
-                            <path fill="#ffffff" d="M221.44,120.41c0-34.48-13.94-57.82-48.93-57.82-26.62,0-48.54,7.74-64.17,26.56l-.7-22.06-28.31.06V232.94h31.59V124.69c7.14-18.38,32.14-34.8,53-34.5,27.38.4,25.2,26.24,26,45.81v96.94h31.58" transform="translate(-0.39 -0.04)"/>
-                        </g>
-                    </svg>
+                <!-- Lufox logo file: lufox_horizontal_blau-weiss.svg -->
+                <svg class="footer-logo" role="img" aria-label="Lufox Digital GmbH" xmlns="http://www.w3.org/2000/svg" width="1340" height="335" viewBox="134.3 94.6 1340.4 335.4"><path fill="#FFFFFF" d="M220.4742,401.2969l32.4265,27.209c1.0806.9067,2.4461,1.4037,3.8567,1.4037h44.1891c1.4106,0,2.7761-.497,3.8567-1.4037l112.4702-94.3735c2.1456-1.8003.8725-5.2981-1.9284-5.2981h-111.8068c-1.4106,0-2.7761.497-3.8567,1.4037l-79.2073,66.4626c-1.4289,1.1989-1.4289,3.3973,0,4.5963h0Z"></path><path fill="#2563EB" d="M423.4276,97.6833c0-2.5488-2.9774-3.9365-4.9293-2.2974l-111.5565,93.6793c-1.0808.9077-2.4471,1.4052-3.8585,1.4052h-48.4146c-1.4114,0-2.7776-.4976-3.8585-1.4052l-111.5565-93.6793c-1.9519-1.6391-4.9293-.2515-4.9293,2.2974v228.5812c0,1.7736.7847,3.4562,2.1433,4.5963l57.9059,48.5887c1.1152.9359,2.7415.9359,3.8567,0l194.6676-163.345h-.0319l28.486-23.9026c1.3425-1.1264,2.0772-2.89,2.0752-4.9809l-.0172-17.6837h.0172v-71.854h.0004Z"></path><path fill="#FFFFFF" d="M557.3377,398.7805V132.1619h50.361v219.5899h114.7947v47.0287h-165.1559.0002Z"></path><path fill="#FFFFFF" d="M818.4426,399.3166c-15.0308,0-27.2824-2.5822-36.7484-7.7412-9.4708-5.1578-16.8384-11.6996-22.103-19.6204-5.268-7.9197-9.0263-16.1699-11.2731-24.7509-2.2499-8.5784-3.6119-16.4083-4.0832-23.4905-.4744-7.0798-.7101-12.2401-.7101-15.4805v-109.0837h48.9995v91.803c0,4.4416.2363,10.1117.7089,17.0111.4727,6.9019,1.9545,13.8319,4.4383,20.7906,2.4862,6.9612,6.5394,12.7805,12.1616,17.4603,5.6197,4.68,13.5821,7.0197,23.8792,7.0197,4.1403,0,8.5787-.6576,13.3144-1.9792,4.7313-1.3192,9.1695-3.8711,13.315-7.6513,4.1403-3.7802,7.5437-9.3597,10.2071-16.7403s3.994-17.069,3.994-29.0702l27.6958,13.3201c0,15.362-3.0796,29.7622-9.231,43.2015-6.1566,13.4407-15.4185,24.3004-27.7858,32.5808-12.3672,8.2802-27.9597,12.421-46.779,12.421v.0004h-.0002v-.0003ZM880.5786,399.2774v-66.1793h-6.0359v-133.4662h48.6444v199.6454h-42.6085Z"></path><path fill="#FFFFFF" d="M955.7965,239.0457v-38.8814h128.1254v38.8814h-128.1254ZM989.9674,398.7805v-195.6664c0-4.9697.1198-10.6071.3643-16.912.2408-6.3022,1.2418-12.667,3.0005-19.0943,1.7561-6.4239,5.0001-12.2429,9.7277-17.4573,6.0617-6.7877,12.6387-11.4245,19.7316-13.9107,7.0916-2.4837,13.97-3.8189,20.6393-4.0009,6.6653-.1816,12.3652-.273,17.093-.273h24.3672v40.0066h-22.5481c-7.7596,0-13.5201,1.9719-17.2758,5.9103-3.7596,3.9404-5.6379,8.6372-5.6379,14.093v207.3046h-49.4619Z"></path><path fill="#FFFFFF" d="M1185.7528,399.1749c-18.4122,0-34.5631-4.2092-48.4554-12.6227-13.8934-8.4146-24.7107-20.0291-32.4452-34.8444-7.7385-14.8117-11.6064-31.8438-11.6064-51.0972,0-19.4806,3.9525-36.6295,11.8601-51.4443,7.9052-14.8117,18.8069-26.3704,32.6991-34.6706,13.8934-8.3002,29.8752-12.4506,47.948-12.4506,18.4097,0,34.5902,4.2099,48.5411,12.6232,13.9486,8.4166,24.8208,20.0323,32.6144,34.8439,7.7936,14.8148,11.691,31.8474,11.691,51.0984,0,19.3673-3.9268,36.4581-11.7756,51.271-7.8512,14.8141-18.7505,26.3999-32.6991,34.757-13.951,8.3572-30.0739,12.5363-48.3719,12.5363h0ZM1185.7528,355.2527c14.7955,0,25.8381-5.1011,33.123-15.3033s10.9287-23.314,10.9287-39.339c0-16.6004-3.7014-29.8559-11.0978-39.7724-7.3989-9.9132-18.3829-14.8711-32.954-14.8711-10.0535,0-18.2982,2.3073-24.7365,6.9168-6.438,4.6127-11.2106,11.0102-14.3162,19.1948-3.1082,8.1864-4.6597,17.6974-4.6597,28.5319,0,16.7168,3.699,30.0012,11.0978,39.8581,7.3966,9.8557,18.2688,14.7842,32.6144,14.7842h.0002-.0001Z"></path><path fill="#FFFFFF" d="M1276.3661,398.7805l70.4316-100.4114-68.9718-98.2048h58.3899l39.4117,58.8492,38.6832-58.8492h58.3899l-68.9731,98.205,70.7974,100.4114h-58.3885l-40.5087-61.0568-40.8717,61.0568h-58.3899v-.0002Z"></path></svg>
+                <div class="footer-row">
                     <span class="footer-text">
                         Developed by <a href="https://www.lufox.de/" target="_blank" rel="noopener" class="footer-link">Lufox Digital GmbH</a>
                     </span>
+                    <nav class="footer-legal" aria-label="Legal">
+                        <a href="https://www.lufox.de/impressum/" target="_blank" rel="noopener">Impressum</a>
+                        <a href="https://www.lufox.de/datenschutz/" target="_blank" rel="noopener">Datenschutz</a>
+                    </nav>
                 </div>
                 <div class="footer-meta">
                     <span>DDEV Development Environment</span>
