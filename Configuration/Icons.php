@@ -10,9 +10,9 @@ use TYPO3\CMS\Core\Imaging\IconProvider\SvgIconProvider;
 use TYPO3\CMS\Core\Information\Typo3Version;
 
 // TYPO3 v14 ships a redesigned backend with light/dark mode: use the flat
-// three-color mark (currentColor glyph, 40% secondary detail, brand-teal
-// accent via var(--nr-icon-accent, #2F99A4)) that adapts to both schemes.
-// v12/v13 use the colored (teal tile) variant that matches the classic
+// three-color mark (currentColor glyph, 40% secondary detail, Lufox-blue
+// accent via var(--lx-icon-accent, #2563EB)) that adapts to both schemes.
+// v12/v13 use the colored (blue Lufox tile) variant that matches the classic
 // module menu.
 $passkeyIcon = (new Typo3Version())->getMajorVersion() >= 14 ? 'EXT:nr_passkeys_be/Resources/Public/Icons/ModuleIcon.svg' : 'EXT:nr_passkeys_be/Resources/Public/Icons/ModuleIcon.legacy.svg';
 
