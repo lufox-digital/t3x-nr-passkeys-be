@@ -26,7 +26,7 @@ DDEV local development environment configuration. **Use the `typo3-ddev` skill**
 | `commands/host/` | Host-side commands: `docs`, `setup` |
 | `commands/web/` | Container-side commands: `install-v12/v13/v14`, `install-all`, `generate-index`, `generate-makefile` |
 | `apache/`, `web-build/`, `web-entrypoint.d/` | Webserver config, image build context, entrypoint hooks |
-| `Makefile.template`, `index.html.netresearch.template` | Sources for generated Makefile / landing page |
+| `Makefile.template`, `index.html.lufox.template` | Sources for generated Makefile / landing page |
 <!-- AGENTS-GENERATED:END filemap -->
 
 <!-- AGENTS-GENERATED:START commands -->

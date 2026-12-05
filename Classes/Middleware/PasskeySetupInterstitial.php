@@ -436,8 +436,8 @@ final readonly class PasskeySetupInterstitial implements MiddlewareInterface
                        the way core does it: data-color-scheme sets color-scheme, and
                        light-dark() picks the value; "auto" leaves both schemes open
                        for the browser to resolve. No media query of its own.
-                       White text sits on the brand fill #257880 (5.15:1); the brand
-                       #2F99A4 is 3.38:1 under white text. */
+                       White text sits on the Lufox brand blue #2563EB (5.2:1); the
+                       focus ring switches to #60A5FA on the dark scheme. */
                     :root {
                         color-scheme: light dark;
                         --int-bg: light-dark(#ffffff, #1e1e1e);
@@ -446,9 +446,9 @@ final readonly class PasskeySetupInterstitial implements MiddlewareInterface
                         --int-text-muted: light-dark(#6a6a6a, #b0b0b0);
                         --int-surface: light-dark(#f5f5f5, #2a2a2a);
                         --int-border: light-dark(#cccccc, #444444);
-                        --int-accent: #257880;
+                        --int-accent: #2563EB;
                         --int-accent-text: #ffffff;
-                        --int-focus: light-dark(#257880, #5fc6d2);
+                        --int-focus: light-dark(#2563EB, #60A5FA);
                     }
                     :root[data-color-scheme="light"] {
                         color-scheme: light;

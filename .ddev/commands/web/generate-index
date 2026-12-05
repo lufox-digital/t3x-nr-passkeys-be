@@ -96,20 +96,21 @@ fi
 # =============================================================================
 
 TEMPLATE_DIR="/mnt/ddev_config"
-IS_NETRESEARCH=false
+IS_LUFOX=false
 
-# Detect Netresearch project by checking composer.json vendor
+# Detect a Lufox project by its composer.json vendor (Lufox packages keep the
+# "netresearch" Composer vendor name)
 if [[ -n "$COMPOSER_PACKAGE" ]]; then
     VENDOR=$(echo "$COMPOSER_PACKAGE" | cut -d'/' -f1)
     if [[ "$VENDOR" == "netresearch" ]]; then
-        IS_NETRESEARCH=true
+        IS_LUFOX=true
     fi
 fi
 
 # Select template based on vendor
-if [[ "$IS_NETRESEARCH" == true ]]; then
-    TEMPLATE_FILE="$TEMPLATE_DIR/index.html.netresearch.template"
-    echo "Detected Netresearch project - using Netresearch branded template"
+if [[ "$IS_LUFOX" == true ]]; then
+    TEMPLATE_FILE="$TEMPLATE_DIR/index.html.lufox.template"
+    echo "Detected Lufox project - using Lufox branded template"
 else
     TEMPLATE_FILE="$TEMPLATE_DIR/index.html.typo3.template"
     echo "Using TYPO3 branded template"
