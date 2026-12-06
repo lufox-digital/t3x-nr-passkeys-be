@@ -412,11 +412,13 @@ final class PasskeySetupInterstitialTest extends TestCase
         self::assertStringNotContainsString('prefers-color-scheme', $body);
         self::assertStringContainsString('--int-bg: light-dark(#ffffff, #1e1e1e);', $body);
 
-        // White button text sits on the brand fill #257880 (5.15:1), not on
-        // #2F99A4 (3.38:1), and never on the former off-brand blue.
-        self::assertStringContainsString('--int-accent: #257880;', $body);
+        // White button text sits on the Lufox brand blue #2563EB (5.2:1),
+        // not on the former teal fills, and never on the former off-brand blue.
+        self::assertStringContainsString('--int-accent: #2563EB;', $body);
+        self::assertStringContainsString('--int-focus: light-dark(#2563EB, #60A5FA);', $body);
         self::assertStringContainsString('--int-accent-text: #ffffff;', $body);
         self::assertStringNotContainsString('#2F99A4;', $body);
+        self::assertStringNotContainsString('#257880', $body);
         self::assertStringNotContainsString('#0078d4', $body);
     }
 
