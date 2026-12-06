@@ -67,7 +67,7 @@
         }
 
         /* Light Theme (default) */
-        :root, [data-theme="light"] {
+        :root, html[data-theme="light"] {
             --page-bg: #F5F3EE;
             --card-bg: #FFFFFF;
             --card-bg-alt: #F5F3EE;
@@ -88,7 +88,7 @@
         }
 
         /* Dark Theme */
-        [data-theme="dark"] {
+        html[data-theme="dark"] {
             --page-bg: #15171C;
             --card-bg: #1F2228;
             --card-bg-alt: #15171C;
@@ -113,7 +113,7 @@
 
         /* System Theme - follows OS preference */
         @media (prefers-color-scheme: dark) {
-            [data-theme="system"] {
+            html[data-theme="system"] {
                 --page-bg: #15171C;
                 --card-bg: #1F2228;
                 --card-bg-alt: #15171C;
