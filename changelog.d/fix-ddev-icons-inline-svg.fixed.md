@@ -1,1 +1,0 @@
-- The DDEV landing page draws all its icons (section eyebrows, tool tiles, credentials, branch, commit and pull request) as inline SVG and no longer loads the Material Symbols font, so a blocked `fonts.googleapis.com` no longer turns them into words such as `menu_book` that overflow their tiles.
