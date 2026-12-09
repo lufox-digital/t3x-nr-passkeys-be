@@ -44,7 +44,7 @@ Changed
   comments.
 - ``Build/Scripts/verify-harness.sh`` is re-synced with the agent-harness
   skill's current ``verify-harness.sh``. Level 3 now also reports a
-  missing ``.harness/checkpoints.yml`` (a warning) and counts an enabled
+  missing ``.harness/checkpoints.yml`` (a warning, or a failure when a CI job runs `run-shipped-checkpoints`) and counts an enabled
   ``captainhook/hook-installer`` plugin as git-hook auto-setup.
 - ``ext_emconf.php`` names Lufox Digital GmbH as author and author
   company, and ``composer.json`` names it as author with the homepage
