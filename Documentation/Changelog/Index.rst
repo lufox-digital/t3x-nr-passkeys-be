@@ -39,12 +39,15 @@ Changed
   check reads ``composer.json`` as JSON and counts a permitted
   ``captainhook/hook-installer`` unless ``composer.lock`` or the
   installed-package list lacks it, the platform comes from the origin
-  remote's host, and the shipped-checkpoint check finds the runner in
+  remote's host when neither ``PLATFORM`` nor a CI variable
+  (``GITHUB_ACTIONS``, ``GITLAB_CI``) names it, and the shipped-checkpoint
+  check finds the runner in
   GitLab ``include: local`` files and ``.gitea/workflows`` but not in
   comments.
 - ``Build/Scripts/verify-harness.sh`` is re-synced with the agent-harness
   skill's current ``verify-harness.sh``. Level 3 now also reports a
-  missing ``.harness/checkpoints.yml`` (a warning, or a failure when a CI job runs `run-shipped-checkpoints`) and counts an enabled
+  missing ``.harness/checkpoints.yml`` (a warning, or a failure when a CI
+  job runs ``run-shipped-checkpoints``) and counts an enabled
   ``captainhook/hook-installer`` plugin as git-hook auto-setup.
 - ``ext_emconf.php`` names Lufox Digital GmbH as author and author
   company, and ``composer.json`` names it as author with the homepage
