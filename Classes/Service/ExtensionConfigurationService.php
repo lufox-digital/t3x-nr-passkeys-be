@@ -15,6 +15,8 @@ use RuntimeException;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Http\NormalizedParams;
 
+use function array_unique;
+use function array_values;
 use function is_array;
 use function is_string;
 use function strlen;
@@ -53,6 +55,7 @@ final readonly class ExtensionConfigurationService
             lockoutUserThreshold: self::intVal($settings['lockoutUserThreshold'] ?? null, 15),
             lockoutDurationSeconds: $lockoutDuration > 0 ? $lockoutDuration : 900,
             allowedAlgorithms: self::stringVal($settings['allowedAlgorithms'] ?? null, 'ES256'),
+            relatedOrigins: self::stringVal($settings['relatedOrigins'] ?? null),
         );
     }
 
@@ -105,6 +108,17 @@ final readonly class ExtensionConfigurationService
         $this->assertHostTrustEnforced();
 
         return $scheme . '://' . $host;
+    }
+
+    /**
+     * Origins a WebAuthn ceremony accepts: the effective origin plus the
+     * configured related origins (WebAuthn related origin requests).
+     *
+     * @return list<string>
+     */
+    public function getAllowedOrigins(): array
+    {
+        return array_values(array_unique([$this->getEffectiveOrigin(), ...$this->config->getRelatedOriginsList()]));
     }
 
     /**

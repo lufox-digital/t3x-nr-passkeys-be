@@ -138,6 +138,35 @@ final class ExtensionConfigurationServiceTest extends TestCase
         $this->createService(null);
     }
 
+    // --- getAllowedOrigins() tests ---
+    #[Test]
+    public function getAllowedOriginsContainsOnlyTheOriginWithoutRelatedOrigins(): void
+    {
+        $service = $this->createService(['origin' => 'https://example.com']);
+        self::assertSame(['https://example.com'], $service->getAllowedOrigins());
+    }
+
+    #[Test]
+    public function getAllowedOriginsAddsValidRelatedOriginsOnce(): void
+    {
+        $service = $this->createService(
+            [
+                'origin'         => 'https://example.com',
+                'relatedOrigins' => 'https://example.org, https://example.com,https://example.org/,example.net',
+            ],
+        );
+        self::assertSame(['https://example.com', 'https://example.org'], $service->getAllowedOrigins());
+    }
+
+    #[Test]
+    public function getAllowedOriginsUsesTheAutoDetectedOrigin(): void
+    {
+        $_SERVER['HTTP_HOST'] = 'cms.example.com';
+        $_SERVER['HTTPS']     = 'on';
+        $service              = $this->createService(['relatedOrigins' => 'https://example.org']);
+        self::assertSame(['https://cms.example.com', 'https://example.org'], $service->getAllowedOrigins());
+    }
+
     // --- getEffectiveRpId() tests ---
     #[Test]
     public function getEffectiveRpIdReturnsConfiguredRpIdWhenSet(): void

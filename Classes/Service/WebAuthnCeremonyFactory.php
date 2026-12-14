@@ -55,8 +55,8 @@ final class WebAuthnCeremonyFactory
     public function createCeremonyFactory(): CeremonyStepManagerFactory
     {
         $factory = new CeremonyStepManagerFactory();
-        $origin  = $this->configService->getEffectiveOrigin();
-        $factory->setAllowedOrigins([$origin]);
+        $factory->setAllowedOrigins($this->configService->getAllowedOrigins());
+
         $algorithmManager = $this->createAlgorithmManager();
         $factory->setAlgorithmManager($algorithmManager);
         $factory->setAttestationStatementSupportManager($this->createAttestationStatementSupportManager());

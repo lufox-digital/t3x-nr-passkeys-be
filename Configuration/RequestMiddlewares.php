@@ -9,10 +9,20 @@ declare(strict_types=1);
 use Netresearch\NrPasskeysBe\Middleware\PasskeyLoginCompletion;
 use Netresearch\NrPasskeysBe\Middleware\PasskeySetupInterstitial;
 use Netresearch\NrPasskeysBe\Middleware\PublicRouteResolver;
+use Netresearch\NrPasskeysBe\Middleware\RelatedOriginsDocument;
 
 $coreAuthentication = 'typo3/cms-backend/authentication';
 
 return [
+    'frontend' => [
+        // Answers /.well-known/webauthn on the rpId host (WebAuthn related
+        // origin requests) before any site or page handling.
+        'netresearch/nr-passkeys-be/related-origins-document' => [
+            'target' => RelatedOriginsDocument::class,
+            'after'  => ['typo3/cms-core/normalized-params-attribute'],
+            'before' => ['typo3/cms-frontend/eid'],
+        ],
+    ],
     'backend' => [
         'netresearch/nr-passkeys-be/public-route-resolver' => [
             'target' => PublicRouteResolver::class,

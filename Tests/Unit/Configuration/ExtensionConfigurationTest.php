@@ -113,4 +113,36 @@ final class ExtensionConfigurationTest extends TestCase
         $config = new ExtensionConfiguration(allowedAlgorithms: 'ES256');
         self::assertSame(['ES256'], $config->getAllowedAlgorithmsList());
     }
+
+    #[Test]
+    public function relatedOriginsDefaultToEmpty(): void
+    {
+        $config = new ExtensionConfiguration();
+        self::assertSame('', $config->getRelatedOrigins());
+        self::assertSame([], $config->getRelatedOriginsList());
+        self::assertSame([], $config->getInvalidRelatedOrigins());
+    }
+
+    #[Test]
+    public function relatedOriginsListSplitsNormalisesAndDeduplicates(): void
+    {
+        $config = new ExtensionConfiguration(
+            relatedOrigins: 'https://example.org, ,HTTPS://Example.org:443/,https://cms.example.net:8443',
+        );
+        self::assertSame(['https://example.org', 'https://cms.example.net:8443'], $config->getRelatedOriginsList());
+        self::assertSame([], $config->getInvalidRelatedOrigins());
+    }
+
+    #[Test]
+    public function invalidRelatedOriginsAreLeftOutAndReported(): void
+    {
+        $config = new ExtensionConfiguration(
+            relatedOrigins: 'example.org,https://example.org/typo3,http://example.net,https://*.example.com,https://ok.example',
+        );
+        self::assertSame(['https://ok.example'], $config->getRelatedOriginsList());
+        self::assertSame(
+            ['example.org', 'https://example.org/typo3', 'http://example.net', 'https://*.example.com'],
+            $config->getInvalidRelatedOrigins(),
+        );
+    }
 }

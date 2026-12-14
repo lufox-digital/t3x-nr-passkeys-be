@@ -10,6 +10,9 @@ rpName = TYPO3 Backend
 # cat=basic/100/120; type=string; label=Origin:The full origin URL (e.g., "https://example.com"). Leave empty to auto-detect.
 origin =
 
+# cat=basic/100/130; type=string; label=Related origins:Further origins that may use the passkeys of this rpId, comma-separated (e.g. "https://example.org,https://cms.example.net"). Each entry is scheme and host, optionally with a port, no path. When the list is not empty, the extension serves /.well-known/webauthn so that browsers with related origin requests accept these origins. Leave empty to allow the configured or auto-detected origin only.
+relatedOrigins =
+
 # cat=security/200/100; type=int+; label=Challenge TTL (seconds):How long a challenge token is valid.
 challengeTtlSeconds = 120
 

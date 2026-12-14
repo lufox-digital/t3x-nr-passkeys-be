@@ -119,6 +119,7 @@ final class AdminModuleController
                 'configRpId'                    => $this->configService->getEffectiveRpId(),
                 'configRpIdIsAutoDetected'      => $config->getRpId() === '',
                 'configOriginIsAutoDetected'    => $config->getOrigin() === '',
+                'invalidRelatedOrigins'         => $config->getInvalidRelatedOrigins(),
                 'isNewInstallation'             => $stats->usersWithPasskeys === 0,
             ],
         );

@@ -393,6 +393,12 @@
             <trans-unit id="dashboard.configNote.bodyAfter" resname="dashboard.configNote.bodyAfter">
                 <source>). For production environments with multiple domains or reverse proxies, consider setting these explicitly in</source>
             </trans-unit>
+            <trans-unit id="dashboard.invalidRelatedOrigins.title" resname="dashboard.invalidRelatedOrigins.title">
+                <source>Ignored related origins</source>
+            </trans-unit>
+            <trans-unit id="dashboard.invalidRelatedOrigins.body" resname="dashboard.invalidRelatedOrigins.body">
+                <source>These entries of the "relatedOrigins" setting are not a valid origin and are ignored. Each entry must be https, a host and optionally a port, without a path (http is only accepted for localhost).</source>
+            </trans-unit>
             <trans-unit id="dashboard.mfa.title" resname="dashboard.mfa.title">
                 <source>Passkeys &amp; MFA</source>
             </trans-unit>

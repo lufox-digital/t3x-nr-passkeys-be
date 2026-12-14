@@ -9,7 +9,11 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Configuration;
 
+use Netresearch\NrPasskeysBe\Utility\OriginNormalizer;
+
 use function array_map;
+use function array_unique;
+use function array_values;
 use function explode;
 use function in_array;
 
@@ -37,6 +41,7 @@ final readonly class ExtensionConfiguration
         private int $lockoutUserThreshold = 15,
         private int $lockoutDurationSeconds = 900,
         private string $allowedAlgorithms = 'ES256',
+        private string $relatedOrigins = '',
     ) {
         $this->userVerification = in_array($userVerification, self::VALID_USER_VERIFICATION, true) ? $userVerification : 'required';
     }
@@ -124,5 +129,71 @@ final readonly class ExtensionConfiguration
     public function getAllowedAlgorithmsList(): array
     {
         return array_map(trim(...), explode(',', $this->allowedAlgorithms));
+    }
+
+    /**
+     * The related origins setting as configured (comma-separated).
+     */
+    public function getRelatedOrigins(): string
+    {
+        return $this->relatedOrigins;
+    }
+
+    /**
+     * The valid related origins, normalised to scheme://host[:port] and
+     * without duplicates. Entries that are not a bare origin are left out;
+     * see getInvalidRelatedOrigins().
+     *
+     * @return list<string>
+     */
+    public function getRelatedOriginsList(): array
+    {
+        $origins = [];
+
+        foreach ($this->splitRelatedOrigins() as $entry) {
+            $origin = OriginNormalizer::normalize($entry);
+
+            if ($origin !== null) {
+                $origins[] = $origin;
+            }
+        }
+
+        return array_values(array_unique($origins));
+    }
+
+    /**
+     * The related origin entries that are not a bare origin and are therefore ignored.
+     *
+     * @return list<string>
+     */
+    public function getInvalidRelatedOrigins(): array
+    {
+        $invalid = [];
+
+        foreach ($this->splitRelatedOrigins() as $entry) {
+            if (OriginNormalizer::normalize($entry) === null) {
+                $invalid[] = $entry;
+            }
+        }
+
+        return $invalid;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function splitRelatedOrigins(): array
+    {
+        $entries = [];
+
+        foreach (explode(',', $this->relatedOrigins) as $entry) {
+            $entry = trim($entry);
+
+            if ($entry !== '') {
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
     }
 }

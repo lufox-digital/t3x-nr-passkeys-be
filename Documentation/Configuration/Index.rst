@@ -58,6 +58,75 @@ Relying Party settings
    ``https://example.com``). If left empty, it is auto-detected from the
    current request scheme and host.
 
+..  confval:: relatedOrigins
+
+   :type: string
+   :Default: *(empty)*
+
+   ..  versionadded:: 1.2.0
+
+   Further origins that may use the passkeys of the ``rpId``, separated by
+   commas (e.g. ``https://example.org,https://cms.example.net``). Each entry
+   is a bare origin: ``https``, the host and optionally a port, no path.
+   Entries that are not are ignored and listed in a warning in the
+   :guilabel:`Passkey Management` admin module. Hosts with non-ASCII
+   characters are converted to their ASCII (punycode) form, as browsers
+   send them.
+
+   With at least one entry, registration and login accept these origins in
+   addition to :confval:`origin`, and the extension answers
+   ``/.well-known/webauthn`` with ``{"origins": [...]}``. See
+   :ref:`configuration-related-origins`.
+
+..  _configuration-related-origins:
+
+Related origins
+===============
+
+..  versionadded:: 1.2.0
+
+A passkey belongs to its ``rpId``. Browsers that support WebAuthn related
+origin requests (Chrome and Edge from 128, Safari from 18) also let another
+origin use it, when the ``rpId`` host lists that origin in
+``https://<rpId>/.well-known/webauthn``. This allows one set of passkeys for
+
+*   one TYPO3 backend that is reached under several domains, for example the
+    domains of the sites of a multi-site installation, and
+*   a move of the backend to a new host name, while the users keep their
+    passkeys.
+
+Setup:
+
+1.  Set :confval:`rpId` to the domain the passkeys belong to, for example
+    ``example.com``, and keep it.
+2.  Leave :confval:`origin` empty (auto-detection from the trusted host
+    header) or set it to the origin of the ``rpId`` host.
+3.  List the other origins in :confval:`relatedOrigins`, for example
+    ``https://example.org``.
+4.  Make sure ``https://example.com/.well-known/webauthn`` reaches TYPO3,
+    i.e. the web server does not answer it from a file or block the
+    ``.well-known`` directory. The TYPO3 default :file:`.htaccess` passes it
+    on. The document is served by the frontend middleware stack, before any
+    site handling, on every host of the installation. This needs
+    ``typo3/cms-frontend``, which this extension does not require: in an
+    installation without it, serve the document from the web server
+    instead (``{"origins": [...]}`` with ``Content-Type:
+    application/json``).
+5.  Check the document:
+    ``curl https://example.com/.well-known/webauthn`` returns
+    ``{"origins":["https://example.org"]}``.
+
+..  important::
+
+    For a host move, the ``rpId`` stays the old host name, and the old host
+    must keep answering ``/.well-known/webauthn`` for as long as the
+    passkeys are in use.
+
+Browsers without related origin requests (and browsers that limit the
+number of distinct domains in the document, currently five) offer no
+passkey on the other origins; password login stays available there unless
+:confval:`disablePasswordLogin` is set.
+
 Challenge settings
 ==================
 

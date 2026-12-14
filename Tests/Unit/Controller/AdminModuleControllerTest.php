@@ -262,6 +262,53 @@ final class AdminModuleControllerTest extends TestCase
     }
 
     #[Test]
+    public function dashboardActionAssignsInvalidRelatedOrigins(): void
+    {
+        $configService = $this->createMock(ExtensionConfigurationService::class);
+        $configService
+            ->method('getConfiguration')
+            ->willReturn(
+                new ExtensionConfigurationVO(relatedOrigins: 'https://example.org,example.net,https://example.com/typo3'),
+            );
+        $configService
+            ->method('getEffectiveRpId')
+            ->willReturn('localhost');
+        $subject = new AdminModuleController(
+            $this->moduleTemplateFactory,
+            $this->adoptionStatsService,
+            $configService,
+            $this->iconFactory,
+            $this->pageRenderer,
+            $this->uriBuilder,
+        );
+        $this->adoptionStatsService
+            ->method('getStats')
+            ->willReturn(
+                new AdoptionStats(totalUsers: 0, usersWithPasskeys: 0, groups: [], usersWithoutPasskeys: []),
+            );
+        $capturedVariables = [];
+        $moduleTemplate    = $this->createModuleTemplateMock();
+        $moduleTemplate
+            ->method('assignMultiple')
+            ->willReturnCallback(
+                static function (array $vars) use (&$capturedVariables, $moduleTemplate): ModuleTemplate {
+                    $capturedVariables = $vars;
+
+                    return $moduleTemplate;
+                },
+            );
+        $moduleTemplate
+            ->method('renderResponse')
+            ->willReturn(new HtmlResponse('<html></html>'));
+        $this->moduleTemplateFactory
+            ->method('create')
+            ->willReturn($moduleTemplate);
+        $subject->dashboardAction($this->createMock(ServerRequestInterface::class));
+
+        self::assertSame(['example.net', 'https://example.com/typo3'], $capturedVariables['invalidRelatedOrigins']);
+    }
+
+    #[Test]
     public function dashboardActionFlattensGroupData(): void
     {
         $group = new GroupEnforcementInfo(

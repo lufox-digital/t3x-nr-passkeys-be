@@ -124,6 +124,7 @@ Extension settings are available in **Admin Tools > Settings > Extension Configu
 | `rpId` | *(auto-detect)* | Relying Party domain (e.g., `example.com`) |
 | `rpName` | `TYPO3 Backend` | Display name shown during passkey registration |
 | `origin` | *(auto-detect)* | Full origin URL (e.g., `https://example.com`) |
+| `relatedOrigins` | *(empty)* | Further origins that may use the passkeys of `rpId`, comma-separated (e.g., `https://example.org`); served in `/.well-known/webauthn` |
 | `challengeTtlSeconds` | `120` | Challenge token lifetime in seconds |
 | `discoverableLoginEnabled` | `true` | Allow username-less login via resident credentials. Also switches WebAuthn Conditional UI, the passkey entry in the username field's autofill menu |
 | `disablePasswordLogin` | `false` | Block password login for users with registered passkeys |

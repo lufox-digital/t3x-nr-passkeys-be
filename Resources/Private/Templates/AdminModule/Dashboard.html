@@ -52,6 +52,17 @@
             </f:be.infobox>
         </f:if>
 
+        <f:if condition="{invalidRelatedOrigins}">
+            <f:be.infobox title="{f:translate(key: 'dashboard.invalidRelatedOrigins.title', extensionName: 'NrPasskeysBe')}" state="{f:constant(name: 'TYPO3\CMS\Fluid\ViewHelpers\Be\InfoboxViewHelper::STATE_WARNING')}">
+                <p><f:translate key="dashboard.invalidRelatedOrigins.body" extensionName="NrPasskeysBe" /></p>
+                <ul class="mb-0">
+                    <f:for each="{invalidRelatedOrigins}" as="entry">
+                        <li><code>{entry}</code></li>
+                    </f:for>
+                </ul>
+            </f:be.infobox>
+        </f:if>
+
         <!-- Adoption Statistics Cards -->
         <div class="card-container mb-4" role="group" aria-label="{f:translate(key: 'dashboard.adoption.title', extensionName: 'NrPasskeysBe')}">
             <div class="card card-size-fixed-small">
