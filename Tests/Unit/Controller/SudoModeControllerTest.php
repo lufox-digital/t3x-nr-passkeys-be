@@ -134,6 +134,64 @@ final class SudoModeControllerTest extends TestCase
     }
 
     #[Test]
+    public function aCoreWithoutTheVerifyEventGetsNoButton(): void
+    {
+        // TYPO3 12.4.0 to 12.4.31 and 13.4.0 to 13.4.12 do not dispatch
+        // SudoModeVerifyEvent, so nothing would accept the token.
+        $subject = new SudoModeController(
+            $this->webAuthnService,
+            $this->credentialRepository,
+            $this->rateLimiter,
+            $this->tokenService,
+            new NullLogger(),
+            'TYPO3\\CMS\\Backend\\Security\\SudoMode\\Event\\NotInThisCore',
+        );
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->webAuthnService
+            ->expects(self::never())
+            ->method('createAssertionOptions');
+
+        $response = $subject->optionsAction($this->request([]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['available' => false], $this->json($response));
+    }
+
+    #[Test]
+    public function aSwitchedUserGetsNoButtonAndNoToken(): void
+    {
+        $backendUser = $GLOBALS['BE_USER'];
+        self::assertInstanceOf(MockObject::class, $backendUser);
+        $backendUser
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn(1);
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->webAuthnService
+            ->expects(self::never())
+            ->method('createAssertionOptions');
+        $this->webAuthnService
+            ->expects(self::never())
+            ->method('verifyAssertionResponse');
+        $this->tokenService
+            ->expects(self::never())
+            ->method('issue');
+
+        self::assertSame(['available' => false], $this->json($this->subject->optionsAction($this->request([]))));
+        self::assertSame(
+            403,
+            $this->subject
+                ->verifyAction(
+                    $this->request(['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]),
+                )
+                ->getStatusCode(),
+        );
+    }
+
+    #[Test]
     public function theOptionsAreForTheLoggedInUserOnly(): void
     {
         $this->credentialRepository

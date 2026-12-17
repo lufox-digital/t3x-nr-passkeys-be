@@ -20,9 +20,11 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
+use TYPO3\CMS\Backend\Security\SudoMode\Event\SudoModeVerifyEvent;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Http\JsonResponse;
 
+use function class_exists;
 use function is_array;
 use function is_string;
 use function json_decode;
@@ -57,13 +59,17 @@ final readonly class SudoModeController
         private RateLimiterService $rateLimiterService,
         private SudoModeTokenService $tokenService,
         private LoggerInterface $logger,
+        // The core dispatches SudoModeVerifyEvent from TYPO3 12.4.32 and
+        // 13.4.13 on. Before that no listener can accept the token.
+        private string $verifyEventClass = SudoModeVerifyEvent::class,
     ) {}
 
     /**
      * POST /passkeys/sudo-mode/options.
      *
-     * Answers {"available": false} when the user has no passkey, so the
-     * browser shows the password form only.
+     * Answers {"available": false} when the core cannot accept a passkey
+     * confirmation, when an administrator is switched to another user, or when
+     * the user has no passkey, so the browser shows the password form only.
      */
     public function optionsAction(ServerRequestInterface $request): ResponseInterface
     {
@@ -73,7 +79,9 @@ final readonly class SudoModeController
             return new JsonResponse(['error' => 'Not authenticated'], 401);
         }
 
-        if ($this->credentialRepository->countByBeUser($user->uid) === 0) {
+        if (!class_exists($this->verifyEventClass)
+            || $this->isSwitchUserMode()
+            || $this->credentialRepository->countByBeUser($user->uid) === 0) {
             return new JsonResponse(['available' => false]);
         }
 
@@ -114,6 +122,12 @@ final readonly class SudoModeController
 
         if (!$user instanceof AuthenticatedUser || $sessionIdentifier === '') {
             return new JsonResponse(['error' => 'Not authenticated'], 401);
+        }
+
+        // The passkey of the administrator is not one of the user they are
+        // switched to, and the core checks the password of that user.
+        if ($this->isSwitchUserMode()) {
+            return $this->verificationFailed($user, 'Switched to another user');
         }
 
         $body           = $this->getJsonBody($request);
