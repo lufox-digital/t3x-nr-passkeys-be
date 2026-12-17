@@ -35,6 +35,10 @@ return static function (RectorConfig $rectorConfig) use ($configure): void {
             // callUserFunction() panel are invoked with a request/params argument
             // they must keep declaring.
             RemoveUnusedPublicMethodParameterRector::class,
+            // ssch/typo3-rector 3.19.0 reports a donation notice as a change,
+            // which fails every --dry-run. The string keeps older releases,
+            // which lack the class, loading this file.
+            'Ssch\TYPO3Rector\Notifications\Christmas2026',
         ],
     );
 };
