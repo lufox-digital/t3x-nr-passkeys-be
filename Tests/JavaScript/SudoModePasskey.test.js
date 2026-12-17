@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 Kai Ole Hartwig
+ * Copyright (c) 2025-2026 Lufox Digital GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
