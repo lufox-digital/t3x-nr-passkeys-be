@@ -212,6 +212,9 @@ export class SudoModePasskey {
       }
       password.value = data.token;
       form.requestSubmit();
+      // The core form reads the field while it handles the submit event. A
+      // token left there would be resubmitted as a password after a refusal.
+      password.value = '';
     } catch (err) {
       this.showError(errorMessage(err));
     } finally {

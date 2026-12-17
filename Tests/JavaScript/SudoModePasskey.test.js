@@ -109,6 +109,8 @@ describe('SudoModePasskey', () => {
     answer(async (url) => (url === '/options' ? OPTIONS : { token: 'nrpk-sudo:t' }));
     const credentials = { get: vi.fn(async () => fakeAssertion()) };
     const { element, form, password } = sudoForm();
+    const submitted = [];
+    form.requestSubmit.mockImplementation(() => submitted.push(password.value));
     const subject = new SudoModePasskey(element, credentials);
     await subject.initialize();
 
@@ -118,8 +120,8 @@ describe('SudoModePasskey', () => {
     expect(verify.body.claim).toBe('claim-1');
     expect(verify.body.challengeToken).toBe('ct');
     expect(credentials.get.mock.calls[0][0].publicKey.userVerification).toBe('required');
-    expect(password.value).toBe('nrpk-sudo:t');
-    expect(form.requestSubmit).toHaveBeenCalledOnce();
+    expect(submitted).toEqual(['nrpk-sudo:t']);
+    expect(password.value).toBe('');
   });
 
   it('shows an error and leaves the password field alone when the passkey prompt is cancelled', async () => {
