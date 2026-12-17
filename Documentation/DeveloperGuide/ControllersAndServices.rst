@@ -89,8 +89,9 @@ operations). All paths below are relative to ``/typo3/``.
 Routes marked with ``*`` are protected by TYPO3's Sudo Mode.
 When accessed without a recent password verification, they
 return HTTP 422 with ``sudoModeInitialization`` data. The
-JavaScript handles this transparently by showing a password
-dialog and retrying the request.
+JavaScript handles this transparently by showing TYPO3's Sudo
+Mode dialog (password, or passkey where the core supports it)
+and retrying the request.
 
 Service classes
 ===============

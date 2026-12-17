@@ -190,7 +190,7 @@ hand. The install tool password mode for system maintainers is not affected.
 
 ..  note::
 
-    The passkey confirmation always requires user verification (PIN,
+    The passkey button always requires user verification (PIN,
     fingerprint or face), whatever the ``userVerification`` setting for
     login is. It is bound to your current session and to the one
     operation the dialog asked for; it cannot be reused.
