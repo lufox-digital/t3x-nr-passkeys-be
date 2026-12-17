@@ -90,13 +90,14 @@ function errorMessage(err) {
 }
 
 export class SudoModePasskey {
+  options = null;
+  optionsFetchedAt = 0;
+  busy = false;
+  container = null;
+
   constructor(formElement, credentialsApi) {
     this.formElement = formElement;
     this.credentialsApi = credentialsApi;
-    this.options = null;
-    this.optionsFetchedAt = 0;
-    this.busy = false;
-    this.container = null;
   }
 
   async initialize() {
