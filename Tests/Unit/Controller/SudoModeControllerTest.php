@@ -25,6 +25,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
@@ -344,5 +345,60 @@ final class SudoModeControllerTest extends TestCase
         );
 
         self::assertSame(429, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function theRateLimitStopsTheOptionsBeforeAChallengeIsIssued(): void
+    {
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->rateLimiter
+            ->expects(self::once())
+            ->method('consumeRateLimit')
+            ->with('sudo_options', '7')
+            ->willThrowException(
+                new RuntimeException('limit'),
+            );
+        $this->webAuthnService
+            ->expects(self::never())
+            ->method('createAssertionOptions');
+
+        $response = $this->subject->optionsAction($this->request([]));
+
+        self::assertSame(429, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function aFailureToBuildTheOptionsIsLoggedAndNotShown(): void
+    {
+        $logger  = $this->createMock(LoggerInterface::class);
+        $subject = new SudoModeController(
+            $this->webAuthnService,
+            $this->credentialRepository,
+            $this->rateLimiter,
+            $this->tokenService,
+            $logger,
+        );
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->webAuthnService
+            ->method('createAssertionOptions')
+            ->willThrowException(
+                new RuntimeException('secret detail'),
+            );
+        $logger
+            ->expects(self::once())
+            ->method('error')
+            ->with(
+                'Failed to generate sudo mode assertion options',
+                ['be_user_uid' => 7, 'error' => 'secret detail'],
+            );
+
+        $response = $subject->optionsAction($this->request([]));
+
+        self::assertSame(500, $response->getStatusCode());
+        self::assertSame(['error' => 'Failed to generate options'], $this->json($response));
     }
 }
