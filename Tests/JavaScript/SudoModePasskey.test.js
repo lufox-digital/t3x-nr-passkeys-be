@@ -201,3 +201,130 @@ describe('attach when something breaks', () => {
     expect(calls).toEqual(['a']);
   });
 });
+
+describe('SudoModePasskey stays out of the way', () => {
+  it('asks nothing when the AJAX routes are not registered', async () => {
+    const handler = vi.fn(async () => OPTIONS);
+    answer(handler);
+    delete globalThis.TYPO3.settings.ajaxUrls.passkeys_sudo_mode_verify;
+    const { element } = sudoForm();
+
+    await new SudoModePasskey(element, { get: vi.fn() }).initialize();
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(element.querySelector('.nr-passkeys-sudo')).toBeNull();
+  });
+
+  it('asks nothing when the verify URI carries no claim', async () => {
+    const handler = vi.fn(async () => OPTIONS);
+    answer(handler);
+    const { element } = sudoForm();
+    element.verifyActionUri = 'http://[';
+
+    await new SudoModePasskey(element, { get: vi.fn() }).initialize();
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('adds nothing when the options request fails', async () => {
+    answer(async () => {
+      throw new Error('500');
+    });
+    const { element } = sudoForm();
+
+    await new SudoModePasskey(element, { get: vi.fn() }).initialize();
+
+    expect(element.querySelector('.nr-passkeys-sudo')).toBeNull();
+  });
+
+  it('adds nothing when the dialog has no form', async () => {
+    answer(async () => OPTIONS);
+    const { element, form } = sudoForm();
+    form.remove();
+
+    await new SudoModePasskey(element, { get: vi.fn() }).initialize();
+
+    expect(element.querySelector('.nr-passkeys-sudo')).toBeNull();
+  });
+});
+
+describe('SudoModePasskey confirmation failures', () => {
+  async function ready(handler, credentials = { get: vi.fn(async () => fakeAssertion()) }) {
+    answer(handler);
+    const parts = sudoForm();
+    const subject = new SudoModePasskey(parts.element, credentials);
+    await subject.initialize();
+    return { ...parts, subject, credentials };
+  }
+
+  it('starts the confirmation from the button', async () => {
+    const { subject, credentials } = await ready(async (url) => (url === '/options' ? OPTIONS : { token: 't' }));
+
+    subject.button.click();
+    await vi.waitFor(() => expect(credentials.get).toHaveBeenCalledTimes(1));
+  });
+
+  it('ignores a second click while the first is running', async () => {
+    let release;
+    const credentials = {
+      get: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(fakeAssertion());
+          }),
+      ),
+    };
+    const { subject } = await ready(async (url) => (url === '/options' ? OPTIONS : { token: 't' }), credentials);
+
+    const first = subject.confirm(subject.button);
+    await vi.waitFor(() => expect(credentials.get).toHaveBeenCalledTimes(1));
+    await subject.confirm(subject.button);
+    release();
+    await first;
+
+    expect(credentials.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an error when no new challenge is available', async () => {
+    let calls = 0;
+    const { subject, credentials, form } = await ready(async () => (++calls === 1 ? OPTIONS : { available: false }));
+    subject.options = null;
+
+    await subject.confirm(subject.button);
+
+    expect(credentials.get).not.toHaveBeenCalled();
+    expect(subject.error.classList.contains('d-none')).toBe(false);
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+  });
+
+  it('submits nothing when the server returns no token', async () => {
+    const { subject, form, password } = await ready(async (url) => (url === '/options' ? OPTIONS : { error: 'x' }));
+
+    await subject.confirm(subject.button);
+
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+    expect(password.value).toBe('');
+    expect(subject.error.classList.contains('d-none')).toBe(false);
+  });
+
+  it('shows an error when the core form is gone', async () => {
+    const { subject, form } = await ready(async (url) => (url === '/options' ? OPTIONS : { token: 't' }));
+    form.remove();
+
+    await subject.confirm(subject.button);
+
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+    expect(subject.error.classList.contains('d-none')).toBe(false);
+  });
+});
+
+describe('module start', () => {
+  it('hooks the core element once it is defined', async () => {
+    class CoreForm extends HTMLElement {
+      updated() {}
+    }
+    window.customElements.define('typo3-backend-security-sudo-mode-form', CoreForm);
+
+    await vi.waitFor(() => expect(CoreForm.prototype.nrPasskeySudo).toBe(true));
+  });
+});
