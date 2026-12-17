@@ -353,11 +353,9 @@ final readonly class AssertionService
 
     private function userVerification(AssertionPurpose $purpose): string
     {
-        return $purpose->userVerification(
-            $this->configService
-                ->getConfiguration()
-                ->getUserVerification(),
-        );
+        return $purpose->userVerification($this->configService
+            ->getConfiguration()
+            ->getUserVerification());
     }
 
     /**

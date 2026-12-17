@@ -75,10 +75,7 @@ final readonly class SudoModeTokenService
         }
 
         try {
-            $challenge = $this->challengeService->verifyChallengeToken(
-                substr($token, strlen(self::PREFIX)),
-                self::SIGNING_CONTEXT,
-            );
+            $challenge = $this->challengeService->verifyChallengeToken(substr($token, strlen(self::PREFIX)), self::SIGNING_CONTEXT);
         } catch (RuntimeException $e) {
             $this->logger->warning(
                 'Sudo mode passkey token rejected',

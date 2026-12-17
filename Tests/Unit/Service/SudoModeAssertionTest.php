@@ -117,8 +117,14 @@ final class SudoModeAssertionTest extends TestCase
     {
         $subject = $this->subject(['userVerification' => $configured]);
 
-        self::assertSame('required', $subject->createAssertionOptions('editor', self::USER_UID, AssertionPurpose::SudoMode)->options->userVerification);
-        self::assertSame($configured, $subject->createAssertionOptions('editor', self::USER_UID)->options->userVerification);
+        self::assertSame(
+            'required',
+            $subject->createAssertionOptions('editor', self::USER_UID, AssertionPurpose::SudoMode)->options->userVerification,
+        );
+        self::assertSame(
+            $configured,
+            $subject->createAssertionOptions('editor', self::USER_UID)->options->userVerification,
+        );
     }
 
     #[Test]
@@ -158,8 +164,10 @@ final class SudoModeAssertionTest extends TestCase
 
     #[Test]
     #[DataProvider('swappedPurposes')]
-    public function aChallengeIsValidForItsOwnPurposeOnly(AssertionPurpose $issued, AssertionPurpose $presented): void
-    {
+    public function aChallengeIsValidForItsOwnPurposeOnly(
+        AssertionPurpose $issued,
+        AssertionPurpose $presented,
+    ): void {
         $subject   = $this->subject();
         $options   = $subject->createAssertionOptions('editor', self::USER_UID, $issued);
         $assertion = $this->assertion($options);
@@ -353,7 +361,10 @@ final class SudoModeAssertionTest extends TestCase
 
         return (string) MapObject::create()
             ->add(UnsignedIntegerObject::create(1), UnsignedIntegerObject::create(2))
-            ->add(UnsignedIntegerObject::create(3), NegativeIntegerObject::create(-7))
+            ->add(
+                UnsignedIntegerObject::create(3),
+                NegativeIntegerObject::create(-7),
+            )
             ->add(NegativeIntegerObject::create(-1), UnsignedIntegerObject::create(1))
             ->add(
                 NegativeIntegerObject::create(-2),

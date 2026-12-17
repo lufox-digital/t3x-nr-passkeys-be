@@ -144,7 +144,7 @@ final class SudoModeControllerTest extends TestCase
             $this->rateLimiter,
             $this->tokenService,
             new NullLogger(),
-            'TYPO3\\CMS\\Backend\\Security\\SudoMode\\Event\\NotInThisCore',
+            'TYPO3\CMS\Backend\Security\SudoMode\Event\NotInThisCore',
         );
         $this->credentialRepository
             ->method('countByBeUser')
@@ -201,10 +201,12 @@ final class SudoModeControllerTest extends TestCase
         $this->webAuthnService
             ->expects(self::once())
             ->method('createAssertionOptions')
-            ->with('editor', 7, AssertionPurpose::SudoMode)
-            ->willReturn(
-                new AssertionOptions(options: $options, challengeToken: 'ct'),
-            );
+            ->with(
+                'editor',
+                7,
+                AssertionPurpose::SudoMode,
+            )
+            ->willReturn(new AssertionOptions(options: $options, challengeToken: 'ct'));
         $this->webAuthnService
             ->method('serializeRequestOptions')
             ->willReturn('{"challenge":"abc"}');

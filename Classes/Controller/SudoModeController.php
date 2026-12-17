@@ -79,9 +79,7 @@ final readonly class SudoModeController
             return new JsonResponse(['error' => 'Not authenticated'], 401);
         }
 
-        if (!class_exists($this->verifyEventClass)
-            || $this->isSwitchUserMode()
-            || $this->credentialRepository->countByBeUser($user->uid) === 0) {
+        if (!class_exists($this->verifyEventClass) || $this->isSwitchUserMode() || $this->credentialRepository->countByBeUser($user->uid) === 0) {
             return new JsonResponse(['available' => false]);
         }
 
