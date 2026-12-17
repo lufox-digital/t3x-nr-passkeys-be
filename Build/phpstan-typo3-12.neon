@@ -79,3 +79,6 @@ parameters:
         -
             identifier: ergebnis.final
             reportUnmatched: false
+        -
+            identifier: ergebnis.noTernary
+            reportUnmatched: false
