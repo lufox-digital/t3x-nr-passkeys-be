@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2025-2026 Lufox Digital GmbH -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-08-19 -->
+<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-12-17 -->
 
 # AGENTS.md -- Classes
 
@@ -19,6 +19,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Controller/ManagementController.php` | Authenticated: register, list, rename, remove own passkeys |
 | `Controller/AdminController.php` | Admin-only JSON API: list/revoke passkeys, update enforcement, send reminders |
 | `Controller/AdminModuleController.php` | Backend module: admin dashboard with adoption stats and enforcement controls |
+| `Controller/SudoModeController.php` | AJAX `/passkeys/sudo-mode/options` and `/verify` (not Sudo Mode routes themselves): passkey assertion for TYPO3's Sudo Mode dialog, answers a single-use token |
 | `Controller/JsonBodyTrait.php` | Shared JSON request body parsing for all controllers |
 | `Utility/TranslationTrait.php` | Shared translation helper with fallback (uses $GLOBALS['LANG']) |
 | `Controller/BackendUserTrait.php` | Extracts authenticated user from $GLOBALS['BE_USER'] as AuthenticatedUser DTO |
@@ -28,9 +29,12 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Domain/Dto/UserPasskeyStatus.php` | Backend user's passkey registration status |
 | `Domain/Enum/EnforcementLevel.php` | Off, Encourage, Required, Enforced (backed string enum) |
 | `Domain/Enum/CredentialDiscoverability.php` | Discoverability classification of a stored credential (backed enum) |
+| `Domain/Enum/AssertionPurpose.php` | Login or Sudo Mode: challenge context, user verification (always required for Sudo Mode) and log message of an assertion |
 | `Domain/Model/Credential.php` | Plain PHP entity with `fromArray()`/`toArray()`, soft delete + revocation |
 | `EventListener/InjectPasskeyLoginFields.php` | PSR-14: injects passkey fields into standard login form |
 | `EventListener/InjectPasskeyBanner.php` | PSR-14: injects adoption banner for Encourage enforcement |
+| `EventListener/InjectSudoModePasskey.php` | PSR-14: loads `SudoModePasskey.js` into the top backend document, where the core opens the Sudo Mode dialog |
+| `EventListener/VerifySudoModeWithPasskey.php` | PSR-14 `SudoModeVerifyEvent` (TYPO3 12.4.32/13.4.13+): accepts a Sudo Mode token in place of the password |
 | `Form/Element/PasskeyInfoElement.php` | FormEngine element showing passkey info in user records |
 | `Middleware/PasskeySetupInterstitial.php` | PSR-15: blocks navigation until passkey registered (Required level) |
 | `Middleware/PublicRouteResolver.php` | PSR-15: resolves public (unauthenticated) routes |
@@ -41,6 +45,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Service/ChallengeService.php` | HMAC-signed challenge tokens with nonce replay protection |
 | `Service/CredentialRepository.php` | Database CRUD via TYPO3 QueryBuilder |
 | `Service/RateLimiterService.php` | Per-endpoint rate limiting + account lockout |
+| `Service/SudoModeTokenService.php` | Single-use Sudo Mode token bound to user, session and claim, signed with its own context |
 | `Service/EnforcementService.php` | Evaluates enforcement level and grace period for a user |
 | `Service/AdoptionStatsService.php` | Calculates adoption metrics for dashboard |
 | `Service/ExtensionConfigurationService.php` | Reads extension configuration + centralized encryptionKey access |

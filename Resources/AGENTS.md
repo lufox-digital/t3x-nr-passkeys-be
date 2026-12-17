@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2025-2026 Lufox Digital GmbH -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-08-19 -->
+<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-12-17 -->
 
 # AGENTS.md -- Resources
 
@@ -27,6 +27,7 @@ Fluid templates, XLIFF translations, JavaScript, and icons for the passkeys back
 | `Public/JavaScript/PasskeyBanner.js` | Encourage-stage dismissible banner (v12-v14 compat) |
 | `Public/JavaScript/PasskeyDashboard.js` | Admin dashboard enforcement/adoption UI |
 | `Public/JavaScript/PasskeyAdminInfo.js` | Admin info element display logic |
+| `Public/JavaScript/SudoModePasskey.js` | "Confirm with passkey" button inside the core element `typo3-backend-security-sudo-mode-form` |
 | `Public/Icons/Extension.svg` | Extension icon for TYPO3 backend |
 | `Public/Icons/credential.svg` | Credential/passkey icon |
 

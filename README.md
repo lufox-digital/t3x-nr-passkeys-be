@@ -164,6 +164,10 @@ The extension registers a TYPO3 authentication service at priority 80 (above `Sa
 - `POST /ajax/passkeys/admin/send-reminder` -- Send passkey setup reminder *
 - `POST /ajax/passkeys/admin/clear-nudge` -- Clear active nudge for a user *
 
+**Sudo Mode confirmation** (authenticated, AJAX routes, not Sudo Mode routes themselves):
+- `POST /ajax/passkeys/sudo-mode/options` -- Generate the assertion challenge for the Sudo Mode dialog
+- `POST /ajax/passkeys/sudo-mode/verify` -- Verify the assertion and return a single-use token for the dialog
+
 **Enforcement** (authenticated, AJAX route):
 - `GET /ajax/passkeys/enforcement/status` -- Get enforcement status for banner
 

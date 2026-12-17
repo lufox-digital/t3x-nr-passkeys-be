@@ -182,6 +182,12 @@ confirms the operation; you do not need to type your password.
 The password field stays available, for example when your passkey is not at
 hand. The install tool password mode for system maintainers is not affected.
 
+..  important::
+
+    The button needs TYPO3 12.4.32, 13.4.13, 14.3.0 or later. Older patch
+    levels of TYPO3 12 and 13 have no way for an extension to confirm the
+    dialog, so the dialog shows the password field only.
+
 ..  note::
 
     The passkey confirmation always requires user verification (PIN,

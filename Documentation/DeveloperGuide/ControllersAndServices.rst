@@ -67,7 +67,9 @@ operations). All paths below are relative to ``/typo3/``.
         Confirms TYPO3's Sudo Mode dialog with a passkey
         (via :file:`AjaxRoutes.php`). These two routes are
         not protected by Sudo Mode themselves: they are how
-        the user gets past it.
+        the user gets past it. The options route answers
+        ``available: false`` on TYPO3 versions without
+        ``SudoModeVerifyEvent`` (before 12.4.32 and 13.4.13).
 
         -  ``POST /ajax/passkeys/sudo-mode/options``
         -  ``POST /ajax/passkeys/sudo-mode/verify``

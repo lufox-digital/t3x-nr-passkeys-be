@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2025-2026 Lufox Digital GmbH -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-10-07 -->
+<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-12-17 -->
 
 # AGENTS.md -- Tests
 
@@ -34,7 +34,7 @@ Tests/
     Service/                    # AdoptionStatsService, EnforcementService functional tests
   Fuzz/                         # Fuzz tests (randomized input)
   JavaScript/                   # JS unit tests (Vitest + jsdom); Stubs/ stand in for @typo3/* modules
-  E2E/                          # End-to-end tests (Playwright *.spec.ts)
+  E2E/                          # End-to-end tests (Playwright *.spec.ts; sudo-mode-passkey.spec.ts drives the core Sudo Mode dialog)
   Architecture/                 # PHPat architecture rules (layer isolation, finality)
   Fixtures/                     # Shared test fixtures (CSV datasets)
   Build/                        # Test bootstrap (FunctionalTestsBootstrap.php)
