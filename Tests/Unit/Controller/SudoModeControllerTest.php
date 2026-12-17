@@ -11,6 +11,9 @@ namespace Netresearch\NrPasskeysBe\Tests\Unit\Controller;
 
 use Netresearch\NrPasskeysBe\Controller\SudoModeController;
 use Netresearch\NrPasskeysBe\Domain\Dto\AssertionOptions;
+use Netresearch\NrPasskeysBe\Domain\Dto\VerifiedAssertion;
+use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
+use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
 use Netresearch\NrPasskeysBe\Service\SudoModeTokenService;
@@ -27,16 +30,12 @@ use RuntimeException;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Http\JsonResponse;
 use TYPO3\CMS\Core\Session\UserSession;
+use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
-use function base64_encode;
-use function chr;
 use function json_decode;
 use function json_encode;
 use function random_bytes;
-use function rtrim;
-use function str_repeat;
-use function strtr;
 
 #[CoversClass(SudoModeController::class)]
 final class SudoModeControllerTest extends TestCase
@@ -144,7 +143,7 @@ final class SudoModeControllerTest extends TestCase
         $this->webAuthnService
             ->expects(self::once())
             ->method('createAssertionOptions')
-            ->with('editor', 7)
+            ->with('editor', 7, AssertionPurpose::SudoMode)
             ->willReturn(
                 new AssertionOptions(options: $options, challengeToken: 'ct'),
             );
@@ -171,54 +170,24 @@ final class SudoModeControllerTest extends TestCase
             ->getStatusCode());
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function credential(bool $userVerified): array
+    private function verifiedAssertion(bool $userVerified): VerifiedAssertion
     {
-        $flags             = $userVerified ? 0x5 : 0x1;
-        $authenticatorData = str_repeat("\x00", 32) . chr($flags) . "\x00\x00\x00\x01";
-
-        return [
-            'id'       => 'x',
-            'response' => ['authenticatorData' => rtrim(strtr(base64_encode($authenticatorData), '+/', '-_'), '=')],
-        ];
-    }
-
-    #[Test]
-    public function theOptionsAlwaysDemandUserVerification(): void
-    {
-        $this->credentialRepository
-            ->method('countByBeUser')
-            ->willReturn(1);
-        $options = PublicKeyCredentialRequestOptions::create(challenge: random_bytes(32), rpId: 'example.com');
-        $this->webAuthnService
-            ->method('createAssertionOptions')
-            ->willReturn(
-                new AssertionOptions(options: $options, challengeToken: 'ct'),
-            );
-        $this->webAuthnService
-            ->method('serializeRequestOptions')
-            ->willReturn(
-                '{"challenge":"abc","userVerification":"preferred"}',
-            );
-
-        $data = $this->json($this->subject->optionsAction($this->request([])));
-
-        self::assertIsArray($data['options']);
-        self::assertSame('required', $data['options']['userVerification']);
+        return new VerifiedAssertion(new Credential(beUser: 7), $this->createStub(CredentialRecord::class), $userVerified);
     }
 
     #[Test]
     public function anAssertionWithoutUserVerificationYieldsNoToken(): void
     {
         // A key that is merely plugged in proves possession, not the person.
+        $this->webAuthnService
+            ->method('verifyAssertionResponse')
+            ->willReturn($this->verifiedAssertion(false));
         $this->tokenService
             ->expects(self::never())
             ->method('issue');
 
         $response = $this->subject->verifyAction(
-            $this->request(['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => $this->credential(false)]),
+            $this->request(['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]),
         );
 
         self::assertSame(403, $response->getStatusCode());
@@ -231,10 +200,12 @@ final class SudoModeControllerTest extends TestCase
             ->expects(self::once())
             ->method('verifyAssertionResponse')
             ->with(
-                self::isString(),
+                '{"id":"x"}',
                 'ct',
                 7,
-            );
+                AssertionPurpose::SudoMode,
+            )
+            ->willReturn($this->verifiedAssertion(true));
         $this->tokenService
             ->expects(self::once())
             ->method('issue')
@@ -244,7 +215,7 @@ final class SudoModeControllerTest extends TestCase
             );
 
         $response = $this->subject->verifyAction(
-            $this->request(['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => $this->credential(true)]),
+            $this->request(['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]),
         );
 
         self::assertSame(200, $response->getStatusCode());

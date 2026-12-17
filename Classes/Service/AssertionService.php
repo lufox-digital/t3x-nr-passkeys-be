@@ -11,6 +11,7 @@ namespace Netresearch\NrPasskeysBe\Service;
 
 use Netresearch\NrPasskeysBe\Domain\Dto\AssertionOptions;
 use Netresearch\NrPasskeysBe\Domain\Dto\VerifiedAssertion;
+use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -66,13 +67,17 @@ final readonly class AssertionService
     ) {}
 
     /**
-     * Create assertion options for login (Variant A: username-first).
+     * Create assertion options for a known user: login (Variant A:
+     * username-first) or the confirmation of a sudo mode claim.
      */
-    public function createAssertionOptions(string $username, int $beUserUid): AssertionOptions
-    {
+    public function createAssertionOptions(
+        string $username,
+        int $beUserUid,
+        AssertionPurpose $purpose = AssertionPurpose::Login,
+    ): AssertionOptions {
         $rpId             = $this->configService->getEffectiveRpId();
         $challenge        = $this->challengeService->generateChallenge();
-        $challengeToken   = $this->challengeService->createChallengeToken($challenge, $this->loginContext());
+        $challengeToken   = $this->challengeService->createChallengeToken($challenge, $this->challengeContext($purpose));
         $credentials      = $this->credentialRepository->findByBeUser($beUserUid);
         $allowCredentials = array_values(
             array_map(
@@ -97,9 +102,7 @@ final readonly class AssertionService
             challenge: $challenge,
             rpId: $rpId,
             allowCredentials: $allowCredentials,
-            userVerification: $this->configService
-                ->getConfiguration()
-                ->getUserVerification(),
+            userVerification: $this->userVerification($purpose),
             timeout: 60000,
         );
 
@@ -113,7 +116,7 @@ final readonly class AssertionService
     {
         $rpId           = $this->configService->getEffectiveRpId();
         $challenge      = $this->challengeService->generateChallenge();
-        $challengeToken = $this->challengeService->createChallengeToken($challenge, $this->loginContext());
+        $challengeToken = $this->challengeService->createChallengeToken($challenge, $this->challengeContext(AssertionPurpose::Login));
         $options        = PublicKeyCredentialRequestOptions::create(
             challenge: $challenge,
             rpId: $rpId,
@@ -142,7 +145,7 @@ final readonly class AssertionService
     {
         $rpId           = $this->configService->getEffectiveRpId();
         $challenge      = $this->challengeService->generateChallenge();
-        $challengeToken = $this->challengeService->createChallengeToken($challenge, $this->loginContext());
+        $challengeToken = $this->challengeService->createChallengeToken($challenge, $this->challengeContext(AssertionPurpose::Login));
         $options        = PublicKeyCredentialRequestOptions::create(
             challenge: $challenge,
             rpId: $rpId,
@@ -255,7 +258,7 @@ final readonly class AssertionService
     }
 
     /**
-     * Verify an assertion response for login.
+     * Verify an assertion response for the purpose its challenge was issued for.
      *
      * @throws RuntimeException on verification failure
      */
@@ -263,8 +266,9 @@ final readonly class AssertionService
         string $responseJson,
         string $challengeToken,
         int $beUserUid,
+        AssertionPurpose $purpose = AssertionPurpose::Login,
     ): VerifiedAssertion {
-        $challenge = $this->challengeService->verifyChallengeToken($challengeToken, $this->loginContext());
+        $challenge = $this->challengeService->verifyChallengeToken($challengeToken, $this->challengeContext($purpose));
         $rpId      = $this->configService->getEffectiveRpId();
 
         // Deserialize the browser response
@@ -309,9 +313,7 @@ final readonly class AssertionService
         $requestOptions = PublicKeyCredentialRequestOptions::create(
             challenge: $challenge,
             rpId: $rpId,
-            userVerification: $this->configService
-                ->getConfiguration()
-                ->getUserVerification(),
+            userVerification: $this->userVerification($purpose),
         );
         $factory         = $this->ceremonyFactory->createCeremonyFactory();
         $ceremonyManager = $factory->requestCeremony();
@@ -338,7 +340,7 @@ final readonly class AssertionService
         $this->credentialRepository->updateLastUsed($credential->getUid());
 
         $this->logger->info(
-            'Passkey login successful',
+            $purpose->successMessage(),
             ['be_user_uid' => $beUserUid, 'credential_uid' => $credential->getUid()],
         );
 
@@ -349,27 +351,38 @@ final readonly class AssertionService
         );
     }
 
+    private function userVerification(AssertionPurpose $purpose): string
+    {
+        return $purpose->userVerification(
+            $this->configService
+                ->getConfiguration()
+                ->getUserVerification(),
+        );
+    }
+
     /**
-     * Serialize PublicKeyCredentialRequestOptions to JSON for the browser.
+     * Signing context of the challenge token: a challenge is accepted only for
+     * the purpose, RP id, origin and user verification it was issued with.
      */
-    private function loginContext(): string
+    private function challengeContext(AssertionPurpose $purpose): string
     {
         return hash(
             'sha256',
             json_encode(
                 [
-                    'be-login',
+                    $purpose->value,
                     $this->configService->getEffectiveRpId(),
                     $this->configService->getEffectiveOrigin(),
-                    $this->configService
-                    ->getConfiguration()
-                    ->getUserVerification(),
+                    $this->userVerification($purpose),
                 ],
                 JSON_THROW_ON_ERROR,
             ),
         );
     }
 
+    /**
+     * Serialize PublicKeyCredentialRequestOptions to JSON for the browser.
+     */
     public function serializeRequestOptions(PublicKeyCredentialRequestOptions $options): string
     {
         return $this->ceremonyFactory

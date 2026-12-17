@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Netresearch\NrPasskeysBe\Controller;
 
 use Netresearch\NrPasskeysBe\Domain\Dto\AuthenticatedUser;
+use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
 use Netresearch\NrPasskeysBe\Service\SudoModeTokenService;
@@ -22,25 +23,23 @@ use Throwable;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Http\JsonResponse;
 
-use function base64_decode;
 use function is_array;
 use function is_string;
 use function json_decode;
 use function json_encode;
-use function ord;
 use function preg_match;
-use function strlen;
-use function strtr;
 
 /**
  * Confirms a TYPO3 sudo-mode claim with a passkey instead of the password.
  *
  * Two steps, both for the user who is already logged in:
  *
- * 1. options: assertion options limited to that user's own credentials, with
- *    the configured user verification (PIN, biometrics).
- * 2. verify:  the assertion is checked exactly like a login assertion. On
- *    success the browser gets a token (SudoModeTokenService) that it submits
+ * 1. options: assertion options limited to that user's own credentials. User
+ *    verification (PIN, biometrics) is required, whatever login is configured
+ *    to accept.
+ * 2. verify:  the assertion goes through the same WebAuthn checks as a login
+ *    assertion, with a challenge that is valid for sudo mode only. On success
+ *    the browser gets a token (SudoModeTokenService) that it submits
  *    through the core's own sudo-mode form; VerifySudoModeWithPasskey accepts
  *    it there. Nothing here grants access by itself.
  */
@@ -85,19 +84,13 @@ final readonly class SudoModeController
         }
 
         try {
-            $result  = $this->webAuthnService->createAssertionOptions($user->username, $user->uid);
+            $result  = $this->webAuthnService->createAssertionOptions($user->username, $user->uid, AssertionPurpose::SudoMode);
             $options = json_decode(
                 $this->webAuthnService->serializeRequestOptions($result->options),
                 true,
                 512,
                 JSON_THROW_ON_ERROR,
             );
-
-            if (is_array($options)) {
-                // Whatever login is configured to accept: a step-up needs the
-                // person, not just the key. verifyAction checks the flag.
-                $options['userVerification'] = 'required';
-            }
 
             return new JsonResponse(['available' => true, 'options' => $options, 'challengeToken' => $result->challengeToken]);
         } catch (Throwable $e) {
@@ -139,24 +132,21 @@ final readonly class SudoModeController
         }
 
         try {
-            $this->webAuthnService->verifyAssertionResponse(
+            $result = $this->webAuthnService->verifyAssertionResponse(
                 responseJson: json_encode($credential, JSON_THROW_ON_ERROR),
                 challengeToken: $challengeToken,
                 beUserUid: $user->uid,
+                purpose: AssertionPurpose::SudoMode,
             );
-
-            // The signature covers the authenticator data, so after a
-            // successful check the flags can be trusted.
-            if (!$this->userWasVerified($credential)) {
-                throw new RuntimeException('The authenticator did not verify the user', 1795600001);
-            }
         } catch (Throwable $e) {
-            $this->logger->warning(
-                'Sudo mode passkey verification failed',
-                ['be_user_uid' => $user->uid, 'error' => $e->getMessage()],
-            );
+            return $this->verificationFailed($user, $e->getMessage());
+        }
 
-            return new JsonResponse(['error' => 'Verification failed'], 403);
+        // The ceremony already requires user verification. Asking again keeps a
+        // key that is merely plugged in from confirming anything, whatever the
+        // ceremony is changed to accept later.
+        if (!$result->userVerified) {
+            return $this->verificationFailed($user, 'The authenticator did not verify the user');
         }
 
         $this->logger->info('Sudo mode confirmed with passkey', ['be_user_uid' => $user->uid]);
@@ -164,28 +154,14 @@ final readonly class SudoModeController
         return new JsonResponse(['token' => $this->tokenService->issue($user->uid, $sessionIdentifier, $claimId)]);
     }
 
-    /**
-     * The UV bit (0x04) of the flags byte that follows the 32-byte RP id hash
-     * in the authenticator data.
-     *
-     * @param array<mixed> $credential
-     */
-    private function userWasVerified(array $credential): bool
+    private function verificationFailed(AuthenticatedUser $user, string $reason): ResponseInterface
     {
-        $response = $credential['response'] ?? null;
-        $encoded  = is_array($response) ? $response['authenticatorData'] ?? null : null;
+        $this->logger->warning(
+            'Sudo mode passkey verification failed',
+            ['be_user_uid' => $user->uid, 'error' => $reason],
+        );
 
-        if (!is_string($encoded) || $encoded === '') {
-            return false;
-        }
-
-        $data = base64_decode(strtr($encoded, '-_', '+/'), true);
-
-        if ($data === false || strlen($data) < 37) {
-            return false;
-        }
-
-        return (ord($data[32]) & 0x4) === 0x4;
+        return new JsonResponse(['error' => 'Verification failed'], 403);
     }
 
     private function getSessionIdentifier(): string
