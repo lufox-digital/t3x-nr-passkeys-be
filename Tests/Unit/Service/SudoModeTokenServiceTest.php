@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use RuntimeException;
 use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Locking\LockFactory;
@@ -25,6 +26,7 @@ use TYPO3\CMS\Core\Locking\LockingStrategyInterface;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function str_ends_with;
+use function strlen;
 use function substr;
 
 #[CoversClass(SudoModeTokenService::class)]
@@ -162,6 +164,18 @@ final class SudoModeTokenServiceTest extends TestCase
         $loginToken = SudoModeTokenService::PREFIX . $this->challengeService->createChallengeToken($this->challengeService->generateChallenge());
 
         self::assertFalse($this->subject->verify($loginToken, 7, 'session-a', 'claim-1'));
+    }
+
+    #[Test]
+    public function theTokenIsSignedForSudoModeOnly(): void
+    {
+        $token = substr($this->subject->issue(7, 'session-a', 'claim-1'), strlen(SudoModeTokenService::PREFIX));
+
+        // Verified like a challenge token without a context, as the frontend
+        // extension verifies its own, it is rejected before its nonce is used.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(1700000003);
+        $this->challengeService->verifyChallengeToken($token);
     }
 
     #[Test]

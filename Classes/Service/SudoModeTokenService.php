@@ -39,11 +39,21 @@ final readonly class SudoModeTokenService
 {
     public const PREFIX = 'nrpk-sudo:';
 
+    /**
+     * Signing context of the ChallengeService token. Without one the token
+     * would be signed like every challenge token that passes no context, among
+     * them those of t3x-nr-passkeys-fe, which share the ChallengeService.
+     */
+    private const SIGNING_CONTEXT = 'be-sudo-mode-token';
+
     public function __construct(private ChallengeService $challengeService, private LoggerInterface $logger) {}
 
     public function issue(int $beUserUid, string $sessionIdentifier, string $claimId): string
     {
-        return self::PREFIX . $this->challengeService->createChallengeToken($this->contextDigest($beUserUid, $sessionIdentifier, $claimId));
+        return self::PREFIX . $this->challengeService->createChallengeToken(
+            $this->contextDigest($beUserUid, $sessionIdentifier, $claimId),
+            self::SIGNING_CONTEXT,
+        );
     }
 
     /**
@@ -65,7 +75,10 @@ final readonly class SudoModeTokenService
         }
 
         try {
-            $challenge = $this->challengeService->verifyChallengeToken(substr($token, strlen(self::PREFIX)));
+            $challenge = $this->challengeService->verifyChallengeToken(
+                substr($token, strlen(self::PREFIX)),
+                self::SIGNING_CONTEXT,
+            );
         } catch (RuntimeException $e) {
             $this->logger->warning(
                 'Sudo mode passkey token rejected',
