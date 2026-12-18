@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2025-2026 Lufox Digital GmbH -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- FOR AI AGENTS - Human readability is a side effect, not a goal -->
-<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-08-19 -->
+<!-- Managed by agent: keep sections and order; edit content, not structure. Last updated: 2026-12-17 -->
 <!-- Drift-prone fields (versions, test counts, dates) are intentionally absent -- verify on demand: `gh release view --json tagName,isLatest`; run the relevant suite for counts. -->
 
 # AGENTS.md
@@ -128,6 +128,7 @@ Golden samples per area live in the scoped AGENTS.md files (Classes, Tests).
 - RateLimiterService uses atomic locking (LockFactory) with dual counters (per-IP + per-username)
 - Encryption key access centralized in ExtensionConfigurationService::getEncryptionKey()
 - Dashboard widgets (`Classes/Widgets/`) are registered on TYPO3 v14.3+ only via the guarded `Configuration/Services.Dashboard.php`
+- Sudo Mode confirmation with a passkey needs the core's `SudoModeVerifyEvent` (TYPO3 12.4.32, 13.4.13, 14.3); on older patch levels `SudoModeController` answers `available: false` and the dialog keeps the password only. Challenges carry their `AssertionPurpose` in the signing context, so the Sudo Mode routes reject a login challenge and the login routes a Sudo Mode challenge; `SudoModeTokenService` signs with its own context `be-sudo-mode-token`
 - The public API reaches past this repository: [`lufox-digital/t3x-nr-passkeys-fe`](https://github.com/lufox-digital/t3x-nr-passkeys-fe) requires this extension and imports `Service\RateLimiterService`, `Service\ChallengeService`, `Service\ExtensionConfigurationService`, `Domain\Dto\PasskeyAudienceStats` and `Widgets\Adoption\PasskeyAdoptionStatsProviderInterface`. Before removing or changing a public method, class or constructor there, search the frontend's `Classes/` for the symbol. For a change both need, the frontend migrates first and this extension's breaking release follows; the reverse order makes the broken pair installable for a release.
 
 ## Changelog

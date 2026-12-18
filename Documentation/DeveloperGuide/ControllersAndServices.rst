@@ -62,6 +62,18 @@ operations). All paths below are relative to ``/typo3/``.
         -  ``POST /ajax/passkeys/admin/send-reminder`` \*
         -  ``POST /ajax/passkeys/admin/clear-nudge`` \*
 
+    ..  card:: SudoModeController (AJAX)
+
+        Confirms TYPO3's Sudo Mode dialog with a passkey
+        (via :file:`AjaxRoutes.php`). These two routes are
+        not protected by Sudo Mode themselves: they are how
+        the user gets past it. The options route answers
+        ``available: false`` on TYPO3 versions without
+        ``SudoModeVerifyEvent`` (before 12.4.32 and 13.4.13).
+
+        -  ``POST /ajax/passkeys/sudo-mode/options``
+        -  ``POST /ajax/passkeys/sudo-mode/verify``
+
     ..  card:: AdminModuleController (Backend module)
 
         Renders the Admin Tools > Passkey Management
@@ -77,8 +89,9 @@ operations). All paths below are relative to ``/typo3/``.
 Routes marked with ``*`` are protected by TYPO3's Sudo Mode.
 When accessed without a recent password verification, they
 return HTTP 422 with ``sudoModeInitialization`` data. The
-JavaScript handles this transparently by showing a password
-dialog and retrying the request.
+JavaScript handles this transparently by showing TYPO3's Sudo
+Mode dialog (password, or passkey where the core supports it)
+and retrying the request.
 
 Service classes
 ===============
@@ -113,6 +126,13 @@ Service classes
         after configurable failed attempts. Uses TYPO3
         caching framework.
 
+    ..  card:: SudoModeTokenService
+
+        Issues and verifies the single-use token that
+        confirms the Sudo Mode dialog after a passkey
+        assertion. The token is bound to the user, the
+        backend session and the Sudo Mode claim.
+
     ..  card:: ExtensionConfigurationService
 
         Reads extension configuration and computes effective
@@ -144,3 +164,5 @@ JavaScript modules
    controls
 -  :file:`PasskeyAdminInfo.js` -- Admin passkey info in user
    records
+-  :file:`SudoModePasskey.js` -- "Confirm with passkey" button
+   in TYPO3's Sudo Mode dialog

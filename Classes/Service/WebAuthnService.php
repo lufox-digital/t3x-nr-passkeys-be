@@ -12,6 +12,7 @@ namespace Netresearch\NrPasskeysBe\Service;
 use Netresearch\NrPasskeysBe\Domain\Dto\AssertionOptions;
 use Netresearch\NrPasskeysBe\Domain\Dto\RegistrationOptions;
 use Netresearch\NrPasskeysBe\Domain\Dto\VerifiedAssertion;
+use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use RuntimeException;
@@ -68,11 +69,15 @@ final readonly class WebAuthnService
     }
 
     /**
-     * Create assertion options for login (Variant A: username-first).
+     * Create assertion options for a known user: login (Variant A:
+     * username-first) or the confirmation of a sudo mode claim.
      */
-    public function createAssertionOptions(string $username, int $beUserUid): AssertionOptions
-    {
-        return $this->assertionService->createAssertionOptions($username, $beUserUid);
+    public function createAssertionOptions(
+        string $username,
+        int $beUserUid,
+        AssertionPurpose $purpose = AssertionPurpose::Login,
+    ): AssertionOptions {
+        return $this->assertionService->createAssertionOptions($username, $beUserUid, $purpose);
     }
 
     /**
@@ -100,7 +105,7 @@ final readonly class WebAuthnService
     }
 
     /**
-     * Verify an assertion response for login.
+     * Verify an assertion response for the purpose its challenge was issued for.
      *
      * @throws RuntimeException on verification failure
      */
@@ -108,8 +113,9 @@ final readonly class WebAuthnService
         string $responseJson,
         string $challengeToken,
         int $beUserUid,
+        AssertionPurpose $purpose = AssertionPurpose::Login,
     ): VerifiedAssertion {
-        return $this->assertionService->verifyAssertionResponse($responseJson, $challengeToken, $beUserUid);
+        return $this->assertionService->verifyAssertionResponse($responseJson, $challengeToken, $beUserUid, $purpose);
     }
 
     /**
