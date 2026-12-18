@@ -138,6 +138,9 @@ export class SudoModePasskey {
     if (data?.available === true) {
       this.options = data;
       this.optionsFetchedAt = Date.now();
+    } else {
+      // No passkey left (or none at all): never fall back to older options.
+      this.options = null;
     }
     return data;
   }

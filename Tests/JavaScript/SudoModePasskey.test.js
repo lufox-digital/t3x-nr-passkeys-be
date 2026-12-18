@@ -364,6 +364,28 @@ describe('SudoModePasskey challenge lifetime', () => {
     expect(await confirmAfter(10_000, 30)).toBe(1);
   });
 
+  it('stops when the refreshed options say the passkey is no longer available', async () => {
+    let available = true;
+    answer(async (url) => (url === '/options' ? (available ? OPTIONS : { available: false }) : { token: 't' }));
+    const get = vi.fn(async () => fakeAssertion());
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      const { element, form } = sudoForm();
+      const subject = new SudoModePasskey(element, { get });
+      await subject.initialize();
+      // The last passkey was removed after the dialog opened.
+      available = false;
+      now.mockReturnValue(1_000_000 + 70_000);
+      await subject.confirm(subject.button);
+
+      expect(get).not.toHaveBeenCalled();
+      expect(form.requestSubmit).not.toHaveBeenCalled();
+      expect(subject.error.classList.contains('d-none')).toBe(false);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('keeps the challenge for half of the default lifetime without a setting', async () => {
     expect(await confirmAfter(50_000)).toBe(1);
     expect(await confirmAfter(70_000)).toBe(2);
