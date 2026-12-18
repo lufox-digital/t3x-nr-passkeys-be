@@ -179,10 +179,31 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
      */
     public function authUser(array $user): int
     {
+        // A passkey credential counts only for a login. The core also runs
+        // this chain for other checks, such as the sudo mode password
+        // confirmation (status "sudo-mode"); the login ceremony follows the
+        // configured user verification, which such a check must not inherit.
+        // A usable passkey credential under any other status is refused; any
+        // other value goes on to the password services, so a password that
+        // merely looks like JSON still works. A passkey confirms sudo mode only
+        // through SudoModeVerifyEvent.
+        $isLogin = ($this->login['status'] ?? '') === 'login';
+
+        if (!$isLogin && $this->presentsUsablePasskeyCredential()) {
+            $this
+                ->getLogger()
+                ->warning(
+                    'Passkey credential refused outside a login',
+                    ['be_user_uid' => $user['uid'] ?? null, 'status' => $this->login['status'] ?? null],
+                );
+
+            return 0;
+        }
+
         // Token-based passkey login (pre-verified by /passkeys/login/verify).
         // Runs before getPasskeyPayload() because a passkey_token payload is not
         // a raw-assertion payload and must not fall through to the password path.
-        $ticket   = $this->resolvePasskeyToken();
+        $ticket   = $isLogin ? $this->resolvePasskeyToken() : null;
         $tokenUid = $ticket['uid'] ?? 0;
 
         if ($ticket !== null && $tokenUid > 0 && $tokenUid === (is_numeric($user['uid'] ?? null) ? (int) $user['uid'] : 0)) {
@@ -224,7 +245,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
             return 200;
         }
 
-        $payload = $this->getPasskeyPayload();
+        $payload = $isLogin ? $this->getPasskeyPayload() : null;
 
         if ($payload === null) {
             // Not a passkey login attempt - check per-user/per-group enforcement.
@@ -571,6 +592,15 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
             // Cleanup failure is non-critical: the expiresAt in the token value is
             // still enforced on every redemption attempt.
         }
+    }
+
+    /**
+     * Whether uident carries a passkey credential the login path would act on:
+     * a well-formed assertion payload, or a login token that is in the cache.
+     */
+    private function presentsUsablePasskeyCredential(): bool
+    {
+        return $this->getPasskeyPayload() !== null || $this->fetchLoginTokenValue() !== null;
     }
 
     /**

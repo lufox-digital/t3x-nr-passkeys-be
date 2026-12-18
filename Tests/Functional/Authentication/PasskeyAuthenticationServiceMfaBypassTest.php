@@ -129,7 +129,7 @@ final class PasskeyAuthenticationServiceMfaBypassTest extends FunctionalTestCase
         $this->stubRateLimiterService();
         $service        = new PasskeyAuthenticationService();
         $service->pObj  = $backendUser;
-        $service->login = ['uname' => 'adminuser', 'uident' => $this->buildPasskeyPayload()];
+        $service->login = ['status' => 'login', 'uname' => 'adminuser', 'uident' => $this->buildPasskeyPayload()];
 
         $result = $service->authUser($backendUser->user ?? []);
         self::assertSame(200, $result);
@@ -156,7 +156,7 @@ final class PasskeyAuthenticationServiceMfaBypassTest extends FunctionalTestCase
         $this->stubRateLimiterService();
         $service        = new PasskeyAuthenticationService();
         $service->pObj  = $backendUser;
-        $service->login = ['uname' => 'adminuser', 'uident' => $this->buildPasskeyPayload()];
+        $service->login = ['status' => 'login', 'uname' => 'adminuser', 'uident' => $this->buildPasskeyPayload()];
 
         $result = $service->authUser($backendUser->user ?? []);
         self::assertSame(200, $result);
@@ -175,7 +175,7 @@ final class PasskeyAuthenticationServiceMfaBypassTest extends FunctionalTestCase
         $this->stubRateLimiterService();
         $service        = new PasskeyAuthenticationService();
         $service->pObj  = $backendUser;
-        $service->login = ['uname' => 'adminuser', 'uident' => $this->buildPasskeyPayload()];
+        $service->login = ['status' => 'login', 'uname' => 'adminuser', 'uident' => $this->buildPasskeyPayload()];
 
         self::assertSame(200, $service->authUser($backendUser->user ?? []));
         self::assertNull($backendUser->getSessionData('mfa'));
