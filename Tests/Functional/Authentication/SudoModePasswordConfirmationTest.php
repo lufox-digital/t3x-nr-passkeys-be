@@ -97,6 +97,27 @@ final class SudoModePasswordConfirmationTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aPasswordThatLooksLikeJsonStillConfirmsSudoMode(): void
+    {
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                [
+                    'password' => $this
+                        ->get(PasswordHashFactory::class)
+                        ->getDefaultHashInstance('BE')
+                        ->getHashedPassword('{not-json'),
+                ],
+                ['uid' => 5],
+            );
+        $this->backendUser = $this->setUpBackendUser(5);
+
+        self::assertTrue($this->confirm('{not-json'));
+    }
+
+    #[Test]
     public function aPasskeyLoginTokenDoesNotConfirmSudoMode(): void
     {
         $this
