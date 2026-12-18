@@ -183,8 +183,13 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
         // this chain for other checks, such as the sudo mode password
         // confirmation (status "sudo-mode"); the login ceremony follows the
         // configured user verification, which such a check must not inherit.
-        // A passkey confirms sudo mode only through SudoModeVerifyEvent.
-        if (($this->login['status'] ?? '') !== 'login' && $this->presentedPasskeyType() !== '') {
+        // A usable passkey credential under any other status is refused; any
+        // other value goes on to the password services, so a password that
+        // merely looks like JSON still works. A passkey confirms sudo mode only
+        // through SudoModeVerifyEvent.
+        $isLogin = ($this->login['status'] ?? '') === 'login';
+
+        if (!$isLogin && $this->presentsUsablePasskeyCredential()) {
             $this
                 ->getLogger()
                 ->warning(
@@ -198,7 +203,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
         // Token-based passkey login (pre-verified by /passkeys/login/verify).
         // Runs before getPasskeyPayload() because a passkey_token payload is not
         // a raw-assertion payload and must not fall through to the password path.
-        $ticket   = $this->resolvePasskeyToken();
+        $ticket   = $isLogin ? $this->resolvePasskeyToken() : null;
         $tokenUid = $ticket['uid'] ?? 0;
 
         if ($ticket !== null && $tokenUid > 0 && $tokenUid === (is_numeric($user['uid'] ?? null) ? (int) $user['uid'] : 0)) {
@@ -240,7 +245,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
             return 200;
         }
 
-        $payload = $this->getPasskeyPayload();
+        $payload = $isLogin ? $this->getPasskeyPayload() : null;
 
         if ($payload === null) {
             // Not a passkey login attempt - check per-user/per-group enforcement.
@@ -590,23 +595,12 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
     }
 
     /**
-     * The _type of a passkey credential in uident ("passkey" or
-     * "passkey_token"), or '' when uident holds no such credential.
+     * Whether uident carries a passkey credential the login path would act on:
+     * a well-formed assertion payload, or a login token that is in the cache.
      */
-    private function presentedPasskeyType(): string
+    private function presentsUsablePasskeyCredential(): bool
     {
-        $rawUident = $this->login['uident'] ?? '';
-        $uident    = is_string($rawUident) ? $rawUident : '';
-
-        try {
-            $data = $uident !== '' && $uident[0] === '{' ? json_decode($uident, true, 16, JSON_THROW_ON_ERROR) : null;
-        } catch (JsonException) {
-            return '';
-        }
-
-        $type = is_array($data) ? $data['_type'] ?? '' : '';
-
-        return $type === 'passkey' || $type === 'passkey_token' ? $type : '';
+        return $this->getPasskeyPayload() !== null || $this->fetchLoginTokenValue() !== null;
     }
 
     /**

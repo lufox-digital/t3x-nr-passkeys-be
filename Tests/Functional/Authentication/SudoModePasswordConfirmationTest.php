@@ -15,6 +15,7 @@ use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Backend\Security\SudoMode\PasswordVerification;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
@@ -118,6 +119,41 @@ final class SudoModePasswordConfirmationTest extends FunctionalTestCase
         self::assertTrue($this->confirm('{not-json'));
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function passwordsShapedLikePasskeyCredentials(): iterable
+    {
+        yield 'passkey type' => ['{"_type":"passkey"}'];
+
+        yield 'passkey_token type' => ['{"_type":"passkey_token"}'];
+
+        yield 'passkey_token with a token' => ['{"_type":"passkey_token","token":"sudo-test"}'];
+    }
+
+    #[Test]
+    #[DataProvider('passwordsShapedLikePasskeyCredentials')]
+    public function aPasswordShapedLikeAPasskeyCredentialStillConfirmsSudoMode(string $password): void
+    {
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                [
+                    'password' => $this
+                        ->get(PasswordHashFactory::class)
+                        ->getDefaultHashInstance('BE')
+                        ->getHashedPassword($password),
+                ],
+                ['uid' => 5],
+            );
+        $this->backendUser = $this->setUpBackendUser(5);
+
+        self::assertTrue($this->confirm($password));
+        self::assertFalse($this->confirm('password5'));
+    }
+
     #[Test]
     public function aPasskeyLoginTokenDoesNotConfirmSudoMode(): void
     {
@@ -165,6 +201,27 @@ final class SudoModePasswordConfirmationTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aPasskeyAssertionIsRefusedOutsideALogin(): void
+    {
+        $service        = new PasskeyAuthenticationService();
+        $service->pObj  = $this->backendUser;
+        $service->login = [
+            'status' => 'third-party-reauth',
+            'uname'  => '',
+            'uident' => json_encode(
+                [
+                    '_type'          => 'passkey',
+                    'assertion'      => ['functional' => 'test-assertion'],
+                    'challengeToken' => 'functional-test-token',
+                ],
+                JSON_THROW_ON_ERROR,
+            ),
+        ];
+
+        self::assertSame(0, $service->authUser($this->backendUser->user ?? []));
+    }
+
+    #[Test]
     public function aPasskeyCredentialCountsOnlyForALogin(): void
     {
         $this
@@ -176,10 +233,12 @@ final class SudoModePasswordConfirmationTest extends FunctionalTestCase
             );
         $uident = json_encode(['_type' => 'passkey_token', 'token' => 'other-status'], JSON_THROW_ON_ERROR);
 
-        $other        = new PasskeyAuthenticationService();
-        $other->pObj  = $this->backendUser;
-        $other->login = ['status' => 'third-party-reauth', 'uname' => '', 'uident' => $uident];
-        self::assertSame(0, $other->authUser($this->backendUser->user ?? []));
+        foreach (['sudo-mode', 'third-party-reauth'] as $status) {
+            $other        = new PasskeyAuthenticationService();
+            $other->pObj  = $this->backendUser;
+            $other->login = ['status' => $status, 'uname' => '', 'uident' => $uident];
+            self::assertSame(0, $other->authUser($this->backendUser->user ?? []), $status);
+        }
 
         $login        = new PasskeyAuthenticationService();
         $login->pObj  = $this->backendUser;
