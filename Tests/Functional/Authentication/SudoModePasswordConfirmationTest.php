@@ -33,7 +33,8 @@ use function time;
  * The core confirms sudo mode with a password by running the backend
  * authentication chain with the status "sudo-mode". A passkey credential in
  * that field must not confirm it: the login ceremony does not require user
- * verification, and the passkey button has a ceremony of its own.
+ * verification, and the passkey button has a ceremony of its own. The same
+ * holds for any other status than "login".
  */
 #[CoversClass(PasskeyAuthenticationService::class)]
 final class SudoModePasswordConfirmationTest extends FunctionalTestCase
@@ -161,5 +162,28 @@ final class SudoModePasswordConfirmationTest extends FunctionalTestCase
             ),
         );
         self::assertNull($this->backendUser->getSessionData('tx_nrpasskeysbe'));
+    }
+
+    #[Test]
+    public function aPasskeyCredentialCountsOnlyForALogin(): void
+    {
+        $this
+            ->get(CacheManager::class)
+            ->getCache('nr_passkeys_be_nonce')
+            ->set(
+                'passkey_login_other-status',
+                json_encode(['uid' => 5, 'expiresAt' => time() + 60, 'userVerified' => false], JSON_THROW_ON_ERROR),
+            );
+        $uident = json_encode(['_type' => 'passkey_token', 'token' => 'other-status'], JSON_THROW_ON_ERROR);
+
+        $other        = new PasskeyAuthenticationService();
+        $other->pObj  = $this->backendUser;
+        $other->login = ['status' => 'third-party-reauth', 'uname' => '', 'uident' => $uident];
+        self::assertSame(0, $other->authUser($this->backendUser->user ?? []));
+
+        $login        = new PasskeyAuthenticationService();
+        $login->pObj  = $this->backendUser;
+        $login->login = ['status' => 'login', 'uname' => '', 'uident' => $uident];
+        self::assertSame(200, $login->authUser($this->backendUser->user ?? []));
     }
 }

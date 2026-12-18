@@ -179,16 +179,17 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
      */
     public function authUser(array $user): int
     {
-        // The core confirms sudo mode with a password by running this chain
-        // with the status "sudo-mode". A passkey credential must not pass
-        // there: the login ceremony follows the configured user verification,
-        // and a passkey confirms sudo mode only through SudoModeVerifyEvent.
-        if (($this->login['status'] ?? '') === 'sudo-mode' && $this->presentedPasskeyType() !== '') {
+        // A passkey credential counts only for a login. The core also runs
+        // this chain for other checks, such as the sudo mode password
+        // confirmation (status "sudo-mode"); the login ceremony follows the
+        // configured user verification, which such a check must not inherit.
+        // A passkey confirms sudo mode only through SudoModeVerifyEvent.
+        if (($this->login['status'] ?? '') !== 'login' && $this->presentedPasskeyType() !== '') {
             $this
                 ->getLogger()
                 ->warning(
-                    'Passkey credential refused as a sudo mode password',
-                    ['be_user_uid' => $user['uid'] ?? null],
+                    'Passkey credential refused outside a login',
+                    ['be_user_uid' => $user['uid'] ?? null, 'status' => $this->login['status'] ?? null],
                 );
 
             return 0;

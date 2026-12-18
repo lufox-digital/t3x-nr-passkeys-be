@@ -1,1 +1,1 @@
-- The Sudo Mode password confirmation no longer accepts a passkey credential. Before, it accepted one without the user verification that the confirmation requires; a password still confirms Sudo Mode as before.
+- The Sudo Mode password confirmation no longer accepts a passkey credential, and neither does any other check that runs the backend authentication chain outside a login. Before, the Sudo Mode confirmation accepted one without the user verification that the confirmation requires; a password still confirms Sudo Mode as before.

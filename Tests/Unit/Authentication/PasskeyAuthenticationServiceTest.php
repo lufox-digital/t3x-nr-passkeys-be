@@ -181,7 +181,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->willReturn(true);
         GeneralUtility::addInstance(ConsumedTokenStore::class, $store);
         $this->stubTokenCache('tok123', $this->buildTokenValue(42));
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('tok123')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('tok123')];
         $result               = $this->subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertSame(200, $result);
     }
@@ -207,7 +207,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         $cache
             ->expects(self::never())
             ->method('remove');
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('retry')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('retry')];
         self::assertSame(0, $this->subject->authUser(['uid' => 42]));
     }
 
@@ -246,7 +246,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         $cache
             ->expects(self::never())
             ->method('remove');
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('already-issued')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('already-issued')];
         self::assertSame(0, $this->subject->authUser(['uid' => 42]));
     }
 
@@ -262,7 +262,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->expects(self::atLeastOnce())
             ->method('remove')
             ->with('passkey_login_tok123');
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('tok123')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('tok123')];
         $result               = $this->subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertNotSame(200, $result);
     }
@@ -276,7 +276,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->expects(self::atLeastOnce())
             ->method('remove')
             ->with('passkey_login_tok123');
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('tok123')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('tok123')];
         $result               = $this->subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertNotSame(200, $result);
     }
@@ -285,7 +285,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     public function authUserRejectsLoginTokenWithMalformedPayload(): void
     {
         $this->stubTokenCache('tok123', '{"uid":"not-a-number","expiresAt":');
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('tok123')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('tok123')];
         $result               = $this->subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertNotSame(200, $result);
     }
@@ -296,7 +296,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         // Token maps to uid 99; authUser runs for uid 42 → must not accept it as
         // a passkey login (falls through to the password-enforcement path).
         $this->stubTokenCache('tok123', $this->buildTokenValue(99));
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('tok123')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('tok123')];
         $result               = $this->subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertNotSame(200, $result);
     }
@@ -305,7 +305,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     public function authUserIgnoresUnknownOrExpiredLoginToken(): void
     {
         $this->stubTokenCache('tok123', false);
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildTokenUident('tok123')];
+        $this->subject->login = ['status' => 'login', 'uname' => '', 'uident' => $this->buildTokenUident('tok123')];
         $result               = $this->subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertNotSame(200, $result);
     }
@@ -315,7 +315,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     public function authUserWithValidPasskeyDataReturns200(): void
     {
         $credential           = new Credential(uid: 10, beUser: 1, label: 'Test Key');
-        $this->subject->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['valid' => 'assertion'])];
+        $this->subject->login = ['status' => 'login', 'uname' => 'admin', 'uident' => $this->buildPasskeyUident(['valid' => 'assertion'])];
         $this->rateLimiterService
             ->expects(self::once())
             ->method('checkLockout');
@@ -372,7 +372,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->expects(self::never())
             ->method('setAndSaveSessionData');
         $this->subject->pObj  = $parent;
-        $this->subject->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['valid' => 'assertion'])];
+        $this->subject->login = ['status' => 'login', 'uname' => 'admin', 'uident' => $this->buildPasskeyUident(['valid' => 'assertion'])];
         $this->webAuthnService
             ->method('verifyAssertionResponse')
             ->willReturn(
@@ -415,7 +415,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
                 ['passkey_authenticated' => true],
             );
         $subject->pObj  = $pObj;
-        $subject->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['ok' => 'assertion'])];
+        $subject->login = ['status' => 'login', 'uname' => 'admin', 'uident' => $this->buildPasskeyUident(['ok' => 'assertion'])];
 
         $result = $subject->authUser(['uid' => 42, 'username' => 'admin']);
         self::assertSame(200, $result);
@@ -424,7 +424,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function authUserDoesNotSetMfaSessionFlagWhenPasskeyVerificationFails(): void
     {
-        $this->subject->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
+        $this->subject->login = ['status' => 'login', 'uname' => 'admin', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
         $this->webAuthnService
             ->method('verifyAssertionResponse')
             ->willThrowException(
@@ -480,7 +480,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function authUserWithInvalidPasskeyDataReturns0(): void
     {
-        $this->subject->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
+        $this->subject->login = ['status' => 'login', 'uname' => 'admin', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
         $this->rateLimiterService
             ->expects(self::once())
             ->method('checkLockout');
@@ -785,7 +785,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function authUserRecordsFailureOnError(): void
     {
-        $this->subject->login = ['uname' => 'testuser', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
+        $this->subject->login = ['status' => 'login', 'uname' => 'testuser', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
         $this->webAuthnService
             ->method('verifyAssertionResponse')
             ->willThrowException(
@@ -808,7 +808,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     public function authUserClearsLockoutOnSuccess(): void
     {
         $credential           = new Credential(uid: 10, beUser: 1, label: 'Test Key');
-        $this->subject->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['ok' => 'assertion'], 'token-abc')];
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => 'admin',
+            'uident' => $this->buildPasskeyUident(['ok' => 'assertion'], 'token-abc'),
+        ];
         $this->webAuthnService
             ->method('verifyAssertionResponse')
             ->willReturn(
@@ -826,7 +830,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function authUserRespectsLockout(): void
     {
-        $this->subject->login = ['uname' => 'locked_user', 'uident' => $this->buildPasskeyUident(['ok' => 'assertion'], 'token-abc')];
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => 'locked_user',
+            'uident' => $this->buildPasskeyUident(['ok' => 'assertion'], 'token-abc'),
+        ];
         $this->rateLimiterService
             ->expects(self::once())
             ->method('checkLockout')
@@ -853,7 +861,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->getMockBuilder(PasskeyAuthenticationService::class)
             ->onlyMethods(['fetchUserRecord'])
             ->getMock();
-        $service->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $service->login = [
+            'status' => 'login',
+            'uname'  => 'admin',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
         $this->injectLogger($service, $this->logger);
 
         // Provide instances for getUser's configService call
@@ -885,7 +897,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function getUserWithEmptyUsernameAndNoCredentialResolutionReturnsFalse(): void
     {
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => '',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
         $this->webAuthnService
             ->expects(self::once())
             ->method('findBeUserUidFromAssertion')
@@ -908,7 +924,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
                 new ExtensionConfiguration(discoverableLoginEnabled: false),
             );
         GeneralUtility::addInstance(ExtensionConfigurationService::class, $configServiceDisabled);
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => '',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
 
         // Policy gate must short-circuit before any credential resolution.
         $this->webAuthnService
@@ -920,7 +940,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function getUserWithEmptyUsernameResolvesUserFromCredential(): void
     {
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => '',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
         $this->webAuthnService
             ->expects(self::once())
             ->method('findBeUserUidFromAssertion')
@@ -938,7 +962,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function getUserWithEmptyUsernameReturnsFalseWhenUserNotFoundByUid(): void
     {
-        $this->subject->login = ['uname' => '', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => '',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
         $this->webAuthnService
             ->expects(self::once())
             ->method('findBeUserUidFromAssertion')
@@ -958,7 +986,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->getMockBuilder(PasskeyAuthenticationService::class)
             ->onlyMethods(['fetchUserRecord'])
             ->getMock();
-        $service->login = ['uname' => 'nonexistent', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $service->login = [
+            'status' => 'login',
+            'uname'  => 'nonexistent',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
         $this->injectLogger($service, $this->logger);
         GeneralUtility::addInstance(ExtensionConfigurationService::class, $this->configService);
         $service
@@ -994,7 +1026,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function getUserWithMissingUnameKeyAttemptsDiscoverableLogin(): void
     {
-        $this->subject->login = ['uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
+        $this->subject->login = ['status' => 'login', 'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123')];
 
         // Empty uname key defaults to '' which triggers discoverable flow
         $this->webAuthnService
@@ -1048,7 +1080,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function authUserWithMissingAssertionInPayloadReturns100(): void
     {
-        $this->subject->login = ['uname' => 'admin', 'uident' => '{"_type":"passkey","challengeToken":"token"}'];
+        $this->subject->login = ['status' => 'login', 'uname' => 'admin', 'uident' => '{"_type":"passkey","challengeToken":"token"}'];
         $user                 = ['uid' => 42, 'username' => 'admin'];
         $result               = $this->subject->authUser($user);
         self::assertSame(100, $result);
@@ -1057,18 +1089,26 @@ final class PasskeyAuthenticationServiceTest extends TestCase
     #[Test]
     public function authUserWithEmptyChallengeTokenInPayloadReturns100(): void
     {
-        $this->subject->login = ['uname' => 'admin', 'uident' => '{"_type":"passkey","assertion":{"test":true},"challengeToken":""}'];
-        $user                 = ['uid' => 42, 'username' => 'admin'];
-        $result               = $this->subject->authUser($user);
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => 'admin',
+            'uident' => '{"_type":"passkey","assertion":{"test":true},"challengeToken":""}',
+        ];
+        $user   = ['uid' => 42, 'username' => 'admin'];
+        $result = $this->subject->authUser($user);
         self::assertSame(100, $result);
     }
 
     #[Test]
     public function authUserWithNonObjectAssertionInPayloadReturns100(): void
     {
-        $this->subject->login = ['uname' => 'admin', 'uident' => '{"_type":"passkey","assertion":"not-an-object","challengeToken":"token"}'];
-        $user                 = ['uid' => 42, 'username' => 'admin'];
-        $result               = $this->subject->authUser($user);
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => 'admin',
+            'uident' => '{"_type":"passkey","assertion":"not-an-object","challengeToken":"token"}',
+        ];
+        $user   = ['uid' => 42, 'username' => 'admin'];
+        $result = $this->subject->authUser($user);
         self::assertSame(100, $result);
     }
 
@@ -1080,7 +1120,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->getMockBuilder(PasskeyAuthenticationService::class)
             ->onlyMethods(['fetchUserRecord'])
             ->getMock();
-        $service->login = ['uname' => 'admin', 'uident' => $this->buildPasskeyUident(['cached' => 'test'], 'cached-token')];
+        $service->login = [
+            'status' => 'login',
+            'uname'  => 'admin',
+            'uident' => $this->buildPasskeyUident(['cached' => 'test'], 'cached-token'),
+        ];
         $this->injectLogger($service, $this->logger);
         $service->pObj = $this->createMock(BackendUserAuthentication::class);
         GeneralUtility::addInstance(ExtensionConfigurationService::class, $this->configService);
