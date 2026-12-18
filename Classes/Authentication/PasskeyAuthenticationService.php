@@ -179,6 +179,21 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
      */
     public function authUser(array $user): int
     {
+        // The core confirms sudo mode with a password by running this chain
+        // with the status "sudo-mode". A passkey credential must not pass
+        // there: the login ceremony follows the configured user verification,
+        // and a passkey confirms sudo mode only through SudoModeVerifyEvent.
+        if (($this->login['status'] ?? '') === 'sudo-mode' && $this->presentedPasskeyType() !== '') {
+            $this
+                ->getLogger()
+                ->warning(
+                    'Passkey credential refused as a sudo mode password',
+                    ['be_user_uid' => $user['uid'] ?? null],
+                );
+
+            return 0;
+        }
+
         // Token-based passkey login (pre-verified by /passkeys/login/verify).
         // Runs before getPasskeyPayload() because a passkey_token payload is not
         // a raw-assertion payload and must not fall through to the password path.
@@ -571,6 +586,26 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
             // Cleanup failure is non-critical: the expiresAt in the token value is
             // still enforced on every redemption attempt.
         }
+    }
+
+    /**
+     * The _type of a passkey credential in uident ("passkey" or
+     * "passkey_token"), or '' when uident holds no such credential.
+     */
+    private function presentedPasskeyType(): string
+    {
+        $rawUident = $this->login['uident'] ?? '';
+        $uident    = is_string($rawUident) ? $rawUident : '';
+
+        try {
+            $data = $uident !== '' && $uident[0] === '{' ? json_decode($uident, true, 16, JSON_THROW_ON_ERROR) : null;
+        } catch (JsonException) {
+            return '';
+        }
+
+        $type = is_array($data) ? $data['_type'] ?? '' : '';
+
+        return $type === 'passkey' || $type === 'passkey_token' ? $type : '';
     }
 
     /**
