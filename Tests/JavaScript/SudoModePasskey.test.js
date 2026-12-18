@@ -328,3 +328,44 @@ describe('module start', () => {
     await vi.waitFor(() => expect(CoreForm.prototype.nrPasskeySudo).toBe(true));
   });
 });
+
+describe('SudoModePasskey challenge lifetime', () => {
+  async function confirmAfter(ms, ttlSeconds) {
+    if (ttlSeconds !== undefined) {
+      globalThis.TYPO3.settings.NrPasskeysBe = { challengeTtlSeconds: ttlSeconds };
+    }
+    let optionCalls = 0;
+    answer(async (url) => {
+      if (url === '/options') {
+        optionCalls++;
+        return OPTIONS;
+      }
+      return { token: 't' };
+    });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      const { element } = sudoForm();
+      const subject = new SudoModePasskey(element, { get: vi.fn(async () => fakeAssertion()) });
+      await subject.initialize();
+      now.mockReturnValue(1_000_000 + ms);
+      await subject.confirm(subject.button);
+    } finally {
+      now.mockRestore();
+    }
+    return optionCalls;
+  }
+
+  it('fetches a new challenge before a short server lifetime runs out', async () => {
+    // 30 s on the server: a challenge fetched 20 s ago may expire during the ceremony.
+    expect(await confirmAfter(20_000, 30)).toBe(2);
+  });
+
+  it('reuses a challenge that is still young enough', async () => {
+    expect(await confirmAfter(10_000, 30)).toBe(1);
+  });
+
+  it('keeps the challenge for half of the default lifetime without a setting', async () => {
+    expect(await confirmAfter(50_000)).toBe(1);
+    expect(await confirmAfter(70_000)).toBe(2);
+  });
+});

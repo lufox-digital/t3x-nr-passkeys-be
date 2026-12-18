@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Tests\Unit\EventListener;
 
+use Netresearch\NrPasskeysBe\Configuration\ExtensionConfiguration;
 use Netresearch\NrPasskeysBe\EventListener\InjectSudoModePasskey;
+use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +23,7 @@ use TYPO3\CMS\Core\View\ViewInterface;
 final class InjectSudoModePasskeyTest extends TestCase
 {
     #[Test]
-    public function theModuleAndItsLabelsAreLoaded(): void
+    public function theModuleItsLabelsAndTheChallengeLifetimeAreLoaded(): void
     {
         $pageRenderer = $this->createMock(PageRenderer::class);
         $pageRenderer
@@ -37,8 +39,20 @@ final class InjectSudoModePasskeyTest extends TestCase
                 'EXT:nr_passkeys_be/Resources/Private/Language/locallang.xlf',
                 'js.',
             );
+        $pageRenderer
+            ->expects(self::once())
+            ->method('addInlineSetting')
+            ->with(
+                'NrPasskeysBe',
+                'challengeTtlSeconds',
+                30,
+            );
+        $configService = $this->createMock(ExtensionConfigurationService::class);
+        $configService
+            ->method('getConfiguration')
+            ->willReturn(new ExtensionConfiguration(challengeTtlSeconds: 30));
 
-        (new InjectSudoModePasskey($pageRenderer))(
+        (new InjectSudoModePasskey($pageRenderer, $configService))(
             new AfterBackendPageRenderEvent('<html></html>', $this->createMock(ViewInterface::class))
         );
     }

@@ -29,11 +29,20 @@ import { base64urlToBuffer, bufferToBase64url, bufferToBase64 } from '@netresear
 
 const FORM_ELEMENT = 'typo3-backend-security-sudo-mode-form';
 const MARKER = 'nrPasskeySudo';
-// A challenge older than this is fetched again before the ceremony starts.
-const OPTIONS_MAX_AGE_MS = 60000;
+// The server's challenge lifetime when the backend does not announce one.
+const DEFAULT_CHALLENGE_TTL_SECONDS = 120;
 
 function translate(key, fallback) {
   return window.TYPO3?.lang?.[key] || fallback;
+}
+
+/**
+ * A challenge older than half the server's lifetime is fetched again before
+ * the ceremony starts, so it cannot expire while the user answers the prompt.
+ */
+function optionsMaxAgeMs() {
+  const ttl = Number(window.TYPO3?.settings?.NrPasskeysBe?.challengeTtlSeconds);
+  return (Number.isFinite(ttl) && ttl > 0 ? ttl : DEFAULT_CHALLENGE_TTL_SECONDS) * 500;
 }
 
 function ajaxUrl(name) {
@@ -182,7 +191,7 @@ export class SudoModePasskey {
     button.disabled = true;
     this.error.classList.add('d-none');
     try {
-      if (this.options === null || Date.now() - this.optionsFetchedAt > OPTIONS_MAX_AGE_MS) {
+      if (this.options === null || Date.now() - this.optionsFetchedAt > optionsMaxAgeMs()) {
         await this.fetchOptions();
       }
       const options = this.options;

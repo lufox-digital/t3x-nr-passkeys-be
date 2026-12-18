@@ -33,7 +33,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Domain/Model/Credential.php` | Plain PHP entity with `fromArray()`/`toArray()`, soft delete + revocation |
 | `EventListener/InjectPasskeyLoginFields.php` | PSR-14: injects passkey fields into standard login form |
 | `EventListener/InjectPasskeyBanner.php` | PSR-14: injects adoption banner for Encourage enforcement |
-| `EventListener/InjectSudoModePasskey.php` | PSR-14: loads `SudoModePasskey.js` into the top backend document, where the core opens the Sudo Mode dialog |
+| `EventListener/InjectSudoModePasskey.php` | PSR-14: loads `SudoModePasskey.js` into the top backend document, where the core opens the Sudo Mode dialog, and passes it the challenge lifetime |
 | `EventListener/VerifySudoModeWithPasskey.php` | PSR-14 `SudoModeVerifyEvent` (TYPO3 12.4.32/13.4.13+): accepts a Sudo Mode token in place of the password |
 | `Form/Element/PasskeyInfoElement.php` | FormEngine element showing passkey info in user records |
 | `Middleware/PasskeySetupInterstitial.php` | PSR-15: blocks navigation until passkey registered (Required level) |
