@@ -49,6 +49,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 use function htmlspecialchars;
 use function interface_exists;
+use function preg_match;
 use function preg_match_all;
 use function substr_count;
 
@@ -129,6 +130,54 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('<option value="12">Parent [12] (hidden)</option>', $html);
         self::assertStringContainsString('min="1" max="365"', $html);
         self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
+    }
+
+    #[Test]
+    public function eachGoalFormNamesItsGroupWithALegendAsFirstChildOfTheFieldset(): void
+    {
+        $diagnosis = self::diagnosis();
+        $plan      = $this
+            ->get(MfaFixPlanner::class)
+            ->plan(
+                $diagnosis,
+                new MfaFixRequest(MfaFixGoal::SecondFactor),
+                new MfaFixContext(isAdmin: true, isSystemMaintainer: true, settingsWritable: true),
+            );
+        $html = $this->render(
+            'AdminModule/MfaFix',
+            $this
+                ->get(MfaFixViewBuilder::class)
+                ->preview($diagnosis, $plan, 'test-form-token', false) + ['invalidToken' => false],
+        );
+
+        // Every fieldset opens with its legend, and no legend stands anywhere else.
+        $fieldsets = substr_count($html, '<fieldset');
+        self::assertGreaterThan(0, $fieldsets);
+        self::assertSame($fieldsets, preg_match_all('#<fieldset\b[^>]*>\s*<legend\b#', $html));
+        self::assertSame($fieldsets, substr_count($html, '<legend'));
+
+        // The goal with form controls groups them; the goal without controls has no fieldset.
+        self::assertMatchesRegularExpression(
+            '#<fieldset\b[^>]*>\s*<legend\b[^>]*>\s*<h3 class="card-title" id="passkey-mfa-fix-goal-enforcement-title">#',
+            $html,
+        );
+        self::assertSame(
+            1,
+            preg_match('#<form\b[^>]*id="passkey-mfa-fix-goal-secondFactor"[^>]*>(.*?)</form>#s', $html, $form),
+        );
+        self::assertStringNotContainsString('<fieldset', $form[1]);
+        self::assertStringContainsString(
+            '<h3 class="card-title" id="passkey-mfa-fix-goal-secondFactor-title">',
+            $form[1],
+        );
+
+        // Each form takes its name from the goal's title, so the button in the card footer keeps its context.
+        foreach (['secondFactor', 'enforcement'] as $goal) {
+            self::assertMatchesRegularExpression(
+                '#<form\b[^>]*id="passkey-mfa-fix-goal-' . $goal . '"[^>]*aria-labelledby="passkey-mfa-fix-goal-' . $goal . '-title"#',
+                $html,
+            );
+        }
     }
 
     #[Test]

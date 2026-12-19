@@ -27,25 +27,25 @@
         <h2><f:translate key="mfaFix.goal.title" extensionName="NrPasskeysBe" /></h2>
         <div class="row">
             <div class="col-md-6 mb-3">
-                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-secondFactor">
+                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-secondFactor" aria-labelledby="passkey-mfa-fix-goal-secondFactor-title">
                     <input type="hidden" name="goal" value="secondFactor" />
-                    <fieldset class="card h-100 mb-0">
+                    <div class="card h-100 mb-0">
                         <div class="card-body">
-                            <legend class="h3 card-title"><f:translate key="mfaFix.goal.secondFactor.title" extensionName="NrPasskeysBe" /></legend>
+                            <h3 class="card-title" id="passkey-mfa-fix-goal-secondFactor-title"><f:translate key="mfaFix.goal.secondFactor.title" extensionName="NrPasskeysBe" /></h3>
                             <p class="card-text"><f:translate key="mfaFix.goal.secondFactor.description" extensionName="NrPasskeysBe" /></p>
                         </div>
                         <div class="card-footer">
                             <button type="submit" class="btn btn-default"><f:translate key="mfaFix.goal.secondFactor.submit" extensionName="NrPasskeysBe" /></button>
                         </div>
-                    </fieldset>
+                    </div>
                 </form>
             </div>
             <div class="col-md-6 mb-3">
-                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-enforcement">
+                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-enforcement" aria-labelledby="passkey-mfa-fix-goal-enforcement-title">
                     <input type="hidden" name="goal" value="enforcement" />
-                    <fieldset class="card h-100 mb-0">
-                        <div class="card-body">
-                            <legend class="h3 card-title"><f:translate key="mfaFix.goal.enforcement.title" extensionName="NrPasskeysBe" /></legend>
+                    <div class="card h-100 mb-0">
+                        <fieldset class="card-body">
+                            <legend class="mb-0"><h3 class="card-title" id="passkey-mfa-fix-goal-enforcement-title"><f:translate key="mfaFix.goal.enforcement.title" extensionName="NrPasskeysBe" /></h3></legend>
                             <p class="card-text"><f:translate key="mfaFix.goal.enforcement.description" extensionName="NrPasskeysBe" /></p>
                             <div class="form-group">
                                 <label class="form-label" for="passkey-mfa-fix-group"><f:translate key="mfaFix.field.group" extensionName="NrPasskeysBe" /></label>
@@ -72,11 +72,11 @@
                                        aria-describedby="passkey-mfa-fix-grace-days-help" />
                                 <div class="form-text" id="passkey-mfa-fix-grace-days-help"><f:translate key="mfaFix.field.graceDays.help" extensionName="NrPasskeysBe" arguments="{0: graceDaysMin, 1: graceDaysMax}" /></div>
                             </div>
-                        </div>
+                        </fieldset>
                         <div class="card-footer">
                             <button type="submit" class="btn btn-default"><f:translate key="mfaFix.goal.enforcement.submit" extensionName="NrPasskeysBe" /></button>
                         </div>
-                    </fieldset>
+                    </div>
                 </form>
             </div>
         </div>
