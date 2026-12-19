@@ -198,10 +198,7 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
             return false;
         }
 
-        // The passkey management refuses passkey writes while an administrator
-        // impersonates the user; a passkey registered here would sign in as
-        // that user without a password.
-        if ($user instanceof BackendUserAuthentication && $user->getOriginalUserIdWhenInSwitchUserMode() !== null) {
+        if ($this->isSwitchedTo($user)) {
             $this->logger->warning('Passkey MFA setup blocked in switch-user mode', ['be_user_uid' => $uid]);
 
             return false;
@@ -312,8 +309,30 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
         return $this->isActive($propertyManager);
     }
 
+    /**
+     * The passkey management refuses passkey writes while an administrator
+     * impersonates the user; a passkey registered here would sign in as that
+     * user without a password.
+     */
+    private function isSwitchedTo(AbstractUserAuthentication $user): bool
+    {
+        return $user instanceof BackendUserAuthentication && $user->getOriginalUserIdWhenInSwitchUserMode() !== null;
+    }
+
     private function renderSetup(AbstractUserAuthentication $user): string
     {
+        if ($this->isSwitchedTo($user)) {
+            return sprintf(
+                '<div class="alert alert-warning" role="alert">%s</div>',
+                $this->escape(
+                    $this->translate(
+                        'mfa.setup.switchUser',
+                        'You switched to this user. A passkey cannot be set up for a user you switched to.',
+                    ),
+                ),
+            );
+        }
+
         if ($this->passkeyCount($user) > 0) {
             return $this->renderAssertion(
                 $user,

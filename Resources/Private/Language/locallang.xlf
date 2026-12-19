@@ -912,6 +912,9 @@
             <trans-unit id="mfa.auth.instructions" resname="mfa.auth.instructions">
                 <source>Select the button below and confirm with one of your passkeys.</source>
             </trans-unit>
+            <trans-unit id="mfa.setup.switchUser" resname="mfa.setup.switchUser">
+                <source>You switched to this user. A passkey cannot be set up for a user you switched to.</source>
+            </trans-unit>
             <trans-unit id="mfa.auth.noPasskey" resname="mfa.auth.noPasskey">
                 <source>You have no passkey left. Use another method to sign in, or ask an administrator to deactivate the passkey as your second factor.</source>
             </trans-unit>

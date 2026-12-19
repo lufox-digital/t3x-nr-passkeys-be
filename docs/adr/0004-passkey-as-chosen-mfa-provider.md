@@ -104,13 +104,18 @@ user-verified passkey login is credited and skips the MFA challenge.
   setup right after the password login, before a second factor exists.
   Someone who knows only the password can register their own passkey there.
   Unlike a TOTP secret, that passkey signs in without the password and keeps
-  working after the user changes the password. Offering the passkey there
-  only to users who already have one would remove this, but it would also
-  remove the choice between TOTP and passkey for new users, which is the
-  reason for this decision. The user sees the active provider on the next
-  login, and an administrator revokes the passkey in the passkeys module.
+  working after the user changes the password. Without this provider the
+  same person reaches the same result in two steps: set up TOTP, then
+  register a passkey in the user settings, which asks for no password
+  again. So the provider shortens an existing path and adds no new one.
+  Offering the passkey on the setup page only to users who already have one
+  would remove the shortcut, but it would also remove the choice between
+  TOTP and passkey for new users, which is the reason for this decision. The
+  user sees the active provider on the next login, and an administrator
+  revokes the passkey in the passkeys module.
 - The setup is refused while an administrator impersonates the user, as
-  every other passkey registration of the extension is.
+  every other passkey registration of the extension is; the setup page then
+  shows a notice and starts no browser ceremony.
 - Only a refused passkey costs an MFA attempt. An expired challenge, a
   failed nonce lock or a database error does not count towards the lock.
 - An administrator who revokes the last passkey of a user who chose the

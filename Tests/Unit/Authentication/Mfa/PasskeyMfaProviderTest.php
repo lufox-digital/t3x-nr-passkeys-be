@@ -766,6 +766,41 @@ final class PasskeyMfaProviderTest extends TestCase
     }
 
     #[Test]
+    #[TestWith([0])]
+    #[TestWith([1])]
+    public function theSetupViewInSwitchUserModeStartsNoCeremony(int $passkeys): void
+    {
+        $user       = $this->createStub(BackendUserAuthentication::class);
+        $user->user = ['uid' => self::USER_UID, 'username' => 'editor', 'realName' => 'Eddie Editor'];
+        $user
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn(1);
+        $manager = $this->createStub(MfaProviderPropertyManager::class);
+        $manager
+            ->method('getUser')
+            ->willReturn($user);
+        $webAuthn = $this->createMock(WebAuthnService::class);
+        $webAuthn
+            ->expects(self::never())
+            ->method('createRegistrationOptions');
+        $webAuthn
+            ->expects(self::never())
+            ->method('createAssertionOptions');
+
+        $html = (string) $this
+            ->subject($webAuthn, $this->repositoryCounting($passkeys))
+            ->handleRequest(
+                $this->request(),
+                $manager,
+                'setup',
+            )
+            ->getBody();
+
+        self::assertStringContainsString('A passkey cannot be set up for a user you switched to.', $html);
+        self::assertStringNotContainsString('data-nr-passkey-mfa', $html);
+    }
+
+    #[Test]
     public function theAuthViewOfAUserWithoutPasskeyAsksForAnotherMethod(): void
     {
         $webAuthn = $this->createMock(WebAuthnService::class);
