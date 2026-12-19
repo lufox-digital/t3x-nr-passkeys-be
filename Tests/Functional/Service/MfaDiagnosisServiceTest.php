@@ -406,7 +406,7 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function aBooleanRecommendedProviderSetAtRuntimeIsShownAsZeroOrOneAndAsOverride(): void
+    public function aBooleanRecommendedProviderSetAtRuntimeIsReadAsTheCoreCastsIt(): void
     {
         $confVars = $GLOBALS['TYPO3_CONF_VARS'];
 
@@ -417,8 +417,8 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
             $GLOBALS['TYPO3_CONF_VARS'] = $confVars;
         }
 
-        // MfaSetting normalises booleans to "1" and "0".
-        self::assertSame('0', $diagnosis->policy->recommendedMfaProvider->effectiveValue);
+        // AbstractMfaController reads the setting with a (string) cast, so false means "no recommended provider".
+        self::assertSame('', $diagnosis->policy->recommendedMfaProvider->effectiveValue);
         self::assertTrue($diagnosis->policy->recommendedMfaProvider->overriddenAtRuntime);
         self::assertContains('runtime|0|BE/recommendedMfaProvider', self::originKeys(self::finding(MfaConflict::RuntimeOverride, $diagnosis)));
     }

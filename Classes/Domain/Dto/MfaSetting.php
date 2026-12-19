@@ -17,8 +17,10 @@ use function array_key_exists;
  * One system or extension setting: the value in effect, the value stored in
  * settings.php and whether the two differ.
  *
- * Values are normalised to strings ("1"/"0" for booleans) so that a value set
- * as int at runtime compares equal to the same value stored as string.
+ * Values are normalised to strings so that a value set as int at runtime
+ * compares equal to the same value stored as string. Extension settings show
+ * booleans as "1" and "0"; a system setting is cast as the core casts it, so a
+ * runtime false for BE/recommendedMfaProvider reads as "".
  */
 final readonly class MfaSetting
 {

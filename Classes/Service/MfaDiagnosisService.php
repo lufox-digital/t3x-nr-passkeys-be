@@ -41,7 +41,6 @@ use function count;
 use function implode;
 use function in_array;
 use function is_array;
-use function is_bool;
 use function is_numeric;
 use function is_scalar;
 use function is_string;
@@ -549,10 +548,6 @@ final readonly class MfaDiagnosisService
 
     private static function scalarString(mixed $value): string
     {
-        if (is_bool($value)) {
-            return $value ? '1' : '0';
-        }
-
         return is_scalar($value) ? (string) $value : '';
     }
 
