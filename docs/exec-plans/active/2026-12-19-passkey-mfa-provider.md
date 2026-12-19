@@ -12,9 +12,9 @@
 With `BE.requireMfa` a backend user without an MFA provider is sent to the
 TYPO3 MFA setup. That page lists only registered MFA providers. The
 extension registers none, so the user can only set up TOTP, even when a
-passkey would serve as the second factor. On www.lufox.de this is the
-case: `requireMfa = 1` and `recommendedMfaProvider = 'totp'` are set in
-code (`build/config/system/additional.php` of lfweb/main-14).
+passkey would serve as the second factor. An installation that sets
+`requireMfa = 1` and `recommendedMfaProvider = 'totp'` in
+`config/system/additional.php` shows exactly this.
 
 Administrators also cannot see in the passkey module how the MFA settings
 and the passkey enforcement interact, where each value is set, or how to
@@ -161,9 +161,9 @@ Conflicts, each with its effect in one sentence:
 
 ## Delivery
 
-Three stacked draft pull requests, part 1 first. After the release of
-part 1, a merge request in lfweb/main-14 sets the recommended provider to
-`passkey` and corrects the comment in `additional.php`.
+Three stacked draft pull requests, part 1 first. An installation that
+sets the recommended provider in `additional.php` changes it to `passkey`
+after the release of part 1.
 
 ## Left to the builder
 
