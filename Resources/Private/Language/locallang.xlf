@@ -936,6 +936,234 @@
             <trans-unit id="js.mfa.error.generic" resname="js.mfa.error.generic">
                 <source>The passkey could not be used. Select the button to try again.</source>
             </trans-unit>
+            <trans-unit id="module.mfa" resname="module.mfa">
+                <source>MFA</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.title" resname="mfaDiagnosis.title">
+                <source>MFA diagnosis</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.description" resname="mfaDiagnosis.description">
+                <source>How the TYPO3 multi-factor authentication settings and the passkey enforcement work together, where each value is set, and which combinations conflict. This view only reads; it changes nothing.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflicts.title" resname="mfaDiagnosis.conflicts.title">
+                <source>Conflicts</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflicts.none.title" resname="mfaDiagnosis.conflicts.none.title">
+                <source>No conflict found</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflicts.none.body" resname="mfaDiagnosis.conflicts.none.body">
+                <source>The MFA settings, the backend groups and the active backend users show none of the conflicts this view checks.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.origins" resname="mfaDiagnosis.conflict.origins">
+                <source>Where it is set</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.users" resname="mfaDiagnosis.conflict.users">
+                <source>Affected users</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.passkeyNotAllowed.title" resname="mfaDiagnosis.conflict.passkeyNotAllowed.title">
+                <source>The passkey is not allowed where MFA needs it</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.passkeyNotAllowed.effect" resname="mfaDiagnosis.conflict.passkeyNotAllowed.effect">
+                <source>MFA is required for these users and the MFA pages do not offer them the passkey, or the MFA step asks them first for the passkey, required or not. The core refuses a provider the user may not use, so that MFA step cannot be completed. Only the passkey is checked: a user whose MFA step asks first for another provider that is not allowed is not listed.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.recommendedProviderNotPasskey.title" resname="mfaDiagnosis.conflict.recommendedProviderNotPasskey.title">
+                <source>Passkeys are enforced, but another MFA provider is recommended</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.recommendedProviderNotPasskey.effect" resname="mfaDiagnosis.conflict.recommendedProviderNotPasskey.effect">
+                <source>The MFA setup recommends another provider to these users, so they set that provider up first and register a passkey afterwards.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.lockedProvider.title" resname="mfaDiagnosis.conflict.lockedProvider.title">
+                <source>Users with a locked MFA provider</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.lockedProvider.effect" resname="mfaDiagnosis.conflict.lockedProvider.effect">
+                <source>A passkey login of these users does not count as the second factor, so they must answer the challenge of an unlocked provider until the user unlocks the locked one in their own MFA settings or an administrator deactivates it in the user record.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.passkeyLoginNotCredited.title" resname="mfaDiagnosis.conflict.passkeyLoginNotCredited.title">
+                <source>A passkey login does not count as second factor</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.passkeyLoginNotCredited.effect" resname="mfaDiagnosis.conflict.passkeyLoginNotCredited.effect">
+                <source>The setting &quot;Skip MFA after passkey login&quot; is off while MFA is required, so these passkey users answer the MFA challenge after each passkey login, a second passkey prompt if they chose the passkey as MFA provider.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.runtimeOverride.title" resname="mfaDiagnosis.conflict.runtimeOverride.title">
+                <source>A setting is overridden at runtime</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.runtimeOverride.effect" resname="mfaDiagnosis.conflict.runtimeOverride.effect">
+                <source>A file loaded after settings.php, such as config/system/additional.php, sets these values, so a change in settings.php or in the extension configuration has no effect until that file is changed.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.passkeyChallenged" resname="mfaDiagnosis.note.passkeyChallenged">
+                <source>The MFA step asks first for the passkey, which this user may not use: this user cannot sign in.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.passkeyChallengedPasskeyLoginOnly" resname="mfaDiagnosis.note.passkeyChallengedPasskeyLoginOnly">
+                <source>The MFA step asks first for the passkey, which this user may not use: the user can sign in only with a passkey login that counts as second factor.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.recommended" resname="mfaDiagnosis.note.recommended">
+                <source>Recommended: %s</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.locked" resname="mfaDiagnosis.note.locked">
+                <source>Locked: %s</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.default" resname="mfaDiagnosis.source.default">
+                <source>Default</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.settingsFile" resname="mfaDiagnosis.source.settingsFile">
+                <source>config/system/settings.php</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.runtime" resname="mfaDiagnosis.source.runtime">
+                <source>Overridden at runtime</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.groupRecord" resname="mfaDiagnosis.source.groupRecord">
+                <source>Group record</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.groupTsConfig" resname="mfaDiagnosis.source.groupTsConfig">
+                <source>TSconfig of group</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.userTsConfig" resname="mfaDiagnosis.source.userTsConfig">
+                <source>TSconfig of user</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.extensionConfiguration" resname="mfaDiagnosis.source.extensionConfiguration">
+                <source>Extension configuration</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.source.globalTsConfig" resname="mfaDiagnosis.source.globalTsConfig">
+                <source>Not set in the TSconfig field of a group or user record. Possible sources: user TSconfig of an extension, BE.defaultUserTSconfig (TYPO3 v12 and v13), a TSconfig file included by the user or a group record (TYPO3 v14)</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.setting.requireMfa" resname="mfaDiagnosis.setting.requireMfa">
+                <source>Require MFA</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.setting.recommendedMfaProvider" resname="mfaDiagnosis.setting.recommendedMfaProvider">
+                <source>Recommended MFA provider</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.setting.skipMfaOnPasskeyAuth" resname="mfaDiagnosis.setting.skipMfaOnPasskeyAuth">
+                <source>Skip MFA after passkey login</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.setting.disablePasswordLogin" resname="mfaDiagnosis.setting.disablePasswordLogin">
+                <source>Disable password login</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.setting.userVerification" resname="mfaDiagnosis.setting.userVerification">
+                <source>User verification</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.requireMfa.0" resname="mfaDiagnosis.requireMfa.0">
+                <source>not required</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.requireMfa.1" resname="mfaDiagnosis.requireMfa.1">
+                <source>required for all users</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.requireMfa.2" resname="mfaDiagnosis.requireMfa.2">
+                <source>required for non-admin users</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.requireMfa.3" resname="mfaDiagnosis.requireMfa.3">
+                <source>required for admin users</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.requireMfa.4" resname="mfaDiagnosis.requireMfa.4">
+                <source>required for system maintainers</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.value.on" resname="mfaDiagnosis.value.on">
+                <source>on</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.value.off" resname="mfaDiagnosis.value.off">
+                <source>off</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.value.none" resname="mfaDiagnosis.value.none">
+                <source>none</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.value.notSet" resname="mfaDiagnosis.value.notSet">
+                <source>not set</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.settings.system.title" resname="mfaDiagnosis.settings.system.title">
+                <source>System settings</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.settings.extension.title" resname="mfaDiagnosis.settings.extension.title">
+                <source>Extension settings</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.settings.column.setting" resname="mfaDiagnosis.settings.column.setting">
+                <source>Setting</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.settings.column.effective" resname="mfaDiagnosis.settings.column.effective">
+                <source>In effect</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.settings.column.stored" resname="mfaDiagnosis.settings.column.stored">
+                <source>In settings.php</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.settings.column.source" resname="mfaDiagnosis.settings.column.source">
+                <source>Source</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.title" resname="mfaDiagnosis.groups.title">
+                <source>Backend groups</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.none" resname="mfaDiagnosis.groups.none">
+                <source>There are no backend groups.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.group" resname="mfaDiagnosis.groups.column.group">
+                <source>Group</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.providers" resname="mfaDiagnosis.groups.column.providers">
+                <source>MFA providers</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.required" resname="mfaDiagnosis.groups.column.required">
+                <source>auth.mfa.required</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.disableProviders" resname="mfaDiagnosis.groups.column.disableProviders">
+                <source>auth.mfa.disableProviders</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.recommended" resname="mfaDiagnosis.groups.column.recommended">
+                <source>auth.mfa.recommendedProvider</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.enforcement" resname="mfaDiagnosis.groups.column.enforcement">
+                <source>Passkey enforcement</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.column.gracePeriod" resname="mfaDiagnosis.groups.column.gracePeriod">
+                <source>Grace period</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.hidden" resname="mfaDiagnosis.groups.hidden">
+                <source>hidden</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.tsConfigIncludes" resname="mfaDiagnosis.tsConfigIncludes">
+                <source>Included TSconfig files</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.noProviders" resname="mfaDiagnosis.groups.noProviders">
+                <source>none selected</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.users.column.user" resname="mfaDiagnosis.users.column.user">
+                <source>User</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.users.column.groups" resname="mfaDiagnosis.users.column.groups">
+                <source>Groups</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.users.column.allowed" resname="mfaDiagnosis.users.column.allowed">
+                <source>Allowed providers</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.users.column.active" resname="mfaDiagnosis.users.column.active">
+                <source>Active providers</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.users.column.note" resname="mfaDiagnosis.users.column.note">
+                <source>Note</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.users.admin" resname="mfaDiagnosis.users.admin">
+                <source>admin</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.unreadable.title" resname="mfaDiagnosis.unreadable.title">
+                <source>Users whose MFA data cannot be read</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.unreadable.body" resname="mfaDiagnosis.unreadable.body">
+                <source>The field mfa of these user records holds JSON that is not an object of MFA providers. The core cannot read it either, so the view leaves these users out. Correct or empty the field in the database.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.unknownEnforcement.title" resname="mfaDiagnosis.unknownEnforcement.title">
+                <source>Users whose passkey enforcement is unknown</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.unknownEnforcement.body" resname="mfaDiagnosis.unknownEnforcement.body">
+                <source>A group of these users has an invalid passkey enforcement value, marked in the table of backend groups. Their enforcement level cannot be determined, so the conflict about enforced passkeys is not checked for them.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.enforcementInvalid" resname="mfaDiagnosis.groups.enforcementInvalid">
+                <source>invalid value</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.scope" resname="mfaDiagnosis.scope">
+                <source>Evaluated: %d active backend users. The TYPO3 core builds each user's TSconfig as at login, from extensions, the groups and the user record, on TYPO3 v12 and v13 also from BE.defaultUserTSconfig, and on TYPO3 v14 also from the TSconfig files the groups and the user record include. TSconfig conditions are evaluated for you, not for the listed user.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.passkeyProviderMissing" resname="mfaDiagnosis.passkeyProviderMissing">
+                <source>The MFA provider &quot;passkey&quot; is not registered, so the conflicts about the passkey provider are not checked.</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.caption" resname="mfaDiagnosis.groups.caption">
+                <source>MFA providers is the field of the group record; the auth.mfa options are read from its TSconfig field.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

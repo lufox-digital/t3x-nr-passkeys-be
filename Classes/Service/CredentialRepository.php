@@ -226,6 +226,44 @@ final readonly class CredentialRepository
     }
 
     /**
+     * countByBeUser() for all backend users in one query.
+     *
+     * @return array<int, int> Number of credentials that are neither deleted nor revoked, keyed by be_users uid; users without one are missing
+     */
+    public function countPerBeUser(): array
+    {
+        $queryBuilder = $this->getQueryBuilder();
+        $rows         = $queryBuilder
+            ->select('be_user')
+            ->addSelectLiteral($queryBuilder
+                ->expr()
+                ->count('uid', 'credentials'))
+            ->from(
+                self::TABLE,
+            )
+            ->where($queryBuilder
+                    ->expr()
+                    ->eq('deleted', 0), $queryBuilder
+                    ->expr()
+                    ->eq('revoked_at', 0))
+            ->groupBy('be_user')
+            ->executeQuery()
+            ->fetchAllAssociative();
+        $counts = [];
+
+        foreach ($rows as $row) {
+            $uid   = $row['be_user'] ?? null;
+            $count = $row['credentials'] ?? null;
+
+            if (is_numeric($uid) && is_numeric($count)) {
+                $counts[(int) $uid] = (int) $count;
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
      * @return list<Credential>
      */
     public function findAllByBeUser(int $beUserUid): array

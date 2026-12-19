@@ -1,0 +1,9 @@
+be_groups
+,uid,pid,title,mfa_providers,TSconfig,subgroup,passkey_enforcement,passkey_grace_period_days,passkey_suspended_until,deleted,hidden
+,20,0,"MFA invalid enforcement",totp,,,bogus,0,0,0,0
+,21,0,"MFA hidden enforced",totp,,,enforced,0,0,0,1
+,22,0,"MFA suspended enforced",totp,,,enforced,0,4102444800,0,0
+,23,0,"MFA suspended invalid",totp,,,bogus,0,4102444800,0,0
+,24,0,"MFA subgroup enforced",totp,,,enforced,0,0,0,0
+,25,0,"MFA parent of enforced",totp,,24,off,0,0,0,0
+,26,0,"MFA no passkey","totp,recovery-codes",,,encourage,0,0,0,0

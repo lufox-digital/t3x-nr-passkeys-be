@@ -26,6 +26,7 @@ managing passkeys across all backend users.
     :hidden:
 
     Enforcement
+    MfaDiagnosis
     Database
 
 Passkey enforcement
@@ -37,6 +38,13 @@ out passkeys from gentle encouragement to mandatory adoption.
 See :ref:`enforcement` for the complete guide covering
 enforcement levels, grace periods, the admin dashboard, and
 recovery procedures.
+
+MFA diagnosis
+=============
+
+The :guilabel:`MFA` view of the module shows the TYPO3 MFA settings, where each
+is set, and the combinations that conflict with the passkey enforcement. See
+:ref:`mfa-diagnosis`.
 
 Admin API endpoints
 ===================

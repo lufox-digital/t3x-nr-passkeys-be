@@ -17,6 +17,7 @@ return [
         'labels'         => 'LLL:EXT:nr_passkeys_be/Resources/Private/Language/locallang_module.xlf',
         'routes'         => [
             '_default' => ['target' => AdminModuleController::class . '::dashboardAction'],
+            'mfa'      => ['target' => AdminModuleController::class . '::mfaAction'],
             'help'     => ['target' => AdminModuleController::class . '::helpAction'],
         ],
     ],

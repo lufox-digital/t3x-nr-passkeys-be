@@ -133,15 +133,20 @@ A new view "MFA" in the passkey admin module (admins only) lists:
 
 Conflicts, each with its effect in one sentence:
 
-1. MFA is required, but the provider `passkey` is disabled by TSconfig or
-   missing from the `mfa_providers` of a non-admin group: these users see
-   TOTP only. A user whose only active provider it is cannot sign in, because
-   the core MFA challenge finds no allowed provider.
+1. The provider `passkey` is disabled by TSconfig or missing from the
+   `mfa_providers` of a non-admin group, and either MFA is required or the
+   MFA step asks the user for the passkey first. The MFA step asks for the
+   user's default provider if it is active, else for the first active one.
+   Users for whom MFA is required see TOTP only on the setup page. A user
+   whose MFA step asks for the passkey cannot sign in, because the core MFA
+   controller accepts only an allowed provider; with `skipMfaOnPasskeyAuth`
+   on, such a user can still sign in with a passkey login.
 2. The recommended provider is not `passkey` while a group enforces
    passkeys: those users set up TOTP first and a passkey afterwards.
 3. Users with a locked MFA provider: their passkey login does not count
    as the second factor, so they must answer the challenge of an unlocked
-   provider until an administrator unlocks the locked one.
+   provider until they unlock the locked one in their own MFA settings. An
+   administrator can only deactivate a provider in the user record.
 4. `skipMfaOnPasskeyAuth` is off while MFA is required: passkey users
    answer a second passkey prompt after each passkey login.
 5. A value the module would change is overridden at runtime.
