@@ -18,9 +18,12 @@ use Netresearch\NrPasskeysBe\Domain\Dto\GroupEnforcementInfo;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaDiagnosis;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixPlan;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixResult;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaProviderInfo;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSetting;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSystemPolicy;
 use Netresearch\NrPasskeysBe\Domain\Dto\UserPasskeyStatus;
+use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixDisposition;
+use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixTarget;
 use Netresearch\NrPasskeysBe\Service\AdoptionStatsService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
@@ -52,7 +55,9 @@ use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_filter;
 use function array_key_exists;
+use function array_values;
 use function class_exists;
 use function is_array;
 
@@ -526,13 +531,42 @@ final class AdminModuleControllerTest extends TestCase
         self::assertTrue($captured['stale'] ?? null);
     }
 
+    #[Test]
+    public function anAdministratorWhoIsNoSystemMaintainerSeesTheSettingsDenied(): void
+    {
+        $applier = $this->createMock(MfaFixApplier::class);
+        $applier
+            ->method('isSettingsWritable')
+            ->willReturn(true);
+        $applier
+            ->expects(self::never())
+            ->method('apply');
+        $captured = $this->confirmMfaFix($applier, false, false);
+        $changes  = $captured['changes'] ?? null;
+        self::assertIsArray($changes);
+        $settings = array_values(
+            array_filter(
+                $changes,
+                static fn (
+                    mixed $row,
+                ): bool => is_array($row) && ($row['target'] ?? '') === MfaFixTarget::SystemSetting->value,
+            ),
+        );
+
+        self::assertNotSame([], $settings);
+
+        foreach ($settings as $row) {
+            self::assertSame(MfaFixDisposition::Denied->value, $row['disposition'] ?? null);
+        }
+    }
+
     /**
      * Post a confirmation of the goal "second factor" and return the
      * variables of the preview the controller renders.
      *
      * @return array<string, mixed>
      */
-    private function confirmMfaFix(MfaFixApplier $applier, bool $tokenValid): array
+    private function confirmMfaFix(MfaFixApplier $applier, bool $tokenValid, bool $isSystemMaintainer = true): array
     {
         $backendUser = $this->createStub(BackendUserAuthentication::class);
         $backendUser
@@ -540,7 +574,7 @@ final class AdminModuleControllerTest extends TestCase
             ->willReturn(true);
         $backendUser
             ->method('isSystemMaintainer')
-            ->willReturn(true);
+            ->willReturn($isSystemMaintainer);
         $GLOBALS['BE_USER'] = $backendUser;
         $formProtection     = $this->createMock(AbstractFormProtection::class);
         $formProtection
@@ -568,7 +602,7 @@ final class AdminModuleControllerTest extends TestCase
                         recommendedMfaProvider: MfaSetting::fromValues('BE/recommendedMfaProvider', 'totp', 'totp', ['runtime' => 'totp']),
                         extensionSettings: [],
                         skipMfaOnPasskeyAuth: true,
-                        providers: [],
+                        providers: ['passkey' => new MfaProviderInfo('passkey', 'Passkey', true)],
                     ),
                     [],
                     [],

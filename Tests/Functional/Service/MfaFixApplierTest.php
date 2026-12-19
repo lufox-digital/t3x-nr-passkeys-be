@@ -14,6 +14,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixOutcome;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixPlan;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixRequest;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixGoal;
+use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixReason;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
 use Netresearch\NrPasskeysBe\Service\MfaFixApplier;
 use Netresearch\NrPasskeysBe\Service\MfaFixPlanner;
@@ -144,6 +145,37 @@ final class MfaFixApplierTest extends FunctionalTestCase
         self::assertSame([], $this
             ->plan(new MfaFixRequest(MfaFixGoal::SecondFactor))
             ->writableChanges());
+    }
+
+    #[Test]
+    public function aGroupChangeThatDoesNotLandIsReportedAsNotWrittenWhileTheSettingsAreWritten(): void
+    {
+        $plan = $this->plan(new MfaFixRequest(MfaFixGoal::SecondFactor));
+
+        // The group goes away between the preview and the write; the DataHandler refuses the change.
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_groups')
+            ->delete('be_groups', ['uid' => 10]);
+
+        $result = $this
+            ->applier()
+            ->apply($plan, $plan->fingerprint(), $this->backendUser());
+
+        $byKey = [];
+
+        foreach ($result->outcomes as $outcome) {
+            $byKey[$outcome->change->target->value . '|' . $outcome->change->recordUid . '|' . $outcome->change->path] = $outcome;
+        }
+
+        $group = $byKey['groupRecord|10|mfa_providers'] ?? null;
+        self::assertInstanceOf(MfaFixOutcome::class, $group);
+        self::assertFalse($group->written);
+        self::assertSame(MfaFixReason::WriteFailed, $group->reason);
+
+        $setting = $byKey['systemSetting|0|BE/recommendedMfaProvider'] ?? null;
+        self::assertInstanceOf(MfaFixOutcome::class, $setting);
+        self::assertTrue($setting->written);
     }
 
     #[Test]

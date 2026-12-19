@@ -22,6 +22,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Configuration\ConfigurationManager;
 use TYPO3\CMS\Core\Database\ConnectionPool;
@@ -98,6 +99,60 @@ final class MfaFixApplierTest extends TestCase
         );
 
         self::assertTrue($result->stale);
+    }
+
+    #[Test]
+    public function aSettingsWriteThatFailsIsReportedAsNotWrittenWithTheCoreMessage(): void
+    {
+        $configurationManager = $this->createMock(ConfigurationManager::class);
+        $configurationManager
+            ->expects(self::once())
+            ->method('setLocalConfigurationValuesByPathValuePairs')
+            ->with(
+                ['BE/recommendedMfaProvider' => 'passkey'],
+            )
+            ->willThrowException(new RuntimeException('settings.php is not writable', 1766180201));
+
+        // The read-back sees the old value, because the write did not land.
+        $configurationManager
+            ->method('getLocalConfigurationValueByPath')
+            ->with('BE/recommendedMfaProvider')
+            ->willReturn(
+                'totp',
+            );
+        $connectionPool = $this->createMock(ConnectionPool::class);
+        $connectionPool
+            ->expects(self::never())
+            ->method(self::anything());
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger
+            ->expects(self::once())
+            ->method('warning')
+            ->with('MFA fix could not write a value');
+        $plan = new MfaFixPlan(
+            new MfaFixRequest(MfaFixGoal::SecondFactor),
+            [
+                new MfaFixChange(
+                    MfaFixTarget::SystemSetting,
+                    'BE/recommendedMfaProvider',
+                    'totp',
+                    'passkey',
+                    MfaFixDisposition::Write,
+                ),
+            ],
+        );
+
+        $result = (new MfaFixApplier($configurationManager, $connectionPool, $logger))->apply(
+            $plan,
+            $plan->fingerprint(),
+            $this->createStub(BackendUserAuthentication::class),
+        );
+
+        self::assertFalse($result->stale);
+        self::assertCount(1, $result->outcomes);
+        self::assertFalse($result->outcomes[0]->written);
+        self::assertSame(MfaFixReason::WriteFailed, $result->outcomes[0]->reason);
+        self::assertSame('settings.php is not writable', $result->outcomes[0]->message);
     }
 
     private static function plan(): MfaFixPlan
