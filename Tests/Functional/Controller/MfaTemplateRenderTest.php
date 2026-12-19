@@ -107,7 +107,19 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
                     ),
                 ],
                 4,
-                [$admin, self::user(isAdmin: false, active: [], locked: [], enforcement: null)],
+                [
+                    $admin,
+                    self::user(isAdmin: false, active: [], locked: [], enforcement: null),
+                    self::user(
+                        isAdmin: false,
+                        active: [],
+                        locked: [],
+                        enforcement: null,
+                        uid: 7,
+                        username: 'no_groups',
+                        groupUids: [],
+                    ),
+                ],
                 [new MfaUnreadableUser(9, 'broken_mfa')],
             ),
         );
@@ -129,13 +141,15 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('edit%5Bbe_users%5D%5B1%5D=edit', $html);
 
         // Links that stand inside a line of text are underlined, as TYPO3 v14 does in a callout and v13 does not:
-        // the origin record link and the user link followed by its groups. A link alone in its item stays plain.
+        // the origin record link and the user link followed by its groups. A link alone in its item stays plain,
+        // as the link of a user without groups does.
         self::assertMatchesRegularExpression(
             '#<a class="text-decoration-underline" href="[^"]*edit%5Bbe_groups%5D%5B3%5D=edit#',
             $html,
         );
         self::assertSame(2, substr_count($html, '<a class="text-decoration-underline" '));
         self::assertMatchesRegularExpression('#<li><a href="[^"]*edit%5Bbe_users%5D%5B9%5D=edit#', $html);
+        self::assertMatchesRegularExpression('#<li><a href="[^"]*edit%5Bbe_users%5D%5B7%5D=edit#', $html);
         self::assertStringContainsString(
             'Not set in the TSconfig field of a group or user record. Possible sources:',
             $html,
@@ -252,6 +266,7 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
     /**
      * @param list<string> $active
      * @param list<string> $locked
+     * @param list<int>    $groupUids
      */
     private static function user(
         bool $isAdmin,
@@ -259,13 +274,16 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         array $locked,
         ?EnforcementLevel $enforcement = EnforcementLevel::Required,
         string $tsConfigIncludes = '',
+        int $uid = 1,
+        string $username = 'admin',
+        array $groupUids = [3],
     ): MfaUserFacts {
         return new MfaUserFacts(
-            uid: 1,
-            username: 'admin',
+            uid: $uid,
+            username: $username,
             isAdmin: $isAdmin,
             isSystemMaintainer: false,
-            groupUids: [3],
+            groupUids: $groupUids,
             groupMfaProviders: 'totp',
             mergedTsConfig: new MfaTsConfig(),
             ownTsConfig: new MfaTsConfig(),
