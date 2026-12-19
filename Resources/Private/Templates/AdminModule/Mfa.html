@@ -28,7 +28,7 @@
                                         <li>
                                             {origin.source}<f:if condition="{origin.recordTitle}">:
                                                 <f:if condition="{origin.url}">
-                                                    <f:then><a href="{origin.url}">{origin.recordTitle}</a></f:then>
+                                                    <f:then><a class="text-decoration-underline" href="{origin.url}">{origin.recordTitle}</a></f:then>
                                                     <f:else>{origin.recordTitle}</f:else>
                                                 </f:if>
                                             </f:if>
@@ -87,7 +87,7 @@
                     <p><f:translate key="mfaDiagnosis.unknownEnforcement.body" extensionName="NrPasskeysBe" /></p>
                     <ul class="mb-0">
                         <f:for each="{unknownEnforcementUsers}" as="user">
-                            <li><a href="{user.editUrl}">{user.username}</a><f:if condition="{user.groups}"> ({user.groups})</f:if></li>
+                            <li><a class="text-decoration-underline" href="{user.editUrl}">{user.username}</a><f:if condition="{user.groups}"> ({user.groups})</f:if></li>
                         </f:for>
                     </ul>
                 </f:be.infobox>
