@@ -211,6 +211,36 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     }
 
     #[Test]
+    public function conflictsTheFixResolvesLinkToItsPreviewWithTheGoalSecondFactor(): void
+    {
+        $findings = [];
+
+        foreach (MfaConflict::cases() as $conflict) {
+            $findings[] = self::finding($conflict, self::user());
+        }
+
+        $view = $this->subject->build(self::diagnosis($findings));
+        $urls = [];
+
+        foreach ($view['conflicts'] as $conflict) {
+            $urls[$conflict['identifier']] = $conflict['fixUrl'];
+        }
+
+        $preview = '/admin_passkeys.mfaFix?goal=secondFactor';
+        self::assertSame(
+            [
+                'passkeyNotAllowed'             => $preview,
+                'recommendedProviderNotPasskey' => $preview,
+                'lockedProvider'                => '',
+                'passkeyLoginNotCredited'       => $preview,
+                'runtimeOverride'               => '',
+            ],
+            $urls,
+        );
+        self::assertSame('/admin_passkeys.mfaFix', $view['mfaFixUrl']);
+    }
+
+    #[Test]
     public function eachConflictHasItsSeverity(): void
     {
         $user = self::user(active: ['totp'], locked: ['passkey']);

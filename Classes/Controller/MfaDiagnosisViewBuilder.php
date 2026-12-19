@@ -21,6 +21,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\MfaUnreadableUser;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaUserFacts;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaConflict;
+use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixGoal;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaSettingSource;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
@@ -110,6 +111,7 @@ final readonly class MfaDiagnosisViewBuilder
             ),
             'evaluatedUsers'            => $diagnosis->evaluatedUsers,
             'passkeyProviderRegistered' => isset($policy->providers[MfaConflict::PASSKEY_PROVIDER]),
+            'mfaFixUrl'                 => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix'),
         ];
     }
 
@@ -152,7 +154,21 @@ final readonly class MfaDiagnosisViewBuilder
             'state'      => $severity->value,
             'origins'    => array_map(fn (MfaSettingOrigin $origin): array => $this->originRow($origin, $returnUrl), $finding->origins),
             'users'      => $users,
+            'fixUrl'     => $this->fixUrl($finding->conflict),
         ];
+    }
+
+    /**
+     * The preview of the MFA fix with the goal that resolves the conflict;
+     * empty for conflicts the fix does not resolve (a locked provider needs
+     * the user's own action, a runtime override a change of additional.php).
+     */
+    private function fixUrl(MfaConflict $conflict): string
+    {
+        return match ($conflict) {
+            MfaConflict::PasskeyNotAllowed, MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix', ['goal' => MfaFixGoal::SecondFactor->value]),
+            MfaConflict::LockedProvider, MfaConflict::RuntimeOverride                                                        => '',
+        };
     }
 
     private function note(MfaConflict $conflict, MfaAffectedUser $affected, MfaSystemPolicy $policy): string

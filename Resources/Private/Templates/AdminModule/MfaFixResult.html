@@ -1,0 +1,17 @@
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"
+      data-namespace-typo3-fluid="true">
+<!--
+ * Copyright (c) 2025-2026 Lufox Digital GmbH
+ * SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<f:layout name="Module" />
+
+<f:section name="Content">
+    <div id="passkey-mfa-fix-result">
+        <h1><f:translate key="mfaFix.result.title" extensionName="NrPasskeysBe" /></h1>
+        <p class="text-muted mb-4"><f:translate key="mfaFix.result.description" extensionName="NrPasskeysBe" /></p>
+        <f:render partial="AdminModule/MfaFixChanges" arguments="{rows: rows, id: 'passkey-mfa-fix-outcomes', result: 1}" />
+        <p><a class="btn btn-default" href="{mfaUrl}"><f:translate key="mfaFix.result.back" extensionName="NrPasskeysBe" /></a></p>
+    </div>
+</f:section>
+</html>

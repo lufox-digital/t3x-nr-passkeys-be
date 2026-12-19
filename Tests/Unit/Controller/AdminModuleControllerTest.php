@@ -12,15 +12,20 @@ namespace Netresearch\NrPasskeysBe\Tests\Unit\Controller;
 use Netresearch\NrPasskeysBe\Configuration\ExtensionConfiguration as ExtensionConfigurationVO;
 use Netresearch\NrPasskeysBe\Controller\AdminModuleController;
 use Netresearch\NrPasskeysBe\Controller\MfaDiagnosisViewBuilder;
+use Netresearch\NrPasskeysBe\Controller\MfaFixViewBuilder;
 use Netresearch\NrPasskeysBe\Domain\Dto\AdoptionStats;
 use Netresearch\NrPasskeysBe\Domain\Dto\GroupEnforcementInfo;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaDiagnosis;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixPlan;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixResult;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSetting;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSystemPolicy;
 use Netresearch\NrPasskeysBe\Domain\Dto\UserPasskeyStatus;
 use Netresearch\NrPasskeysBe\Service\AdoptionStatsService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
+use Netresearch\NrPasskeysBe\Service\MfaFixApplier;
+use Netresearch\NrPasskeysBe\Service\MfaFixPlanner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -37,6 +42,9 @@ use TYPO3\CMS\Backend\Template\Components\Menu\MenuItem;
 use TYPO3\CMS\Backend\Template\Components\MenuRegistry;
 use TYPO3\CMS\Backend\Template\ModuleTemplate;
 use TYPO3\CMS\Backend\Template\ModuleTemplateFactory;
+use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\FormProtection\AbstractFormProtection;
+use TYPO3\CMS\Core\FormProtection\FormProtectionFactory;
 use TYPO3\CMS\Core\Http\HtmlResponse;
 use TYPO3\CMS\Core\Imaging\Icon;
 use TYPO3\CMS\Core\Imaging\IconFactory;
@@ -102,6 +110,10 @@ final class AdminModuleControllerTest extends TestCase
             $this->uriBuilder,
             $this->mfaDiagnosisService = $this->createMock(MfaDiagnosisService::class),
             new MfaDiagnosisViewBuilder($this->uriBuilder),
+            new MfaFixPlanner(),
+            $this->createStub(MfaFixApplier::class),
+            new MfaFixViewBuilder($this->uriBuilder),
+            $this->createStub(FormProtectionFactory::class),
         );
     }
 
@@ -212,7 +224,7 @@ final class AdminModuleControllerTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['LANG']);
+        unset($GLOBALS['LANG'], $GLOBALS['BE_USER']);
         GeneralUtility::purgeInstances();
         parent::tearDown();
     }
@@ -291,6 +303,10 @@ final class AdminModuleControllerTest extends TestCase
             $this->uriBuilder,
             $this->mfaDiagnosisService,
             new MfaDiagnosisViewBuilder($this->uriBuilder),
+            new MfaFixPlanner(),
+            $this->createStub(MfaFixApplier::class),
+            new MfaFixViewBuilder($this->uriBuilder),
+            $this->createStub(FormProtectionFactory::class),
         );
         $this->adoptionStatsService
             ->method('getStats')
@@ -470,6 +486,140 @@ final class AdminModuleControllerTest extends TestCase
         self::assertSame([], $captured['conflicts'] ?? null);
         self::assertSame(3, $captured['evaluatedUsers'] ?? null);
         self::assertFalse($captured['passkeyProviderRegistered'] ?? null);
+    }
+
+    #[Test]
+    public function aConfirmationWithAnInvalidFormTokenWritesNothingAndShowsThePreviewAgain(): void
+    {
+        $applier = $this->createMock(MfaFixApplier::class);
+        $applier
+            ->method('isSettingsWritable')
+            ->willReturn(true);
+        $applier
+            ->expects(self::never())
+            ->method('apply');
+        $captured = $this->confirmMfaFix($applier, false);
+
+        self::assertTrue($captured['invalidToken'] ?? null);
+        self::assertSame('test-form-token', $captured['formToken'] ?? null);
+    }
+
+    #[Test]
+    public function aConfirmationWithAValidFormTokenHandsThePreviewedFingerprintToTheApplier(): void
+    {
+        $applier = $this->createMock(MfaFixApplier::class);
+        $applier
+            ->method('isSettingsWritable')
+            ->willReturn(true);
+        $applier
+            ->expects(self::once())
+            ->method('apply')
+            ->with(
+                self::isInstanceOf(MfaFixPlan::class),
+                'previewed-fingerprint',
+                self::isInstanceOf(BackendUserAuthentication::class),
+            )
+            ->willReturnCallback(static fn (MfaFixPlan $plan): MfaFixResult => MfaFixResult::stale($plan));
+        $captured = $this->confirmMfaFix($applier, true);
+
+        self::assertFalse($captured['invalidToken'] ?? null);
+        self::assertTrue($captured['stale'] ?? null);
+    }
+
+    /**
+     * Post a confirmation of the goal "second factor" and return the
+     * variables of the preview the controller renders.
+     *
+     * @return array<string, mixed>
+     */
+    private function confirmMfaFix(MfaFixApplier $applier, bool $tokenValid): array
+    {
+        $backendUser = $this->createStub(BackendUserAuthentication::class);
+        $backendUser
+            ->method('isAdmin')
+            ->willReturn(true);
+        $backendUser
+            ->method('isSystemMaintainer')
+            ->willReturn(true);
+        $GLOBALS['BE_USER'] = $backendUser;
+        $formProtection     = $this->createMock(AbstractFormProtection::class);
+        $formProtection
+            ->expects(self::once())
+            ->method('validateToken')
+            ->with(
+                'posted-form-token',
+                'nrPasskeysMfaFix',
+                'apply',
+            )
+            ->willReturn($tokenValid);
+        $formProtection
+            ->method('generateToken')
+            ->willReturn('test-form-token');
+        $formProtectionFactory = $this->createStub(FormProtectionFactory::class);
+        $formProtectionFactory
+            ->method('createFromRequest')
+            ->willReturn($formProtection);
+        $this->mfaDiagnosisService
+            ->method('diagnose')
+            ->willReturn(
+                new MfaDiagnosis(
+                    new MfaSystemPolicy(
+                        requireMfa: MfaSetting::fromValues('BE/requireMfa', '0', '0', ['runtime' => '0']),
+                        recommendedMfaProvider: MfaSetting::fromValues('BE/recommendedMfaProvider', 'totp', 'totp', ['runtime' => 'totp']),
+                        extensionSettings: [],
+                        skipMfaOnPasskeyAuth: true,
+                        providers: [],
+                    ),
+                    [],
+                    [],
+                    0,
+                ),
+            );
+        $captured       = [];
+        $moduleTemplate = $this->createModuleTemplateMock();
+        $moduleTemplate
+            ->method('assignMultiple')
+            ->willReturnCallback(
+                static function (array $vars) use (&$captured, $moduleTemplate): ModuleTemplate {
+                    $captured = $vars;
+
+                    return $moduleTemplate;
+                },
+            );
+        $moduleTemplate
+            ->expects(self::once())
+            ->method('renderResponse')
+            ->with('AdminModule/MfaFix')
+            ->willReturn(
+                new HtmlResponse(''),
+            );
+        $this->moduleTemplateFactory
+            ->method('create')
+            ->willReturn($moduleTemplate);
+        $request = $this->createStub(ServerRequestInterface::class);
+        $request
+            ->method('getParsedBody')
+            ->willReturn(
+                ['goal' => 'secondFactor', 'formToken' => 'posted-form-token', 'fingerprint' => 'previewed-fingerprint'],
+            );
+        $subject = new AdminModuleController(
+            $this->moduleTemplateFactory,
+            $this->adoptionStatsService,
+            $this->configService,
+            $this->iconFactory,
+            $this->pageRenderer,
+            $this->uriBuilder,
+            $this->mfaDiagnosisService,
+            new MfaDiagnosisViewBuilder($this->uriBuilder),
+            new MfaFixPlanner(),
+            $applier,
+            new MfaFixViewBuilder($this->uriBuilder),
+            $formProtectionFactory,
+        );
+
+        $subject->mfaFixApplyAction($request);
+
+        return $captured;
     }
 
     #[Test]
