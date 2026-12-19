@@ -31,6 +31,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Http\Uri;
+use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 
 use function http_build_query;
@@ -48,6 +49,8 @@ use function http_build_query;
 #[CoversClass(MfaSettingSource::class)]
 final class MfaDiagnosisViewBuilderTest extends TestCase
 {
+    private const TOTP_TITLE_LABEL = 'LLL:EXT:core/Resources/Private/Language/locallang_mfa_provider.xlf:totp.title';
+
     private MfaDiagnosisViewBuilder $subject;
 
     protected function setUp(): void
@@ -296,6 +299,76 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         self::assertTrue($row['enforcementIsActive']);
         self::assertFalse($row['enforcementInvalid']);
         self::assertSame(14, $row['gracePeriodDays']);
+    }
+
+    #[Test]
+    public function aProviderTitleThatIsALabelReferenceIsShownTranslated(): void
+    {
+        $language = $this->createStub(LanguageService::class);
+        $language
+            ->method('sL')
+            ->willReturnCallback(static fn (string $input): string => $input === self::TOTP_TITLE_LABEL ? 'Zeitbasiertes Einmalpasswort' : '');
+        $GLOBALS['LANG'] = $language;
+
+        try {
+            $row = $this->subject->build(self::labelledDiagnosis())['groups'][0];
+        } finally {
+            unset($GLOBALS['LANG']);
+        }
+
+        self::assertSame('Zeitbasiertes Einmalpasswort, Passkey', $row['mfaProviders']);
+    }
+
+    /**
+     * @return iterable<string, array{?string}>
+     */
+    public static function untranslatedLabelProvider(): iterable
+    {
+        yield 'no language service' => [null];
+
+        yield 'the label has no translation' => [''];
+    }
+
+    #[Test]
+    #[DataProvider('untranslatedLabelProvider')]
+    public function aProviderTitleThatIsALabelReferenceWithoutTranslationIsShownAsTheIdentifier(?string $translation): void
+    {
+        if ($translation !== null) {
+            $language = $this->createStub(LanguageService::class);
+            $language
+                ->method('sL')
+                ->willReturn($translation);
+            $GLOBALS['LANG'] = $language;
+        }
+
+        try {
+            $row = $this->subject->build(self::labelledDiagnosis())['groups'][0];
+        } finally {
+            unset($GLOBALS['LANG']);
+        }
+
+        self::assertSame('totp, Passkey', $row['mfaProviders']);
+    }
+
+    /**
+     * A diagnosis whose TOTP provider has a label reference as title, as the core registers it.
+     */
+    private static function labelledDiagnosis(): MfaDiagnosis
+    {
+        $policy = self::policy();
+        $policy = new MfaSystemPolicy(
+            requireMfa: $policy->requireMfa,
+            recommendedMfaProvider: $policy->recommendedMfaProvider,
+            extensionSettings: $policy->extensionSettings,
+            skipMfaOnPasskeyAuth: $policy->skipMfaOnPasskeyAuth,
+            providers: [
+                'totp'    => new MfaProviderInfo('totp', self::TOTP_TITLE_LABEL, true),
+                'passkey' => new MfaProviderInfo('passkey', 'Passkey', true),
+            ],
+        );
+        $group = new MfaGroupSettings(3, 'Editors', false, 'totp,passkey', new MfaTsConfig(), 'off', 0);
+
+        return new MfaDiagnosis($policy, [$group], [], 1);
     }
 
     /**

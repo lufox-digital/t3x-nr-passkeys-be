@@ -250,6 +250,34 @@ final class MfaConflictDetectorTest extends TestCase
     }
 
     #[Test]
+    public function recommendedProviderNamesTheTsConfigOfTheUserRecordThatSetsIt(): void
+    {
+        $groups = [1 => self::group(1, 'Editors', providers: 'totp,passkey', enforcement: 'required')];
+        $user   = self::user(
+            uid: 7,
+            username: 'jane',
+            groupUids: [1],
+            groupProviders: 'totp,passkey',
+            merged: new MfaTsConfig(['recommendedProvider' => 'totp']),
+            own: new MfaTsConfig(['recommendedProvider' => 'totp']),
+            enforcement: EnforcementLevel::Required,
+        );
+
+        $finding = self::findingFor(
+            MfaConflict::RecommendedProviderNotPasskey,
+            $this->subject->detect(self::policy(requireMfa: '1', recommended: 'passkey'), $groups, [$user]),
+        );
+
+        // The user record sets the value, so the TSconfig of all users is not named.
+        self::assertSame(
+            ['groupRecord|1|passkey_enforcement', 'userTsConfig|7|auth.mfa.recommendedProvider'],
+            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
+        );
+        self::assertSame('jane', $finding->origins[1]->recordTitle);
+        self::assertSame('totp', $finding->users[0]->recommendedProvider);
+    }
+
+    #[Test]
     public function passkeyNotAllowedNamesTheTsConfigThatDisablesIt(): void
     {
         $groups = [

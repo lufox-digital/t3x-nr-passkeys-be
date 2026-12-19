@@ -24,15 +24,24 @@ use Netresearch\NrPasskeysBe\Service\EnforcementService;
 use Netresearch\NrPasskeysBe\Service\MfaConflictDetector;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use TYPO3\CMS\Core\Authentication\Event\AfterGroupsResolvedEvent;
 use TYPO3\CMS\Core\Cache\Backend\NullBackend;
+use TYPO3\CMS\Core\Configuration\ConfigurationManager;
+use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Core\ApplicationContext;
+use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\EventDispatcher\ListenerProvider;
 use TYPO3\CMS\Core\Information\Typo3Version;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 use function array_column;
 use function array_map;
+use function array_slice;
 
 /**
  * Runs the MFA diagnosis against real be_groups and be_users rows, the core
@@ -44,6 +53,8 @@ use function array_map;
 final class MfaDiagnosisServiceTest extends FunctionalTestCase
 {
     protected array $coreExtensionsToLoad = ['setup'];
+
+    private const UNSET = 'unset';
 
     protected array $testExtensionsToLoad = ['netresearch/nr-passkeys-be'];
 
@@ -81,6 +92,18 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
         self::assertSame('required', $editors->enforcement);
         self::assertSame(14, $editors->gracePeriodDays);
         self::assertSame('passkey', $diagnosis->groups[1]->tsConfig->disableProviders);
+    }
+
+    #[Test]
+    public function aGroupRowWithUidZeroIsLeftOut(): void
+    {
+        // An INSERT that names uid 0, as an SQL import can, stores the row with uid 0.
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/mfa_uid_zero_be_groups.csv');
+
+        self::assertSame(
+            ['MFA editors', 'MFA parent', 'MFA passkey', 'MFA recommended'],
+            array_map(static fn (MfaGroupSettings $group): string => $group->title, $this->diagnose()->groups),
+        );
     }
 
     #[Test]
@@ -288,6 +311,158 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
         self::assertSame([38, 39], array_column($diagnosis->unreadableUsers, 'uid'));
         self::assertArrayNotHasKey('mfa_scalar', self::usersByName($diagnosis));
         self::assertCount($diagnosis->evaluatedUsers, $diagnosis->users);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<int|string>|string|null, bool}>
+     */
+    public static function systemMaintainerProvider(): iterable
+    {
+        yield 'Development context, a list without the admin' => ['Development', [51], true];
+
+        yield 'Production context, the admin listed' => ['Production', ['51', '50'], true];
+
+        yield 'Production context, a list without the admin' => ['Production', [51], false];
+
+        yield 'Production context, an empty list' => ['Production', [], false];
+
+        yield 'Production context, the list unset' => ['Production', self::UNSET, true];
+
+        yield 'Production context, the list null as in the core defaults' => ['Production', null, true];
+    }
+
+    /**
+     * @param list<int|string>|string|null $maintainers
+     */
+    #[Test]
+    #[DataProvider('systemMaintainerProvider')]
+    public function anAdminIsASystemMaintainerWhereTheCoreSaysSo(string $context, array|string|null $maintainers, bool $expected): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/mfa_admin_be_users.csv');
+        $confVars    = $GLOBALS['TYPO3_CONF_VARS'];
+        $backendUser = $GLOBALS['BE_USER'] ?? null;
+        $environment = self::environment();
+
+        try {
+            if ($maintainers === self::UNSET) {
+                unset($GLOBALS['TYPO3_CONF_VARS']['SYS']['systemMaintainers']);
+            } else {
+                $GLOBALS['TYPO3_CONF_VARS']['SYS']['systemMaintainers'] = $maintainers;
+            }
+
+            Environment::initialize(new ApplicationContext($context), ...array_slice($environment, 1));
+            $core = $this
+                ->setUpBackendUser(50)
+                ->isSystemMaintainer();
+
+            // requireMfa 4: MFA is required for system maintainers only.
+            $GLOBALS['TYPO3_CONF_VARS']['BE']['requireMfa'] = 4;
+            $diagnosis                                      = $this->diagnose();
+        } finally {
+            $GLOBALS['TYPO3_CONF_VARS'] = $confVars;
+            $GLOBALS['BE_USER']         = $backendUser;
+            Environment::initialize(...$environment);
+        }
+
+        $admin = self::usersByName($diagnosis)['mfa_admin'];
+
+        self::assertSame($expected, $core, 'BackendUserAuthentication::isSystemMaintainer()');
+        self::assertSame($expected, $admin->isSystemMaintainer);
+        self::assertSame($expected, (new MfaConflictDetector())->isMfaRequired($admin, $diagnosis->policy));
+    }
+
+    #[Test]
+    public function aBooleanExtensionSettingThatIsSetNowhereShowsAsTheDefault(): void
+    {
+        $path                 = MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'disablePasswordLogin';
+        $configurationManager = GeneralUtility::makeInstance(ConfigurationManager::class);
+
+        // As the extension setup does it: settings.php holds every setting of the extension.
+        GeneralUtility::makeInstance(ExtensionConfiguration::class)->synchronizeExtConfTemplateWithLocalConfigurationOfAllExtensions();
+        $stored   = $configurationManager->getLocalConfigurationValueByPath($path);
+        $confVars = $GLOBALS['TYPO3_CONF_VARS'];
+
+        try {
+            // As after an update that brings a new setting, before settings.php is written.
+            $configurationManager->removeLocalConfigurationKeysByPath([$path]);
+            unset($GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['nr_passkeys_be']['disablePasswordLogin']);
+            $diagnosis = $this->diagnose();
+        } finally {
+            $configurationManager->setLocalConfigurationValueByPath($path, $stored);
+            $GLOBALS['TYPO3_CONF_VARS'] = $confVars;
+        }
+
+        $settings = [];
+
+        foreach ($diagnosis->policy->extensionSettings as $setting) {
+            $settings[$setting->path] = $setting;
+        }
+
+        self::assertNull($settings[$path]->storedValue);
+        self::assertFalse($settings[$path]->overriddenAtRuntime);
+        self::assertSame(MfaSettingSource::Default, $settings[$path]->source());
+        self::assertSame('0', $settings[$path]->effectiveValue);
+        self::assertNull(self::findingOrNull(MfaConflict::RuntimeOverride, $diagnosis));
+    }
+
+    #[Test]
+    public function aBooleanRecommendedProviderSetAtRuntimeIsShownAsZeroOrOneAndAsOverride(): void
+    {
+        $confVars = $GLOBALS['TYPO3_CONF_VARS'];
+
+        try {
+            $GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = false;
+            $diagnosis                                                  = $this->diagnose();
+        } finally {
+            $GLOBALS['TYPO3_CONF_VARS'] = $confVars;
+        }
+
+        // MfaSetting normalises booleans to "1" and "0".
+        self::assertSame('0', $diagnosis->policy->recommendedMfaProvider->effectiveValue);
+        self::assertTrue($diagnosis->policy->recommendedMfaProvider->overriddenAtRuntime);
+        self::assertContains('runtime|0|BE/recommendedMfaProvider', self::originKeys(self::finding(MfaConflict::RuntimeOverride, $diagnosis)));
+    }
+
+    #[Test]
+    public function aResolvedGroupThatIsNoRecordIsLeftOut(): void
+    {
+        $container = $this->getContainer();
+        $container->set(
+            'nr-passkeys-be-test-groups-listener',
+            static function (AfterGroupsResolvedEvent $event): void {
+                $event->setGroups([...$event->getGroups(), 'not a group record']);
+            },
+        );
+        $container
+            ->get(ListenerProvider::class)
+            ->addListener(AfterGroupsResolvedEvent::class, 'nr-passkeys-be-test-groups-listener');
+
+        $diagnosis = $this->diagnose();
+        $union     = self::usersByName($diagnosis)['mfa_union'];
+
+        self::assertSame(4, $diagnosis->evaluatedUsers);
+        self::assertSame([10, 11, 12], $union->groupUids);
+        self::assertSame('totp,passkey,recovery-codes', $union->groupMfaProviders);
+    }
+
+    /**
+     * The arguments of Environment::initialize() as they are now.
+     *
+     * @return array{ApplicationContext, bool, bool, string, string, string, string, string, string}
+     */
+    private static function environment(): array
+    {
+        return [
+            Environment::getContext(),
+            Environment::isCli(),
+            Environment::isComposerMode(),
+            Environment::getProjectPath(),
+            Environment::getPublicPath(),
+            Environment::getVarPath(),
+            Environment::getConfigPath(),
+            Environment::getCurrentScript(),
+            Environment::isWindows() ? 'WINDOWS' : 'UNIX',
+        ];
     }
 
     private function diagnoseWithExtraFixtures(): MfaDiagnosis
