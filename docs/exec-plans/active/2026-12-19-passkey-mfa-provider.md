@@ -54,8 +54,8 @@ resolve a conflict.
   challenge token, JavaScript fills hidden fields, the core form posts to
   `activate()` or `verify()`.
 - `evaluateMfaRequirements()` runs before `fetchGroupData()`. `isActive()`
-  can therefore not read group permissions or TSconfig; it reads the
-  passkey table only, like the core TOTP provider reads its own record.
+  can therefore not read group permissions or TSconfig; it reads its own
+  provider entry only, like the core TOTP provider reads its own record.
 - `requireMfa` and `recommendedMfaProvider` on lufox.de come from
   `additional.php`. A write to `settings.php` does not change them.
 
@@ -101,7 +101,13 @@ resolve a conflict.
   single factor as a passkey login without user verification.
 - `handleRequest(EDIT)`: number of passkeys and a link to the passkey
   management in the user settings. `deactivate()` deletes the provider
-  entry and keeps the passkeys; `update()` returns false.
+  entry and keeps the passkeys; `update()` succeeds for an active
+  provider, so the user can make it the default provider.
+- The setup refuses a new passkey without user verification and asks the
+  browser for it. It is refused in switch-user mode, where the setup page
+  shows a notice instead of a ceremony.
+- Only a refused passkey costs an attempt; an expired challenge, a failed
+  nonce lock or a server error does not.
 - On submit the script reloads the page when the options are older than
   half the challenge lifetime, because no AJAX route can refresh them.
 - `PasskeyLoginCompletion` stays as it is. A user who chose the passkey has
@@ -126,12 +132,13 @@ Conflicts, each with its effect in one sentence:
 
 1. MFA is required, but the provider `passkey` is disabled by TSconfig or
    missing from the `mfa_providers` of a non-admin group: these users see
-   TOTP only. If they already have passkeys, the MFA challenge has no
-   allowed provider.
+   TOTP only. A user whose only active provider it is cannot sign in, because
+   the core MFA challenge finds no allowed provider.
 2. The recommended provider is not `passkey` while a group enforces
    passkeys: those users set up TOTP first and a passkey afterwards.
-3. Users with a locked MFA provider: their passkey login is refused until
-   an administrator unlocks it.
+3. Users with a locked MFA provider: their passkey login does not count
+   as the second factor, so they must answer the challenge of an unlocked
+   provider until an administrator unlocks the locked one.
 4. `skipMfaOnPasskeyAuth` is off while MFA is required: passkey users
    answer a second passkey prompt after each passkey login.
 5. A value the module would change is overridden at runtime.
