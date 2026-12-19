@@ -130,7 +130,10 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
 
         // Links that stand inside a line of text are underlined, as TYPO3 v14 does in a callout and v13 does not:
         // the origin record link and the user link followed by its groups. A link alone in its item stays plain.
-        self::assertMatchesRegularExpression('#<a class="text-decoration-underline" href="[^"]*edit%5Bbe_groups%5D%5B3%5D=edit#', $html);
+        self::assertMatchesRegularExpression(
+            '#<a class="text-decoration-underline" href="[^"]*edit%5Bbe_groups%5D%5B3%5D=edit#',
+            $html,
+        );
         self::assertSame(2, substr_count($html, '<a class="text-decoration-underline" '));
         self::assertMatchesRegularExpression('#<li><a href="[^"]*edit%5Bbe_users%5D%5B9%5D=edit#', $html);
         self::assertStringContainsString(
