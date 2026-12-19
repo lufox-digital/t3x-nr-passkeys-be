@@ -11,6 +11,7 @@ namespace Netresearch\NrPasskeysBe\Controller;
 
 use Doctrine\DBAL\Exception as DatabaseException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaChoice;
 use Netresearch\NrPasskeysBe\Domain\Dto\AuthenticatedUser;
 use Netresearch\NrPasskeysBe\Domain\Dto\CredentialInfo;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
@@ -52,6 +53,7 @@ final readonly class ManagementController
         private ExtensionConfigurationService $configService,
         private EnforcementService $enforcementService,
         private LoggerInterface $logger,
+        private PasskeyMfaChoice $passkeyMfaChoice,
     ) {}
 
     /**
@@ -344,9 +346,11 @@ final readonly class ManagementController
             return new JsonResponse(['error' => 'Not authenticated'], 401);
         }
 
+        // The passkey chosen as second factor stays active without a passkey,
+        // so removing the last one would block the user's own password login.
         $protect = $this->configService
             ->getConfiguration()
-            ->isDisablePasswordLogin();
+            ->isDisablePasswordLogin() || $this->passkeyMfaChoice->isChosen($backend->user);
 
         if (!$protect && !empty($backend->user['usergroup'])) {
             /** @var array<string, mixed> $record */

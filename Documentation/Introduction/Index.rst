@@ -45,9 +45,10 @@ Features
 
     ..  card:: Primary credential
 
-        Passkeys are a first-class authentication method (not MFA).
+        Passkeys are a first-class authentication method.
         The extension registers at priority 80, above the standard
-        password service.
+        password service. Users can also choose their passkey as
+        TYPO3 MFA provider.
 
     ..  card:: Credential management
 
