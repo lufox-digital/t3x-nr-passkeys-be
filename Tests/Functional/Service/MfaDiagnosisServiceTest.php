@@ -336,8 +336,11 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
      */
     #[Test]
     #[DataProvider('systemMaintainerProvider')]
-    public function anAdminIsASystemMaintainerWhereTheCoreSaysSo(string $context, array|string|null $maintainers, bool $expected): void
-    {
+    public function anAdminIsASystemMaintainerWhereTheCoreSaysSo(
+        string $context,
+        array|string|null $maintainers,
+        bool $expected,
+    ): void {
         $this->importCSVDataSet(__DIR__ . '/Fixtures/mfa_admin_be_users.csv');
         $confVars    = $GLOBALS['TYPO3_CONF_VARS'];
         $backendUser = $GLOBALS['BE_USER'] ?? null;
@@ -420,7 +423,10 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
         // AbstractMfaController reads the setting with a (string) cast, so false means "no recommended provider".
         self::assertSame('', $diagnosis->policy->recommendedMfaProvider->effectiveValue);
         self::assertTrue($diagnosis->policy->recommendedMfaProvider->overriddenAtRuntime);
-        self::assertContains('runtime|0|BE/recommendedMfaProvider', self::originKeys(self::finding(MfaConflict::RuntimeOverride, $diagnosis)));
+        self::assertContains(
+            'runtime|0|BE/recommendedMfaProvider',
+            self::originKeys(self::finding(MfaConflict::RuntimeOverride, $diagnosis)),
+        );
     }
 
     #[Test]
@@ -435,7 +441,10 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
         );
         $container
             ->get(ListenerProvider::class)
-            ->addListener(AfterGroupsResolvedEvent::class, 'nr-passkeys-be-test-groups-listener');
+            ->addListener(
+                AfterGroupsResolvedEvent::class,
+                'nr-passkeys-be-test-groups-listener',
+            );
 
         $diagnosis = $this->diagnose();
         $union     = self::usersByName($diagnosis)['mfa_union'];

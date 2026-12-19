@@ -307,7 +307,9 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         $language = $this->createStub(LanguageService::class);
         $language
             ->method('sL')
-            ->willReturnCallback(static fn (string $input): string => $input === self::TOTP_TITLE_LABEL ? 'Zeitbasiertes Einmalpasswort' : '');
+            ->willReturnCallback(
+                static fn (string $input): string => $input === self::TOTP_TITLE_LABEL ? 'Zeitbasiertes Einmalpasswort' : '',
+            );
         $GLOBALS['LANG'] = $language;
 
         try {
@@ -331,8 +333,9 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
 
     #[Test]
     #[DataProvider('untranslatedLabelProvider')]
-    public function aProviderTitleThatIsALabelReferenceWithoutTranslationIsShownAsTheIdentifier(?string $translation): void
-    {
+    public function aProviderTitleThatIsALabelReferenceWithoutTranslationIsShownAsTheIdentifier(
+        ?string $translation,
+    ): void {
         if ($translation !== null) {
             $language = $this->createStub(LanguageService::class);
             $language
