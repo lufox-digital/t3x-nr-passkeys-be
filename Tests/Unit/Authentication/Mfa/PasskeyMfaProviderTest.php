@@ -54,6 +54,7 @@ final class PasskeyMfaProviderTest extends TestCase
         ?WebAuthnService $webAuthnService = null,
         ?CredentialRepository $credentialRepository = null,
         ?PageRenderer $pageRenderer = null,
+        ?UriBuilder $uriBuilder = null,
     ): PasskeyMfaProvider {
         $configService = $this->createStub(ExtensionConfigurationService::class);
         $configService
@@ -65,7 +66,7 @@ final class PasskeyMfaProviderTest extends TestCase
             $credentialRepository ?? $this->createStub(CredentialRepository::class),
             $configService,
             $pageRenderer ?? $this->createStub(PageRenderer::class),
-            $this->createStub(UriBuilder::class),
+            $uriBuilder ?? $this->createStub(UriBuilder::class),
             new NullLogger(),
         );
     }
@@ -876,6 +877,125 @@ final class PasskeyMfaProviderTest extends TestCase
 
         self::assertStringContainsString('alert-danger', $html);
         self::assertStringNotContainsString('data-nr-passkey-mfa', $html);
+    }
+
+    #[Test]
+    public function withoutTheUserSettingsRouteTheEditViewHasNoLink(): void
+    {
+        $uriBuilder = $this->createStub(UriBuilder::class);
+        $uriBuilder
+            ->method('buildUriFromRoute')
+            ->willThrowException(new RuntimeException('no route'));
+
+        $html = (string) $this
+            ->subject(credentialRepository: $this->repositoryCounting(2), uriBuilder: $uriBuilder)
+            ->handleRequest(
+                $this->request(),
+                $this->propertyManager(),
+                'edit',
+            )
+            ->getBody();
+
+        self::assertStringContainsString('Passkeys registered: 2.', $html);
+        self::assertStringNotContainsString('<a ', $html);
+    }
+
+    #[Test]
+    public function withoutRegistrationOptionsTheSetupViewSaysPasskeysAreUnavailable(): void
+    {
+        $webAuthn = $this->createStub(WebAuthnService::class);
+        $webAuthn
+            ->method('createRegistrationOptions')
+            ->willThrowException(new RuntimeException('no encryption key'));
+
+        $html = (string) $this
+            ->subject($webAuthn, $this->repositoryCounting(0))
+            ->handleRequest(
+                $this->request(),
+                $this->propertyManager(),
+                'setup',
+            )
+            ->getBody();
+
+        self::assertStringContainsString('alert-danger', $html);
+        self::assertStringNotContainsString('data-nr-passkey-mfa', $html);
+    }
+
+    #[Test]
+    public function activationWithoutAUserUidIsRefused(): void
+    {
+        $webAuthn = $this->createMock(WebAuthnService::class);
+        $webAuthn
+            ->expects(self::never())
+            ->method('verifyRegistrationResponse');
+
+        self::assertFalse(
+            $this
+                ->subject($webAuthn, $this->repositoryCounting(0))
+                ->activate(
+                    $this->request($this->ceremony()),
+                    $this->propertyManager(uid: 0),
+                ),
+        );
+    }
+
+    #[Test]
+    public function aFailedConfirmationActivatesNothing(): void
+    {
+        $webAuthn = $this->createStub(WebAuthnService::class);
+        $webAuthn
+            ->method('verifyAssertionResponse')
+            ->willThrowException(
+                new RuntimeException('Assertion verification failed', 1700000035),
+            );
+        $manager = $this->propertyManagerMock();
+        $manager
+            ->expects(self::never())
+            ->method('createProviderEntry');
+
+        self::assertFalse(
+            $this
+                ->subject($webAuthn, $this->repositoryCounting(1))
+                ->activate(
+                    $this->request($this->ceremony()),
+                    $manager,
+                ),
+        );
+    }
+
+    #[Test]
+    public function aPasskeyReportedAsNotDiscoverableIsStoredSo(): void
+    {
+        $record                = $this->createStub(CredentialRecord::class);
+        $record->uvInitialized = true;
+        $webAuthn              = $this->createMock(WebAuthnService::class);
+        $webAuthn
+            ->method('verifyRegistrationResponse')
+            ->willReturn($record);
+        $webAuthn
+            ->expects(self::once())
+            ->method('storeCredential')
+            ->with(
+                $record,
+                self::USER_UID,
+                'Passkey',
+                CredentialDiscoverability::NotDiscoverable,
+            )
+            ->willReturn(new Credential(uid: 12, beUser: self::USER_UID));
+        $manager = $this->propertyManagerMock();
+        $manager
+            ->expects(self::once())
+            ->method('createProviderEntry')
+            ->willReturn(true);
+
+        self::assertTrue(
+            $this
+                ->subject($webAuthn, $this->repositoryCounting(0))
+                ->activate(
+                    $this->request($this->ceremony() + [PasskeyMfaProvider::FIELD_DISCOVERABLE => 'false']),
+                    $manager,
+                ),
+        );
     }
 
     #[Test]

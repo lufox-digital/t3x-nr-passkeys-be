@@ -7,6 +7,7 @@ import {
   creationOptions,
   credentialsApi,
   discoverableFlag,
+  initialize,
   MfaPasskey,
 } from '../../Resources/Public/JavaScript/MfaPasskey.js';
 
@@ -263,5 +264,53 @@ describe('creationOptions', () => {
     });
 
     expect(publicKey.authenticatorSelection).toEqual({ userVerification: 'required', residentKey: 'preferred' });
+  });
+});
+
+describe('MfaPasskey edge cases', () => {
+  it('posts through the button the user pressed', async () => {
+    const { form, container } = mfaForm('auth');
+    const passkey = new MfaPasskey(container, { credentials: { get: vi.fn(async () => fakeAssertion()) } });
+    passkey.initialize();
+    const button = form.querySelector('button');
+
+    await passkey.run(button);
+
+    expect(form.requestSubmit).toHaveBeenCalledWith(button);
+  });
+
+  it('starts no second ceremony while one runs', async () => {
+    const { container } = mfaForm('auth');
+    const credentials = { get: vi.fn(async () => fakeAssertion()) };
+    const passkey = new MfaPasskey(container, { credentials });
+    passkey.initialize();
+    passkey.busy = true;
+
+    await passkey.run(null);
+
+    expect(credentials.get).not.toHaveBeenCalled();
+  });
+
+  it('ignores a container outside a form', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const credentials = { get: vi.fn(), create: vi.fn() };
+
+    new MfaPasskey(container, { credentials }).initialize();
+
+    expect(container.querySelector('[data-nr-passkey-mfa-error]')).toBeNull();
+    expect(credentials.get).not.toHaveBeenCalled();
+  });
+
+  it('initialize() wires every MFA container of the page', async () => {
+    const { form } = mfaForm('auth');
+    const credentials = { get: vi.fn(async () => fakeAssertion()) };
+    Object.defineProperty(window.navigator, 'credentials', { value: credentials, configurable: true });
+
+    initialize(document);
+    submit(form);
+    await flush();
+
+    expect(credentials.get).toHaveBeenCalledTimes(1);
   });
 });
