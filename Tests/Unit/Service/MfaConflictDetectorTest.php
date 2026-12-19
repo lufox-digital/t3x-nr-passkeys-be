@@ -31,6 +31,8 @@ use PHPUnit\Framework\TestCase;
 use function array_map;
 
 #[CoversClass(MfaConflictDetector::class)]
+#[CoversClass(MfaSettingOrigin::class)]
+#[CoversClass(MfaSystemPolicy::class)]
 final class MfaConflictDetectorTest extends TestCase
 {
     private MfaConflictDetector $subject;

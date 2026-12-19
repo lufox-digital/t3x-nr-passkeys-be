@@ -36,6 +36,16 @@ use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 use function http_build_query;
 
 #[CoversClass(MfaDiagnosisViewBuilder::class)]
+#[CoversClass(MfaUserFacts::class)]
+#[CoversClass(MfaGroupSettings::class)]
+#[CoversClass(MfaSystemPolicy::class)]
+#[CoversClass(MfaUnreadableUser::class)]
+#[CoversClass(MfaProviderInfo::class)]
+#[CoversClass(MfaAffectedUser::class)]
+#[CoversClass(MfaDiagnosis::class)]
+#[CoversClass(MfaSettingOrigin::class)]
+#[CoversClass(MfaConflictFinding::class)]
+#[CoversClass(MfaSettingSource::class)]
 final class MfaDiagnosisViewBuilderTest extends TestCase
 {
     private MfaDiagnosisViewBuilder $subject;
