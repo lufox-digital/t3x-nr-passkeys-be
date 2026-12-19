@@ -11,6 +11,7 @@ namespace Netresearch\NrPasskeysBe\Tests\Unit\Controller;
 
 use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaChoice;
 use Netresearch\NrPasskeysBe\Configuration\ExtensionConfiguration;
 use Netresearch\NrPasskeysBe\Controller\ManagementController;
 use Netresearch\NrPasskeysBe\Domain\Dto\EnforcementStatus;
@@ -81,6 +82,7 @@ final class ManagementControllerTest extends TestCase
             $this->configService,
             $this->enforcementService,
             $this->logger,
+            new PasskeyMfaChoice(),
         );
     }
 
@@ -285,6 +287,34 @@ final class ManagementControllerTest extends TestCase
     }
 
     #[Test]
+    #[TestWith(['{"passkey":{"active":true,"attempts":0}}', true, 409])]
+    #[TestWith(['{"totp":{"active":true,"secret":"x"}}', false, 200])]
+    #[TestWith(['', false, 200])]
+    public function removeActionProtectsTheLastPasskeyWhilePasskeyIsTheChosenSecondFactor(
+        string $mfa,
+        bool $protect,
+        int $status,
+    ): void {
+        $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: $mfa);
+        $this->credentialRepository
+            ->method('findByUidAndBeUser')
+            ->with(10, 42)
+            ->willReturn(
+                new Credential(uid: 10, beUser: 42, label: 'Only Key'),
+            );
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('removeOwnedWithResult')
+            ->with(10, 42, $protect)
+            ->willReturn(
+                $protect ? CredentialRemovalResult::LastKey : CredentialRemovalResult::Removed,
+            );
+
+        $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
+        self::assertSame($status, $response->getStatusCode());
+    }
+
+    #[Test]
     public function removalReturnsNotFoundWhenTheCredentialDisappearsAfterTheOwnershipCheck(): void
     {
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
@@ -362,6 +392,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -637,6 +668,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest([]);
@@ -811,6 +843,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -1116,9 +1149,14 @@ final class ManagementControllerTest extends TestCase
         string $realName,
         ?int $switchUserOriginalUid = null,
         string $groups = '',
+        string $mfa = '',
     ): void {
         $backendUser       = $this->createMock(BackendUserAuthentication::class);
         $backendUser->user = ['uid' => $uid, 'username' => $username, 'realName' => $realName];
+
+        if ($mfa !== '') {
+            $backendUser->user['mfa'] = $mfa;
+        }
 
         if ($groups !== '') {
             $backendUser->user['usergroup'] = $groups;

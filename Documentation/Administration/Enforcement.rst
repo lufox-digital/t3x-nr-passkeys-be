@@ -312,6 +312,19 @@ passkey enforcement feature works alongside MFA:
   unlocked MFA provider. Touch alone confirms presence. With ``requireMfa``,
   users without a provider are sent to the MFA setup once, also after a
   passkey login.
+- The MFA setup offers the provider "Passkey". It uses the passkeys of the
+  user as second factor once the user chose it, see :ref:`usage-passkey-mfa`.
+  Allow it for non-admin groups in the group field
+  :guilabel:`Allowed MFA providers` (``mfa_providers``), and set
+  ``$GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = 'passkey'``
+  to show it first. Do not disable it with TSconfig
+  ``auth.mfa.disableProviders`` for users who chose it: if it is their only
+  active provider, the Core MFA challenge refuses the login.
+- A user who chose the passkey keeps it as second factor until it is
+  deactivated, also when the last passkey is revoked. After revoking the
+  last passkey of such a user, deactivate the provider in the user record
+  (field :guilabel:`Multi-factor authentication`), or the user can sign in
+  only with another active provider such as recovery codes.
 
 ..  note::
 

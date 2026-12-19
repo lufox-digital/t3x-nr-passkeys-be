@@ -123,6 +123,23 @@ services:
   Netresearch\NrPasskeysBe\Service\ConsumedTokenStore:
     public: true
 
+  # MFA provider "Passkey" on the existing passkeys: listed beside TOTP on the
+  # core MFA setup and challenge pages. Sorted after TOTP, so a user with both
+  # keeps the TOTP challenge until they pick another default, and before the
+  # recovery codes, which need another provider and can never be the default.
+  Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaProvider:
+    public: true
+    tags:
+      - name: mfa.provider
+        identifier: 'passkey'
+        title: 'LLL:EXT:nr_passkeys_be/Resources/Private/Language/locallang.xlf:mfa.title'
+        description: 'LLL:EXT:nr_passkeys_be/Resources/Private/Language/locallang.xlf:mfa.description'
+        setupInstructions: 'LLL:EXT:nr_passkeys_be/Resources/Private/Language/locallang.xlf:mfa.setupInstructions'
+        icon: 'passkeys-be-login'
+        defaultProviderAllowed: true
+        after: 'totp'
+        before: 'recovery-codes'
+
   Netresearch\NrPasskeysBe\Service\EnrollmentNotification:
     arguments:
       $mailer: !service_closure '@TYPO3\CMS\Core\Mail\MailerInterface'

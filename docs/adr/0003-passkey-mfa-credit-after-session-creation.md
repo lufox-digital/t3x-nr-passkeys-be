@@ -3,7 +3,8 @@
 
 # ADR-0003: Passkey MFA Credit After Session Creation
 
-- **Status:** Accepted
+- **Status:** Accepted; the policy part is superseded by
+  [ADR-0004](0004-passkey-as-chosen-mfa-provider.md)
 - **Date:** 2026-11-24
 - **Supersedes:** n/a
 
