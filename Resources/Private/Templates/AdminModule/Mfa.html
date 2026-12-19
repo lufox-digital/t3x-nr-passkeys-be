@@ -87,7 +87,7 @@
                     <p><f:translate key="mfaDiagnosis.unknownEnforcement.body" extensionName="NrPasskeysBe" /></p>
                     <ul class="mb-0">
                         <f:for each="{unknownEnforcementUsers}" as="user">
-                            <li><a class="text-decoration-underline" href="{user.editUrl}">{user.username}</a><f:if condition="{user.groups}"> ({user.groups})</f:if></li>
+                            <li><f:if condition="{user.groups}"><f:then><a class="text-decoration-underline" href="{user.editUrl}">{user.username}</a> ({user.groups})</f:then><f:else><a href="{user.editUrl}">{user.username}</a></f:else></f:if></li>
                         </f:for>
                     </ul>
                 </f:be.infobox>
