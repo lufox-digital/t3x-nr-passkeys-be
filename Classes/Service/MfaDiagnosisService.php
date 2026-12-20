@@ -331,7 +331,8 @@ final readonly class MfaDiagnosisService
         $backendUser->userGroupsUID = $groupUids;
         $backendUser->userGroups    = $groupRows;
         $backendUser->uc            = self::userConfiguration($row['uc'] ?? null);
-        $enforcement                = self::enforcementLevel($row, $groups);
+        $enforcementGroups          = self::enforcementGroups($row, $groups);
+        $enforcement                = self::enforcementLevel($enforcementGroups);
 
         return new MfaUserFacts(
             uid: $uid,
@@ -353,31 +354,49 @@ final readonly class MfaDiagnosisService
                 ?->getIdentifier(),
             tsConfigIncludes: self::scalarString($row['tsconfig_includes'] ?? ''),
             enforcementKnown: $enforcement instanceof EnforcementLevel,
+            enforcementGroupUids: array_map(static fn (MfaGroupSettings $group): int => $group->uid, $enforcementGroups),
         );
     }
 
     /**
-     * The level EnforcementService::getStatus() resolves, from the groups
-     * already loaded: the groups of the user record itself (no subgroups),
-     * hidden groups and groups suspended until a future time left out, the
-     * strictest level wins. Where getStatus() throws for an invalid value, the
-     * level is unknown (null).
+     * The groups whose level EnforcementService::getStatus() resolves, from the
+     * groups already loaded: the groups of the user record itself (no
+     * subgroups), hidden groups and groups suspended until a future time left
+     * out.
      *
      * @param array<string, mixed>         $row
      * @param array<int, MfaGroupSettings> $groups
+     *
+     * @return list<MfaGroupSettings>
      */
-    private static function enforcementLevel(array $row, array $groups): ?EnforcementLevel
+    private static function enforcementGroups(array $row, array $groups): array
     {
-        $level = EnforcementLevel::Off;
-        $now   = time();
+        $result = [];
+        $now    = time();
 
         foreach (GeneralUtility::intExplode(',', self::scalarString($row['usergroup'] ?? ''), true) as $groupUid) {
             $group = $groups[$groupUid] ?? null;
 
-            if (!$group instanceof MfaGroupSettings || $group->hidden || $group->suspendedUntil > $now) {
-                continue;
+            if ($group instanceof MfaGroupSettings && !$group->hidden && $group->suspendedUntil <= $now) {
+                $result[] = $group;
             }
+        }
 
+        return $result;
+    }
+
+    /**
+     * The level EnforcementService::getStatus() resolves from the groups of
+     * enforcementGroups(): the strictest level wins. Where getStatus() throws
+     * for an invalid value, the level is unknown (null).
+     *
+     * @param list<MfaGroupSettings> $groups
+     */
+    private static function enforcementLevel(array $groups): ?EnforcementLevel
+    {
+        $level = EnforcementLevel::Off;
+
+        foreach ($groups as $group) {
             $groupLevel = EnforcementLevel::tryFrom($group->enforcement);
 
             if (!$groupLevel instanceof EnforcementLevel) {

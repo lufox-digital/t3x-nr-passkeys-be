@@ -261,6 +261,7 @@ final class MfaConflictDetectorTest extends TestCase
             merged: new MfaTsConfig(['recommendedProvider' => 'totp']),
             own: new MfaTsConfig(['recommendedProvider' => 'totp']),
             enforcement: EnforcementLevel::Required,
+            enforcementGroupUids: [1],
         );
 
         $finding = self::findingFor(
@@ -410,7 +411,12 @@ final class MfaConflictDetectorTest extends TestCase
             1 => self::group(1, providers: 'totp,passkey', enforcement: 'required'),
             2 => self::group(2, providers: 'totp', enforcement: 'off'),
         ];
-        $user = self::user(groupUids: [1, 2], groupProviders: 'totp,passkey', enforcement: EnforcementLevel::Required);
+        $user = self::user(
+            groupUids: [1, 2],
+            groupProviders: 'totp,passkey',
+            enforcement: EnforcementLevel::Required,
+            enforcementGroupUids: [1, 2],
+        );
 
         $finding = self::findingFor(
             MfaConflict::RecommendedProviderNotPasskey,
@@ -422,6 +428,32 @@ final class MfaConflictDetectorTest extends TestCase
             array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
         );
         self::assertSame('totp', $finding->users[0]->recommendedProvider);
+    }
+
+    #[Test]
+    public function recommendedProviderNotPasskeyNamesOnlyTheGroupsThatDecideTheLevel(): void
+    {
+        $groups = [
+            1 => self::group(1, providers: 'totp,passkey', enforcement: 'required'),
+            2 => self::group(2, providers: 'totp,passkey', enforcement: 'enforced'),
+        ];
+        // Group 2 is a subgroup, or hidden or suspended: it is resolved but does not decide the level.
+        $user = self::user(
+            groupUids: [1, 2],
+            groupProviders: 'totp,passkey',
+            enforcement: EnforcementLevel::Required,
+            enforcementGroupUids: [1],
+        );
+
+        $finding = self::findingFor(
+            MfaConflict::RecommendedProviderNotPasskey,
+            $this->subject->detect(self::policy(requireMfa: '1', recommended: 'totp'), $groups, [$user]),
+        );
+
+        self::assertSame(
+            ['groupRecord|1|passkey_enforcement', 'default|0|BE/recommendedMfaProvider'],
+            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
+        );
     }
 
     #[Test]
@@ -440,6 +472,7 @@ final class MfaConflictDetectorTest extends TestCase
             groupProviders: 'totp,passkey',
             merged: new MfaTsConfig(['recommendedProvider' => 'totp']),
             enforcement: EnforcementLevel::Enforced,
+            enforcementGroupUids: [1],
         );
 
         $finding = self::findingFor(
@@ -716,6 +749,7 @@ final class MfaConflictDetectorTest extends TestCase
      * @param list<int>    $groupUids
      * @param list<string> $active
      * @param list<string> $locked
+     * @param list<int>    $enforcementGroupUids
      */
     private static function user(
         int $uid = 1,
@@ -731,6 +765,7 @@ final class MfaConflictDetectorTest extends TestCase
         ?EnforcementLevel $enforcement = EnforcementLevel::Off,
         bool $hasPasskeys = false,
         ?string $first = null,
+        array $enforcementGroupUids = [],
     ): MfaUserFacts {
         return new MfaUserFacts(
             uid: $uid,
@@ -747,6 +782,7 @@ final class MfaConflictDetectorTest extends TestCase
             hasPasskeys: $hasPasskeys,
             firstProvider: $first ?? '',
             enforcementKnown: $enforcement instanceof EnforcementLevel,
+            enforcementGroupUids: $enforcementGroupUids,
         );
     }
 }

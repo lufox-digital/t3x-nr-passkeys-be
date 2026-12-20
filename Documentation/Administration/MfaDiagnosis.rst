@@ -95,7 +95,8 @@ Passkeys are enforced, but another MFA provider is recommended
     recommends it opens only for users without an active provider. These users
     set up that provider first and register a passkey afterwards. The enforcement level comes from the groups assigned in the
     user record, without subgroups, hidden groups and suspended groups, as at
-    login.
+    login; the conflict names only these groups as where the enforcement is
+    set.
 
 Users with a locked MFA provider
     A provider of the user is locked, for example after three failed attempts.

@@ -165,6 +165,24 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function recommendedProviderNotPasskeyNamesOnlyTheGroupsThatDecideTheEnforcementLevel(): void
+    {
+        // The user's groups: 40 required (with the enforced subgroup 43), 41 enforced but hidden, 42 enforced but suspended.
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/mfa_enforcement_origins_be_groups.csv');
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/mfa_enforcement_origins_be_users.csv');
+
+        $diagnosis = $this->diagnose();
+        $finding   = self::finding(MfaConflict::RecommendedProviderNotPasskey, $diagnosis);
+
+        self::assertSame(EnforcementLevel::Required, self::usersByName($diagnosis)['mfa_enforcement_origins']->enforcement);
+        self::assertSame(['mfa_enforcement_origins', 'mfa_recommended'], self::usernames($finding));
+        self::assertSame(
+            ['groupRecord|40|passkey_enforcement', 'default|0|BE/recommendedMfaProvider', 'groupRecord|14|passkey_enforcement'],
+            self::originKeys($finding),
+        );
+    }
+
+    #[Test]
     public function aRuntimeValueOtherThanTheStoredOneIsReported(): void
     {
         $GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider']                         = 'passkey';

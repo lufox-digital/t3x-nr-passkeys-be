@@ -235,7 +235,14 @@ final readonly class MfaConflictDetector
 
             $affected[] = new MfaAffectedUser($user, $allowed, $recommended);
 
-            foreach ($this->groupsOf($user, $groups) as $group) {
+            // Only the groups that decide the level, as MfaDiagnosisService resolves it.
+            foreach ($user->enforcementGroupUids as $uid) {
+                $group = $groups[$uid] ?? null;
+
+                if (!$group instanceof MfaGroupSettings) {
+                    continue;
+                }
+
                 $level = EnforcementLevel::tryFrom($group->enforcement);
 
                 if ($level instanceof EnforcementLevel && $level->severity() >= EnforcementLevel::Required->severity()) {
