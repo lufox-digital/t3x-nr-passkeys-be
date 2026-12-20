@@ -329,16 +329,34 @@ final class MfaConflictDetectorTest extends TestCase
             enforcementGroupUids: [1],
         );
 
-        $findings = $this->subject->detect(self::policy(requireMfa: '1', recommended: 'passkey'), $groups, [$disabled, $recommended]);
+        $findings = $this->subject->detect(
+            self::policy(requireMfa: '1', recommended: 'passkey'),
+            $groups,
+            [$disabled, $recommended],
+        );
 
         // The condition may not match, so the TSconfig outside the records stays a possible source.
         self::assertSame(
-            ['groupTsConfig|1|auth.mfa.disableProviders|conditional', 'userTsConfig|3|auth.mfa.disableProviders|conditional', 'globalTsConfig|0|auth.mfa.disableProviders'],
-            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), self::findingFor(MfaConflict::PasskeyNotAllowed, $findings)->origins),
+            [
+                'groupTsConfig|1|auth.mfa.disableProviders|conditional',
+                'userTsConfig|3|auth.mfa.disableProviders|conditional',
+                'globalTsConfig|0|auth.mfa.disableProviders',
+            ],
+            array_map(
+                static fn (MfaSettingOrigin $origin): string => $origin->key(),
+                self::findingFor(MfaConflict::PasskeyNotAllowed, $findings)->origins,
+            ),
         );
         self::assertSame(
-            ['groupRecord|1|passkey_enforcement', 'groupTsConfig|1|auth.mfa.recommendedProvider|conditional', 'globalTsConfig|0|auth.mfa.recommendedProvider'],
-            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), self::findingFor(MfaConflict::RecommendedProviderNotPasskey, $findings)->origins),
+            [
+                'groupRecord|1|passkey_enforcement',
+                'groupTsConfig|1|auth.mfa.recommendedProvider|conditional',
+                'globalTsConfig|0|auth.mfa.recommendedProvider',
+            ],
+            array_map(
+                static fn (MfaSettingOrigin $origin): string => $origin->key(),
+                self::findingFor(MfaConflict::RecommendedProviderNotPasskey, $findings)->origins,
+            ),
         );
     }
 
@@ -471,6 +489,7 @@ final class MfaConflictDetectorTest extends TestCase
             1 => self::group(1, providers: 'totp,passkey', enforcement: 'required'),
             2 => self::group(2, providers: 'totp,passkey', enforcement: 'enforced'),
         ];
+
         // Group 2 is a subgroup, or hidden or suspended: it is resolved but does not decide the level.
         $user = self::user(
             groupUids: [1, 2],
@@ -662,8 +681,9 @@ final class MfaConflictDetectorTest extends TestCase
 
     #[Test]
     #[DataProvider('userVerificationWithoutGuaranteeProvider')]
-    public function aPasskeyLoginWithoutRequiredUserVerificationMayNotCountAsSecondFactor(string $userVerification): void
-    {
+    public function aPasskeyLoginWithoutRequiredUserVerificationMayNotCountAsSecondFactor(
+        string $userVerification,
+    ): void {
         $passkeyUser = self::user(uid: 5, hasPasskeys: true);
         $other       = self::user(uid: 6, hasPasskeys: false);
 
@@ -683,7 +703,9 @@ final class MfaConflictDetectorTest extends TestCase
 
         // PasskeyAuthenticationService::shouldCreditMfa() credits only a user-verified assertion.
         self::assertSame(
-            ['passkeyLoginNeedsUserVerification' => [[5], ['extensionConfiguration|0|EXTENSIONS/nr_passkeys_be/userVerification']]],
+            [
+                'passkeyLoginNeedsUserVerification' => [[5], ['extensionConfiguration|0|EXTENSIONS/nr_passkeys_be/userVerification']],
+            ],
             $reported,
         );
     }
@@ -702,8 +724,11 @@ final class MfaConflictDetectorTest extends TestCase
 
     #[Test]
     #[DataProvider('userVerificationNoConflictProvider')]
-    public function aPasskeyLoginThatNeedsUserVerificationIsNoConflict(bool $skip, string $requireMfa, string $userVerification): void
-    {
+    public function aPasskeyLoginThatNeedsUserVerificationIsNoConflict(
+        bool $skip,
+        string $requireMfa,
+        string $userVerification,
+    ): void {
         $findings = $this->subject->detect(
             self::policy(requireMfa: $requireMfa, skip: $skip, userVerification: $userVerification),
             [],

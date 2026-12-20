@@ -174,10 +174,17 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
         $diagnosis = $this->diagnose();
         $finding   = self::finding(MfaConflict::RecommendedProviderNotPasskey, $diagnosis);
 
-        self::assertSame(EnforcementLevel::Required, self::usersByName($diagnosis)['mfa_enforcement_origins']->enforcement);
+        self::assertSame(
+            EnforcementLevel::Required,
+            self::usersByName($diagnosis)['mfa_enforcement_origins']->enforcement,
+        );
         self::assertSame(['mfa_enforcement_origins', 'mfa_recommended'], self::usernames($finding));
         self::assertSame(
-            ['groupRecord|40|passkey_enforcement', 'default|0|BE/recommendedMfaProvider', 'groupRecord|14|passkey_enforcement'],
+            [
+                'groupRecord|40|passkey_enforcement',
+                'default|0|BE/recommendedMfaProvider',
+                'groupRecord|14|passkey_enforcement',
+            ],
             self::originKeys($finding),
         );
     }

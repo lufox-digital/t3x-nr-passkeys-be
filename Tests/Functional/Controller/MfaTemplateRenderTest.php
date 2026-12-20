@@ -81,14 +81,28 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
                         14,
                         tsConfigIncludes: 'EXT:site/Configuration/editors.tsconfig',
                     ),
-                    new MfaGroupSettings(4, 'Broken group', false, 'totp', new MfaTsConfig([], ['disableProviders']), 'bogus', 0),
+                    new MfaGroupSettings(
+                        4,
+                        'Broken group',
+                        false,
+                        'totp',
+                        new MfaTsConfig([], ['disableProviders']),
+                        'bogus',
+                        0,
+                    ),
                 ],
                 [
                     new MfaConflictFinding(
                         MfaConflict::PasskeyNotAllowed,
                         [
                             new MfaSettingOrigin(MfaSettingSource::GroupRecord, 'mfa_providers', 3, 'Hidden editors'),
-                            new MfaSettingOrigin(MfaSettingSource::GroupTsConfig, 'auth.mfa.disableProviders', 4, 'Broken group', true),
+                            new MfaSettingOrigin(
+                                MfaSettingSource::GroupTsConfig,
+                                'auth.mfa.disableProviders',
+                                4,
+                                'Broken group',
+                                true,
+                            ),
                         ],
                         [new MfaAffectedUser($admin, ['totp'], '')],
                     ),
@@ -105,7 +119,12 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
                     ),
                     new MfaConflictFinding(
                         MfaConflict::PasskeyLoginNeedsUserVerification,
-                        [new MfaSettingOrigin(MfaSettingSource::ExtensionConfiguration, MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification')],
+                        [
+                            new MfaSettingOrigin(
+                                MfaSettingSource::ExtensionConfiguration,
+                                MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification',
+                            ),
+                        ],
                         [new MfaAffectedUser($admin, ['totp'], '')],
                     ),
                     new MfaConflictFinding(
@@ -141,8 +160,15 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('callout-info', $html);
         self::assertStringContainsString('The passkey is not allowed where MFA needs it', $html);
         self::assertStringContainsString('A passkey login counts as second factor only with user verification', $html);
+
         // A value set in a condition block is marked, in the origins of a conflict and in the table of groups.
-        self::assertSame(1, substr_count($html, '<span class="badge badge-info">inside a condition: the source only where the condition matches</span>'));
+        self::assertSame(
+            1,
+            substr_count(
+                $html,
+                '<span class="badge badge-info">inside a condition: the source only where the condition matches</span>',
+            ),
+        );
         self::assertSame(1, substr_count($html, '<span class="badge badge-info">set or changed in a condition</span>'));
         self::assertStringContainsString('this user cannot sign in.', $html);
         self::assertStringContainsString('id="passkey-mfa-unreadable-users"', $html);

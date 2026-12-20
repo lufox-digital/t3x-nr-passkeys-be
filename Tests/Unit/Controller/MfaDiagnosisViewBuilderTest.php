@@ -302,6 +302,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
 
         self::assertSame('Time-based one-time password, Passkey', $row['mfaProviders']);
         self::assertSame(['set' => true, 'value' => '1', 'conditional' => false], $row['tsRequired']);
+
         // Set only in a condition block: no value of the record, but marked.
         self::assertSame(['set' => false, 'value' => '', 'conditional' => true], $row['tsDisableProviders']);
         self::assertTrue($row['hidden']);

@@ -35,7 +35,7 @@ final readonly class MfaTsConfig
 
     /**
      * @param array{required?: string, disableProviders?: string, recommendedProvider?: string} $options            The options that are set; a missing key means not set
-     * @param list<string>                                                                        $conditionalOptions Options a condition block sets or changes
+     * @param list<string>                                                                      $conditionalOptions Options a condition block sets or changes
      */
     public function __construct(array $options = [], public array $conditionalOptions = [])
     {

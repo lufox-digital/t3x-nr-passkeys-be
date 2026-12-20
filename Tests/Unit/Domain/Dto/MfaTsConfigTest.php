@@ -57,7 +57,9 @@ final class MfaTsConfigTest extends TestCase
     {
         $tsConfig = MfaTsConfig::fromTsConfigArrays(
             ['auth.' => ['mfa.' => ['required' => '1', 'recommendedProvider' => 'totp']]],
-            ['auth.' => ['mfa.' => ['required' => '1', 'recommendedProvider' => 'passkey', 'disableProviders' => 'passkey']]],
+            [
+                'auth.' => ['mfa.' => ['required' => '1', 'recommendedProvider' => 'passkey', 'disableProviders' => 'passkey']],
+            ],
         );
 
         self::assertSame('1', $tsConfig->required);
