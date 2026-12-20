@@ -49,6 +49,7 @@ final readonly class PasskeyMfaChoice
 
         $entry = $providers[PasskeyMfaProvider::IDENTIFIER] ?? null;
 
-        return is_array($entry) && ($entry['active'] ?? false) === true;
+        // The same reading as PasskeyMfaProvider::isActive(), which the core calls.
+        return is_array($entry) && (bool) ($entry['active'] ?? false);
     }
 }

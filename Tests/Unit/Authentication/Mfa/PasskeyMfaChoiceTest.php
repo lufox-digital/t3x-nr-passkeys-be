@@ -18,10 +18,17 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PasskeyMfaChoice::class)]
 final class PasskeyMfaChoiceTest extends TestCase
 {
+    /**
+     * The core reads the flag with PasskeyMfaProvider::isActive(), which casts
+     * it to bool, so a truthy non-boolean flag is a choice too.
+     */
     #[Test]
-    public function anActivePasskeyEntryIsAChoice(): void
+    #[TestWith(['{"passkey":{"active":true,"attempts":0}}'])]
+    #[TestWith(['{"passkey":{"active":"1"}}'])]
+    #[TestWith(['{"passkey":{"active":1}}'])]
+    public function anActivePasskeyEntryIsAChoice(string $mfa): void
     {
-        self::assertTrue((new PasskeyMfaChoice())->isChosen(['mfa' => '{"passkey":{"active":true,"attempts":0}}']));
+        self::assertTrue((new PasskeyMfaChoice())->isChosen(['mfa' => $mfa]));
     }
 
     /**
@@ -35,7 +42,7 @@ final class PasskeyMfaChoiceTest extends TestCase
     #[TestWith([['mfa' => '"passkey"']])]
     #[TestWith([['mfa' => '{"totp":{"active":true,"secret":"x"}}']])]
     #[TestWith([['mfa' => '{"passkey":{"active":false}}']])]
-    #[TestWith([['mfa' => '{"passkey":{"active":"1"}}']])]
+    #[TestWith([['mfa' => '{"passkey":{"active":"0"}}']])]
     #[TestWith([['mfa' => '{"passkey":true}']])]
     public function anythingElseIsNoChoice(array $record): void
     {
