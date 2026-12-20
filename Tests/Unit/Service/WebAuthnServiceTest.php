@@ -30,6 +30,7 @@ use Netresearch\NrPasskeysBe\Service\EnrollmentNotification;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnCeremonyFactory;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
+use Netresearch\NrPasskeysBe\Tests\Unit\RecordingLogger;
 use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -63,6 +64,7 @@ use function random_bytes;
 use function rtrim;
 use function sort;
 use function str_pad;
+use function str_repeat;
 use function strlen;
 use function strtr;
 
@@ -1358,81 +1360,6 @@ final class WebAuthnServiceTest extends TestCase
         self::assertSame(1, $result->source->counter);
     }
 
-    #[Test]
-    public function verifyRegistrationResponseLogsTheUsernameOnlyAsHash(): void
-    {
-        $rpId           = 'example.com';
-        $origin         = 'https://example.com';
-        $challenge      = random_bytes(32);
-        $challengeToken = 'test-challenge-token';
-        $key            = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
-        self::assertNotFalse($key);
-        $credentialId   = random_bytes(32);
-        $b64url         = static fn (string $d): string => rtrim(strtr(base64_encode($d), '+/', '-_'), '=');
-        $clientDataJSON = json_encode(
-            [
-                'type'        => 'webauthn.create',
-                'challenge'   => $b64url($challenge),
-                'origin'      => $origin,
-                'crossOrigin' => false,
-            ],
-            JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
-        );
-
-        // rpIdHash, flags UP|UV|AT, counter, AAGUID, credential id length, id, COSE key
-        $authData          = hash('sha256', $rpId, true) . chr(0x45) . pack('N', 0) . str_repeat("\x00", 16) . pack('n', strlen($credentialId)) . $credentialId . $this->buildCosePublicKey($key);
-        $attestationObject = MapObject::create()
-            ->add(TextStringObject::create('fmt'), TextStringObject::create('none'))
-            ->add(
-                TextStringObject::create('attStmt'),
-                MapObject::create(),
-            )
-            ->add(TextStringObject::create('authData'), ByteStringObject::create($authData));
-        $registrationJson = json_encode(
-            [
-                'type'     => 'public-key',
-                'id'       => $b64url($credentialId),
-                'rawId'    => $b64url($credentialId),
-                'response' => [
-                    'clientDataJSON'    => $b64url($clientDataJSON),
-                    'attestationObject' => $b64url((string) $attestationObject),
-                ],
-            ],
-            JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
-        );
-        $this->configServiceMock
-            ->method('getConfiguration')
-            ->willReturn(
-                new ExtensionConfiguration(rpId: $rpId, allowedAlgorithms: 'ES256'),
-            );
-        $this->configServiceMock
-            ->method('getEffectiveRpId')
-            ->willReturn($rpId);
-        $this->configServiceMock
-            ->method('getEffectiveOrigin')
-            ->willReturn($origin);
-        $this->challengeServiceMock
-            ->method('verifyChallengeToken')
-            ->willReturn($challenge);
-        $logged = [];
-        $this->loggerMock
-            ->method('info')
-            ->willReturnCallback(
-                static function (string $message, array $context = []) use (&$logged): void {
-                    $logged[$message] = $context;
-                },
-            );
-
-        $source = $this->subject->verifyRegistrationResponse($registrationJson, $challengeToken, 42, 'editor', 'Editor');
-
-        self::assertSame($credentialId, $source->publicKeyCredentialId);
-        self::assertArrayHasKey('Passkey registered successfully', $logged);
-        self::assertSame(
-            ['be_user_uid' => 42, 'username_hash' => hash('sha256', 'editor')],
-            $logged['Passkey registered successfully'],
-        );
-    }
-
     /**
      * Build a minimal valid assertion JSON that the WebAuthn serializer can deserialize.
      *
@@ -1825,6 +1752,86 @@ final class WebAuthnServiceTest extends TestCase
         $this->expectExceptionCode(1700000021);
         $this->expectExceptionMessage('Expected attestation response');
         $this->subject->verifyRegistrationResponse($assertionJson, $challengeToken, $beUserUid, 'user', 'User');
+    }
+
+    #[Test]
+    public function verifyRegistrationResponseSuccessLogNamesTheUserByUidOnly(): void
+    {
+        $rpId           = 'example.com';
+        $origin         = 'https://example.com';
+        $challenge      = random_bytes(32);
+        $challengeToken = 'test-registration-token';
+        $beUserUid      = 42;
+        $b64url         = static fn (string $d): string => rtrim(strtr(base64_encode($d), '+/', '-_'), '=');
+
+        // Software authenticator: ES256 key pair, "none" attestation
+        $key = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+        self::assertNotFalse($key);
+        $credentialId   = random_bytes(32);
+        $clientDataJSON = json_encode(
+            [
+                'type'        => 'webauthn.create',
+                'challenge'   => $b64url($challenge),
+                'origin'      => $origin,
+                'crossOrigin' => false,
+            ],
+            JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+        );
+
+        // authenticatorData: rpIdHash, flags UP|UV|AT, counter, AAGUID, credential ID length and ID, COSE key
+        $authData          = hash('sha256', $rpId, true) . chr(0x45) . pack('N', 0) . str_repeat("\x00", 16) . pack('n', strlen($credentialId)) . $credentialId . $this->buildCosePublicKey($key);
+        $attestationObject = (string) MapObject::create()
+            ->add(TextStringObject::create('fmt'), TextStringObject::create('none'))
+            ->add(
+                TextStringObject::create('attStmt'),
+                MapObject::create(),
+            )
+            ->add(TextStringObject::create('authData'), ByteStringObject::create($authData));
+        $registrationJson = json_encode(
+            [
+                'type'     => 'public-key',
+                'id'       => $b64url($credentialId),
+                'rawId'    => $b64url($credentialId),
+                'response' => ['clientDataJSON' => $b64url($clientDataJSON), 'attestationObject' => $b64url($attestationObject)],
+            ],
+            JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+        );
+        $config = new ExtensionConfiguration(rpId: $rpId, rpName: 'Test', allowedAlgorithms: 'ES256');
+        $this->configServiceMock
+            ->method('getConfiguration')
+            ->willReturn($config);
+        $this->configServiceMock
+            ->method('getEffectiveRpId')
+            ->willReturn($rpId);
+        $this->configServiceMock
+            ->method('getEffectiveOrigin')
+            ->willReturn($origin);
+        $this->challengeServiceMock
+            ->method('verifyChallengeToken')
+            ->with($challengeToken)
+            ->willReturn($challenge);
+        $logger  = new RecordingLogger();
+        $subject = new AttestationService(
+            $this->configServiceMock,
+            $this->challengeServiceMock,
+            $this->credentialRepositoryMock,
+            $logger,
+            $this->ceremonyFactory,
+            $this->enrollmentNotification,
+        );
+
+        $source = $subject->verifyRegistrationResponse(
+            $registrationJson,
+            $challengeToken,
+            $beUserUid,
+            'kim.wolters',
+            'Kim Wolters',
+        );
+
+        self::assertSame($credentialId, $source->publicKeyCredentialId);
+        $context = $logger->contextOf('Passkey registered successfully');
+        self::assertSame(['be_user_uid' => $beUserUid], $context);
+        RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
     }
 
     private EnrollmentNotification&MockObject $enrollmentNotification;

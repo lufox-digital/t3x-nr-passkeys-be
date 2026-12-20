@@ -107,7 +107,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
             ->getLogger()
             ->info(
                 'Passkey login attempt',
-                ['username' => $username, 'assertion_length' => strlen($payload['assertion'])],
+                ['username_hash' => hash('sha256', $username), 'assertion_length' => strlen($payload['assertion'])],
             );
 
         if ($username === '') {
@@ -281,7 +281,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                             ->getLogger()
                             ->warning(
                                 'Password login blocked by group enforcement',
-                                ['username' => $user['username'] ?? ''],
+                                ['be_user_uid' => $user['uid'] ?? null],
                             );
 
                         return 0;
@@ -292,7 +292,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                             ->getLogger()
                             ->warning(
                                 'Password login blocked: grace period expired',
-                                ['username' => $user['username'] ?? ''],
+                                ['be_user_uid' => $user['uid'] ?? null],
                             );
 
                         return 0;
@@ -341,7 +341,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                     'Passkey authentication successful',
                     [
                         'be_user_uid'    => $user['uid'],
-                        'username'       => $username,
+                        'username_hash'  => hash('sha256', $username),
                         'credential_uid' => $result->credential->getUid(),
                     ],
                 );
@@ -364,7 +364,7 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                     'Passkey authentication failed',
                     [
                         'be_user_uid'   => $user['uid'],
-                        'username'      => $username,
+                        'username_hash' => hash('sha256', $username),
                         'error_code'    => $e->getCode(),
                         'error_message' => $e->getMessage(),
                         'ip'            => $ip,

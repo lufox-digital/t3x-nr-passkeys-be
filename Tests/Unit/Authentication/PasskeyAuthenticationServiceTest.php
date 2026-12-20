@@ -23,6 +23,7 @@ use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
 use Netresearch\NrPasskeysBe\Tests\Unit\QueryBuilderMockTrait;
+use Netresearch\NrPasskeysBe\Tests\Unit\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -40,6 +41,7 @@ use TYPO3\CMS\Core\Session\UserSession;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use Webauthn\CredentialRecord;
 
+use function hash;
 use function json_encode;
 use function time;
 
@@ -851,6 +853,116 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         $user   = ['uid' => 7, 'username' => 'locked_user'];
         $result = $this->subject->authUser($user);
         self::assertSame(0, $result);
+    }
+
+    // --- Log privacy: no plaintext usernames in log contexts ---
+    #[Test]
+    public function loginAttemptLogCarriesTheUsernameHashOnly(): void
+    {
+        $service = $this
+            ->getMockBuilder(PasskeyAuthenticationService::class)
+            ->onlyMethods(['fetchUserRecord'])
+            ->getMock();
+        $service->login = [
+            'status' => 'login',
+            'uname'  => 'kim.wolters',
+            'uident' => $this->buildPasskeyUident(['assertion' => 'data'], 'token-123'),
+        ];
+        $logger = new RecordingLogger();
+        $this->injectLogger($service, $logger);
+        GeneralUtility::addInstance(ExtensionConfigurationService::class, $this->configService);
+        $service
+            ->method('fetchUserRecord')
+            ->willReturn(['uid' => 42, 'username' => 'kim.wolters']);
+        $service->getUser();
+        $context = $logger->contextOf('Passkey login attempt');
+        self::assertSame(hash('sha256', 'kim.wolters'), $context['username_hash'] ?? null);
+        RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
+    }
+
+    #[Test]
+    public function passwordBlockedByGroupEnforcementLogNamesTheUserByUid(): void
+    {
+        $this->addEnforcementStatus(
+            new EnforcementStatus(
+                level: EnforcementLevel::Enforced,
+                gracePeriodDays: 0,
+                gracePeriodStart: 0,
+                hasPasskeys: true,
+            ),
+        );
+        $logger  = new RecordingLogger();
+        $subject = new PasskeyAuthenticationService();
+        $this->injectLogger($subject, $logger);
+        $subject->login = ['uname' => 'kim.wolters', 'uident' => 'regularPassword123'];
+        self::assertSame(0, $subject->authUser(['uid' => 42, 'username' => 'kim.wolters', 'usergroup' => '1']));
+        $context = $logger->contextOf('Password login blocked by group enforcement');
+        self::assertSame(['be_user_uid' => 42], $context);
+        RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
+    }
+
+    #[Test]
+    public function passwordBlockedAfterGracePeriodLogNamesTheUserByUid(): void
+    {
+        $this->addEnforcementStatus(
+            new EnforcementStatus(
+                level: EnforcementLevel::Required,
+                gracePeriodDays: 30,
+                gracePeriodStart: time() - 31 * 86400,
+                hasPasskeys: true,
+            ),
+        );
+        $logger  = new RecordingLogger();
+        $subject = new PasskeyAuthenticationService();
+        $this->injectLogger($subject, $logger);
+        $subject->login = ['uname' => 'kim.wolters', 'uident' => 'regularPassword123'];
+        self::assertSame(0, $subject->authUser(['uid' => 50, 'username' => 'kim.wolters', 'usergroup' => '3']));
+        $context = $logger->contextOf('Password login blocked: grace period expired');
+        self::assertSame(['be_user_uid' => 50], $context);
+        RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
+    }
+
+    #[Test]
+    public function passkeySuccessLogCarriesTheUsernameHashOnly(): void
+    {
+        $credential           = new Credential(uid: 10, beUser: 42, label: 'Test Key');
+        $this->subject->login = [
+            'status' => 'login',
+            'uname'  => 'kim.wolters',
+            'uident' => $this->buildPasskeyUident(['ok' => 'assertion'], 'token-abc'),
+        ];
+        $this->webAuthnService
+            ->method('verifyAssertionResponse')
+            ->willReturn(
+                new VerifiedAssertion(credential: $credential, source: $this->createMock(CredentialRecord::class)),
+            );
+        $logger = new RecordingLogger();
+        $this->injectLogger($this->subject, $logger);
+        self::assertSame(200, $this->subject->authUser(['uid' => 42, 'username' => 'kim.wolters']));
+        $context = $logger->contextOf('Passkey authentication successful');
+        self::assertSame(
+            ['be_user_uid' => 42, 'username_hash' => hash('sha256', 'kim.wolters'), 'credential_uid' => 10],
+            $context,
+        );
+        RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
+    }
+
+    #[Test]
+    public function passkeyFailureLogCarriesTheUsernameHashOnly(): void
+    {
+        $this->subject->login = ['status' => 'login', 'uname' => 'kim.wolters', 'uident' => $this->buildPasskeyUident(['bad' => 'data'])];
+        $this->webAuthnService
+            ->method('verifyAssertionResponse')
+            ->willThrowException(
+                new RuntimeException('Verification failed', 1700000035),
+            );
+        $logger = new RecordingLogger();
+        $this->injectLogger($this->subject, $logger);
+        self::assertSame(0, $this->subject->authUser(['uid' => 5, 'username' => 'kim.wolters']));
+        $context = $logger->contextOf('Passkey authentication failed');
+        self::assertSame(5, $context['be_user_uid'] ?? null);
+        self::assertSame(hash('sha256', 'kim.wolters'), $context['username_hash'] ?? null);
+        RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
     }
 
     // --- getUser tests ---

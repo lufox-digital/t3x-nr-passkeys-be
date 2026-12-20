@@ -180,10 +180,7 @@ final readonly class AttestationService
             throw new RuntimeException('Registration verification failed: ' . $e->getMessage(), 1700000022, $e);
         }
 
-        $this->logger->info(
-            'Passkey registered successfully',
-            ['be_user_uid' => $beUserUid, 'username_hash' => hash('sha256', $username)],
-        );
+        $this->logger->info('Passkey registered successfully', ['be_user_uid' => $beUserUid]);
 
         return $source;
     }

@@ -171,10 +171,7 @@ final readonly class AdminController
         }
 
         $this->rateLimiterService->resetLockout($username);
-        $this->logger->info(
-            'Admin unlocked user account',
-            ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid, 'username' => $username],
-        );
+        $this->logger->info('Admin unlocked user account', ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid]);
 
         return new JsonResponse(['status' => 'ok']);
     }
@@ -315,16 +312,9 @@ final readonly class AdminController
         $connection = $this->connectionPool->getConnectionForTable('be_users');
         $connection->update('be_users', ['passkey_nudge_until' => $nudgeUntil], ['uid' => $beUserUid]);
 
-        $usernameValue = $row['username'] ?? '';
-        $username      = is_string($usernameValue) ? $usernameValue : '';
         $this->logger->info(
             'Admin sent passkey reminder',
-            [
-                'admin_uid'   => $admin->uid,
-                'be_user_uid' => $beUserUid,
-                'username'    => $username,
-                'nudge_until' => $nudgeUntil,
-            ],
+            ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid, 'nudge_until' => $nudgeUntil],
         );
 
         return new JsonResponse(['status' => 'ok', 'nudgeUntil' => $nudgeUntil]);
@@ -362,12 +352,7 @@ final readonly class AdminController
         $connection = $this->connectionPool->getConnectionForTable('be_users');
         $connection->update('be_users', ['passkey_nudge_until' => 0], ['uid' => $beUserUid]);
 
-        $usernameValue = $row['username'] ?? '';
-        $username      = is_string($usernameValue) ? $usernameValue : '';
-        $this->logger->info(
-            'Admin cleared passkey nudge',
-            ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid, 'username' => $username],
-        );
+        $this->logger->info('Admin cleared passkey nudge', ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid]);
 
         return new JsonResponse(['status' => 'ok']);
     }

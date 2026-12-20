@@ -913,6 +913,24 @@ final class ManagementControllerTest extends TestCase
     }
 
     #[Test]
+    public function renameActionStoresTheDefaultLabelForAWhitespaceOnlyLabel(): void
+    {
+        $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
+        $request = $this->createJsonRequest(['uid' => 10, 'label' => '   ']);
+        $this->credentialRepository
+            ->method('findByUidAndBeUser')
+            ->willReturn(
+                new Credential(uid: 10, beUser: 42, label: 'Old Name'),
+            );
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('updateLabel')
+            ->with(10, 'Passkey');
+        $response = $this->subject->renameAction($request);
+        self::assertSame(200, $response->getStatusCode());
+    }
+
+    #[Test]
     public function renameActionMissingUid(): void
     {
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
