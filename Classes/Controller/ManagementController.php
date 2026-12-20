@@ -346,11 +346,9 @@ final readonly class ManagementController
             return new JsonResponse(['error' => 'Not authenticated'], 401);
         }
 
-        // The passkey chosen as second factor stays active without a passkey,
-        // so removing the last one would block the user's own password login.
         $protect = $this->configService
             ->getConfiguration()
-            ->isDisablePasswordLogin() || $this->passkeyMfaChoice->isChosen($backend->user);
+            ->isDisablePasswordLogin();
 
         if (!$protect && !empty($backend->user['usergroup'])) {
             /** @var array<string, mixed> $record */
@@ -359,10 +357,24 @@ final readonly class ManagementController
             $protect = in_array($level, [EnforcementLevel::Required, EnforcementLevel::Enforced], true);
         }
 
-        $removal = $this->credentialRepository->removeOwnedWithResult($credentialUid, $user->uid, $protect);
+        // The passkey chosen as second factor stays active without a passkey.
+        // Without another usable MFA provider, removing the last passkey would
+        // block the user's own password login.
+        $protectForMfa = !$protect && $this->passkeyMfaChoice->isOnlySecondFactor($backend);
+
+        $removal = $this->credentialRepository->removeOwnedWithResult($credentialUid, $user->uid, $protect || $protectForMfa);
 
         if ($removal === CredentialRemovalResult::NotFound) {
             return new JsonResponse(['error' => 'Credential not found'], 404);
+        }
+
+        if ($removal === CredentialRemovalResult::LastKey && $protectForMfa) {
+            return new JsonResponse(
+                [
+                    'error' => 'Cannot remove your last passkey: the MFA provider "Passkey" is your only active second factor. Set up another MFA provider or add a replacement passkey first.',
+                ],
+                409,
+            );
         }
 
         if ($removal === CredentialRemovalResult::LastKey) {

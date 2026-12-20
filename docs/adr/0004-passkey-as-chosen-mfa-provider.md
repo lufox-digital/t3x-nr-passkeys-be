@@ -58,8 +58,11 @@ The extension registers the MFA provider `passkey`
   user signs in with another active provider, such as recovery codes, or an
   administrator deactivates the provider in the user record. The challenge
   page then says that no passkey is left. Removing the last passkey in the
-  user settings is refused while the provider is active
-  (`PasskeyMfaChoice`, `ManagementController::removeAction()`).
+  user settings is refused while the provider is the user's only active,
+  unlocked MFA provider (`PasskeyMfaChoice::isOnlySecondFactor()`,
+  `ManagementController::removeAction()`). With TOTP or recovery codes
+  active and unlocked, the user can still pass the MFA challenge, so the
+  removal is allowed.
 - **Setup confirms or registers.** A user who has a passkey confirms one of
   them with user verification. A user without one registers the first
   passkey there. The server decides which of the two applies.

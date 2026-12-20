@@ -34,6 +34,9 @@ use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderManifestInterface;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderPropertyManager;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
@@ -82,7 +85,7 @@ final class ManagementControllerTest extends TestCase
             $this->configService,
             $this->enforcementService,
             $this->logger,
-            new PasskeyMfaChoice(),
+            $this->passkeyMfaChoice(),
         );
     }
 
@@ -288,9 +291,12 @@ final class ManagementControllerTest extends TestCase
 
     #[Test]
     #[TestWith(['{"passkey":{"active":true,"attempts":0}}', true, 409])]
+    #[TestWith(['{"passkey":{"active":true},"totp":{"active":true,"secret":"x"}}', false, 200])]
+    #[TestWith(['{"passkey":{"active":true},"totp":{"active":true,"secret":"x","attempts":3}}', true, 409])]
+    #[TestWith(['{"passkey":{"active":true},"totp":{"active":false}}', true, 409])]
     #[TestWith(['{"totp":{"active":true,"secret":"x"}}', false, 200])]
     #[TestWith(['', false, 200])]
-    public function removeActionProtectsTheLastPasskeyWhilePasskeyIsTheChosenSecondFactor(
+    public function removeActionProtectsTheLastPasskeyWhilePasskeyIsTheOnlySecondFactor(
         string $mfa,
         bool $protect,
         int $status,
@@ -312,6 +318,50 @@ final class ManagementControllerTest extends TestCase
 
         $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
         self::assertSame($status, $response->getStatusCode());
+
+        if ($protect) {
+            self::assertStringContainsString(
+                'MFA provider "Passkey"',
+                (string) $this->decodeResponse($response)['error'],
+            );
+        }
+    }
+
+    #[Test]
+    public function removeActionNamesThePolicyWhenThePolicyAlsoProtectsTheLastPasskey(): void
+    {
+        $configService = $this->createStub(ExtensionConfigurationService::class);
+        $configService
+            ->method('getConfiguration')
+            ->willReturn(new ExtensionConfiguration(disablePasswordLogin: true));
+        $this->subject = new ManagementController(
+            $this->webAuthnService,
+            $this->credentialRepository,
+            $configService,
+            $this->enforcementService,
+            $this->logger,
+            $this->passkeyMfaChoice(),
+        );
+        $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"passkey":{"active":true}}');
+        $this->credentialRepository
+            ->method('findByUidAndBeUser')
+            ->willReturn(
+                new Credential(uid: 10, beUser: 42, label: 'Only Key'),
+            );
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('removeOwnedWithResult')
+            ->with(10, 42, true)
+            ->willReturn(
+                CredentialRemovalResult::LastKey,
+            );
+
+        $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
+
+        self::assertSame(409, $response->getStatusCode());
+        $error = (string) $this->decodeResponse($response)['error'];
+        self::assertStringContainsString('under the current policy', $error);
+        self::assertStringNotContainsString('MFA provider', $error);
     }
 
     #[Test]
@@ -392,7 +442,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
-            new PasskeyMfaChoice(),
+            $this->passkeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -668,7 +718,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
-            new PasskeyMfaChoice(),
+            $this->passkeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest([]);
@@ -843,7 +893,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
-            new PasskeyMfaChoice(),
+            $this->passkeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -1169,6 +1219,35 @@ final class ManagementControllerTest extends TestCase
             ->method('getOriginalUserIdWhenInSwitchUserMode')
             ->willReturn($switchUserOriginalUid);
         $GLOBALS['BE_USER'] = $backendUser;
+    }
+
+    /**
+     * The MFA providers "passkey" and "totp" as the registry knows them: active
+     * while their entry says so, locked after three attempts.
+     */
+    private function passkeyMfaChoice(): PasskeyMfaChoice
+    {
+        $registry = new MfaProviderRegistry();
+
+        foreach (['passkey', 'totp'] as $identifier) {
+            $provider = $this->createStub(MfaProviderManifestInterface::class);
+            $provider
+                ->method('getIdentifier')
+                ->willReturn($identifier);
+            $provider
+                ->method('isActive')
+                ->willReturnCallback(
+                    static fn (MfaProviderPropertyManager $manager): bool => $manager->getProperty('active') === true,
+                );
+            $provider
+                ->method('isLocked')
+                ->willReturnCallback(
+                    static fn (MfaProviderPropertyManager $manager): bool => $manager->getProperty('attempts', 0) >= 3,
+                );
+            $registry->registerProvider($provider);
+        }
+
+        return new PasskeyMfaChoice($registry);
     }
 
     /**

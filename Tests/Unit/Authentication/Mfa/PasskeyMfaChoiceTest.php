@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 
 #[CoversClass(PasskeyMfaChoice::class)]
 final class PasskeyMfaChoiceTest extends TestCase
@@ -21,7 +22,11 @@ final class PasskeyMfaChoiceTest extends TestCase
     #[Test]
     public function anActivePasskeyEntryIsAChoice(): void
     {
-        self::assertTrue((new PasskeyMfaChoice())->isChosen(['mfa' => '{"passkey":{"active":true,"attempts":0}}']));
+        self::assertTrue(
+            (new PasskeyMfaChoice(new MfaProviderRegistry()))->isChosen(
+                ['mfa' => '{"passkey":{"active":true,"attempts":0}}'],
+            ),
+        );
     }
 
     /**
@@ -39,6 +44,6 @@ final class PasskeyMfaChoiceTest extends TestCase
     #[TestWith([['mfa' => '{"passkey":true}']])]
     public function anythingElseIsNoChoice(array $record): void
     {
-        self::assertFalse((new PasskeyMfaChoice())->isChosen($record));
+        self::assertFalse((new PasskeyMfaChoice(new MfaProviderRegistry()))->isChosen($record));
     }
 }

@@ -156,7 +156,8 @@ After three failed attempts, the passkey second factor is locked until it
 is unlocked in the MFA module.
 
 The passkey stays your second factor until you deactivate it in the MFA
-module. While it is active, you cannot remove your last passkey. If an
+module. While it is your only active MFA provider, you cannot remove your
+last passkey; set up another provider, such as TOTP, first. If an
 administrator revokes your last passkey, a password login asks for a
 passkey you no longer have. The challenge page says so and stays open, as
 it does in a browser without passkey support. Sign in with another method,
@@ -177,7 +178,7 @@ In :guilabel:`User Settings > Passkeys`, you can:
 ..  important::
 
     If :confval:`disablePasswordLogin` is enabled, or your passkey is your
-    second factor, you cannot remove your last remaining passkey. This
+    only second factor, you cannot remove your last remaining passkey. This
     prevents you from locking yourself out of the system.
 
 Fallback to password login
