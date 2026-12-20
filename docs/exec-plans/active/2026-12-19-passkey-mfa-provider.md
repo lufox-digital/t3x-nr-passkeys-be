@@ -114,7 +114,8 @@ resolve a conflict.
   half the challenge lifetime, because no AJAX route can refresh them.
 - `PasskeyLoginCompletion` stays as it is. A user who chose the passkey has
   an active provider, so a user-verified passkey login is credited and
-  skips the MFA challenge. A passkey user who has not chosen it is sent to
+  skips the MFA challenge, as long as `skipMfaOnPasskeyAuth` is enabled and
+  no MFA provider of the user is locked. A passkey user who has not chosen it is sent to
   the MFA setup once and confirms the passkey there.
 - ADR-0004 supersedes the policy of ADR-0003.
 

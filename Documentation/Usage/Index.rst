@@ -142,8 +142,11 @@ page then offers :guilabel:`Passkey` beside the authenticator app (TOTP).
     Without a passkey, the setup creates your first one.
 
 From then on, a password login asks for your passkey as second factor. A
-passkey login needs no second step, because the passkey already confirmed
-you with your fingerprint, face or PIN.
+passkey login usually needs no second step, because the passkey already
+confirmed you with your fingerprint, face or PIN. The MFA challenge still
+follows a passkey login when :confval:`skipMfaOnPasskeyAuth` is disabled,
+when the authenticator did not confirm user verification, or when one of
+your MFA providers is locked.
 
 Registering a passkey in :guilabel:`User Settings > Passkeys` alone does not
 make it your second factor. Only choosing it on the MFA page does, so a

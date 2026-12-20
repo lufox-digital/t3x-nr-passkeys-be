@@ -895,7 +895,7 @@
                 <source>Passkey</source>
             </trans-unit>
             <trans-unit id="mfa.description" resname="mfa.description">
-                <source>Sign in with a passkey: your fingerprint, your face, your device PIN or a security key. A passkey replaces the password and the second factor.</source>
+                <source>Sign in with a passkey: your fingerprint, your face, your device PIN or a security key. Chosen as second factor, the passkey confirms a password login. A passkey login can skip this step, depending on the configuration.</source>
             </trans-unit>
             <trans-unit id="mfa.setupInstructions" resname="mfa.setupInstructions">
                 <source>Create a passkey on this device or on a security key. Your browser shows the next steps. The passkey then signs you in without a password and counts as your second factor when you sign in with a password.</source>

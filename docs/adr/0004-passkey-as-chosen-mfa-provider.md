@@ -87,7 +87,9 @@ The extension registers the MFA provider `passkey`
 
 The mechanism of ADR-0003 stays. `PasskeyLoginCompletion::mayCreditMfa()`
 is unchanged: a user who chose the passkey has an active provider, so a
-user-verified passkey login is credited and skips the MFA challenge.
+user-verified passkey login is credited and skips the MFA challenge, as
+long as `skipMfaOnPasskeyAuth` is enabled and no MFA provider of the user
+is locked.
 
 ## Consequences
 
