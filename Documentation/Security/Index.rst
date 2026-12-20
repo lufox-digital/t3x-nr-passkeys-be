@@ -157,8 +157,10 @@ a mask.
     per-IP rate limiting stays the primary control against
     bulk enumeration.
 
-Log entries never contain a plaintext username. An entry
-about a known backend user names it by ``be_user_uid``. An
+The extension's log entries never contain a plaintext
+username; TYPO3's own login log entries still do. An
+extension entry about a known backend user names it by
+``be_user_uid``. An
 entry about a submitted login name carries its SHA-256 hash
 (``hash('sha256', $username)``), which correlates it with
 the lockout entries. The hash is a pseudonym, not an

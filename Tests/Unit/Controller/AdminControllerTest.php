@@ -32,6 +32,7 @@ use function array_keys;
 use function assert;
 use function in_array;
 use function is_array;
+use function is_int;
 use function json_decode;
 use function json_encode;
 use function time;
