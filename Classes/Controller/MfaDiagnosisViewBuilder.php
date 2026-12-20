@@ -161,13 +161,14 @@ final readonly class MfaDiagnosisViewBuilder
     /**
      * The preview of the MFA fix with the goal that resolves the conflict;
      * empty for conflicts the fix does not resolve (a locked provider needs
-     * the user's own action, a runtime override a change of additional.php).
+     * the user's own action, a runtime override a change of additional.php,
+     * the user verification of passkey logins a decision of the administrator).
      */
     private function fixUrl(MfaConflict $conflict): string
     {
         return match ($conflict) {
             MfaConflict::PasskeyNotAllowed, MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix', ['goal' => MfaFixGoal::SecondFactor->value]),
-            MfaConflict::LockedProvider, MfaConflict::RuntimeOverride                                                        => '',
+            MfaConflict::LockedProvider, MfaConflict::RuntimeOverride, MfaConflict::PasskeyLoginNeedsUserVerification        => '',
         };
     }
 

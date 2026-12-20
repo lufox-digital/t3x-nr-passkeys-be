@@ -229,11 +229,12 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         $preview = '/admin_passkeys.mfaFix?goal=secondFactor';
         self::assertSame(
             [
-                'passkeyNotAllowed'             => $preview,
-                'recommendedProviderNotPasskey' => $preview,
-                'lockedProvider'                => '',
-                'passkeyLoginNotCredited'       => $preview,
-                'runtimeOverride'               => '',
+                'passkeyNotAllowed'                 => $preview,
+                'recommendedProviderNotPasskey'     => $preview,
+                'lockedProvider'                    => '',
+                'passkeyLoginNotCredited'           => $preview,
+                'passkeyLoginNeedsUserVerification' => '',
+                'runtimeOverride'                   => '',
             ],
             $urls,
         );
