@@ -157,7 +157,10 @@ unless the configuration blocks password login for users with a passkey:
 
 The second factor always needs user verification (PIN or biometric). A
 security key that only confirms presence by touch cannot be used for it,
-and the setup refuses to create one.
+and the setup refuses to create one. A passkey registered in the user
+settings can be such a key, and the protection of the last passkey counts
+it like any other passkey: keep at least one passkey with PIN or biometric
+while the passkey is your second factor.
 After three failed attempts, the passkey second factor is locked until it
 is unlocked in the MFA module.
 

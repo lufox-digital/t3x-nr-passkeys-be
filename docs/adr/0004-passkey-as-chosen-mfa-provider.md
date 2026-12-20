@@ -109,7 +109,13 @@ is locked.
   confirms the passkey.
 - A passkey without user verification, for example a security key without
   PIN, cannot be the second factor. The setup refuses to register such a
-  passkey, whatever the `userVerification` setting says.
+  passkey, whatever the `userVerification` setting says. Passkeys
+  registered in the user settings follow that setting, and the extension
+  does not store whether a passkey did user verification. So the protection
+  of the last passkey counts such a key too: a user who removes every
+  passkey with user verification and keeps one without it fails the MFA
+  challenge, and the provider locks after three attempts until an
+  administrator unlocks or deactivates it.
 - With `requireMfa`, the Core sends a user without any provider to the MFA
   setup right after the password login, before a second factor exists.
   Someone who knows only the password can register their own passkey there.
