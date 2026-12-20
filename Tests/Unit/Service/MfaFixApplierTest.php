@@ -209,6 +209,7 @@ final class MfaFixApplierTest extends TestCase
             ))->isSettingsWritable();
         } finally {
             if ($case === 'existing') {
+                // nosemgrep: php.lang.security.unlink-use.unlink-use -- the test deletes the temporary file it created
                 unlink($file);
             }
 

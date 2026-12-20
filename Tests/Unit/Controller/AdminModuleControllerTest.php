@@ -907,7 +907,7 @@ final class AdminModuleControllerTest extends TestCase
     ): AdminModuleController {
         $backendUser = $backendUserMock ?? $this->createStub(BackendUserAuthentication::class);
 
-        if ($backendUserMock === null) {
+        if (!$backendUserMock instanceof BackendUserAuthentication) {
             $backendUser
                 ->method('isAdmin')
                 ->willReturn(true);
