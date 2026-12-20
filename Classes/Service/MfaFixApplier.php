@@ -46,7 +46,9 @@ use function is_writable;
  * mode verification inside the DataHandler run (DataHandlerAuthenticationContext,
  * for mfa_providers), the exception stops the request before anything is
  * written. Every value is read back after the write; only a value read back
- * equal to the new value counts as written.
+ * equal to the new value counts as written. The read-back covers settings.php
+ * only; whether a file loaded later sets a setting back is checked by the
+ * result page (MfaFixViewBuilder::withEffectiveValues()).
  */
 final readonly class MfaFixApplier
 {

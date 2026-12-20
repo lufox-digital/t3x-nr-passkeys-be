@@ -819,7 +819,12 @@ final class AdminModuleControllerTest extends TestCase
     #[Test]
     public function theResultPageShowsTheKeptRowsOnceAndClearsThem(): void
     {
-        $rows        = [['setting' => 'BE/recommendedMfaProvider', 'writtenFlag' => '1']];
+        $rows = [['setting' => 'BE/recommendedMfaProvider', 'writtenFlag' => '1']];
+        $this->mfaDiagnosisService
+            ->method('diagnose')
+            ->willReturn(
+                self::diagnosisWithRecommendedProvider('passkey', ['stored' => 'passkey']),
+            );
         $backendUser = $this->createMock(BackendUserAuthentication::class);
         $backendUser
             ->method('getSessionData')
@@ -868,6 +873,60 @@ final class AdminModuleControllerTest extends TestCase
     }
 
     #[Test]
+    public function theResultPageReportsAWrittenSettingThatALaterFileStillOverrides(): void
+    {
+        $rows = [
+            [
+                'written'     => true,
+                'writtenFlag' => '1',
+                'status'      => 'Written',
+                'badgeClass'  => 'badge-success',
+                'reason'      => '',
+                'target'      => 'systemSetting',
+                'setting'     => 'BE/recommendedMfaProvider',
+                'newValue'    => 'passkey',
+                'snippet'     => '',
+            ],
+        ];
+        $backendUser = $this->createStub(BackendUserAuthentication::class);
+        $backendUser
+            ->method('getSessionData')
+            ->willReturn($rows);
+        $GLOBALS['BE_USER'] = $backendUser;
+
+        // The request after the redirect: settings.php holds the passkey, additional.php sets TOTP again.
+        $this->mfaDiagnosisService
+            ->method('diagnose')
+            ->willReturn(
+                self::diagnosisWithRecommendedProvider('totp', ['runtime' => 'totp', 'stored' => 'passkey']),
+            );
+        $captured       = [];
+        $moduleTemplate = $this->createModuleTemplateMock();
+        $moduleTemplate
+            ->method('assignMultiple')
+            ->willReturnCallback(
+                static function (array $vars) use (&$captured, $moduleTemplate): ModuleTemplate {
+                    $captured = $vars;
+
+                    return $moduleTemplate;
+                },
+            );
+        $moduleTemplate
+            ->method('renderResponse')
+            ->willReturn(new HtmlResponse('<result-page>'));
+        $this->moduleTemplateFactory
+            ->method('create')
+            ->willReturn($moduleTemplate);
+
+        $this->subject->mfaFixResultAction($this->createStub(ServerRequestInterface::class));
+
+        self::assertIsArray($captured['rows'] ?? null);
+        self::assertIsArray($captured['rows'][0] ?? null);
+        self::assertSame('Written, not in effect', $captured['rows'][0]['status'] ?? null);
+        self::assertSame('badge-warning', $captured['rows'][0]['badgeClass'] ?? null);
+    }
+
+    #[Test]
     public function theResultPageRedirectsToTheMfaPageWhenNothingWasKept(): void
     {
         $backendUser = $this->createMock(BackendUserAuthentication::class);
@@ -890,6 +949,25 @@ final class AdminModuleControllerTest extends TestCase
 
         self::assertSame(303, $response->getStatusCode());
         self::assertSame('/typo3/record/edit?mocked=1', $response->getHeaderLine('Location'));
+    }
+
+    /**
+     * @param array{runtime?: string, stored?: string} $values
+     */
+    private static function diagnosisWithRecommendedProvider(string $effective, array $values): MfaDiagnosis
+    {
+        return new MfaDiagnosis(
+            new MfaSystemPolicy(
+                requireMfa: MfaSetting::fromValues('BE/requireMfa', '0', '0'),
+                recommendedMfaProvider: MfaSetting::fromValues('BE/recommendedMfaProvider', $effective, 'totp', $values),
+                extensionSettings: [],
+                skipMfaOnPasskeyAuth: true,
+                providers: [],
+            ),
+            [],
+            [],
+            0,
+        );
     }
 
     /**

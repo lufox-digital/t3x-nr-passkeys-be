@@ -253,6 +253,9 @@ final class AdminModuleController
         );
         $this->buildDocHeaderMenu($moduleTemplate, 'mfa');
         $this->addHelpButton($moduleTemplate);
+
+        // This request loaded the configuration files again, so the diagnosis shows the values now in effect.
+        $rows = $this->mfaFixViewBuilder->withEffectiveValues($rows, $this->mfaDiagnosisService->diagnose());
         $moduleTemplate->assignMultiple(
             ['rows' => $rows, 'mfaUrl' => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfa')],
         );

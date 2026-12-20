@@ -16,6 +16,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixPlan;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixResult;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixUncoveredUser;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaGroupSettings;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaSetting;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixDisposition;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixReason;
@@ -26,6 +27,9 @@ use TYPO3\CMS\Backend\Routing\UriBuilder;
 
 use function array_map;
 use function count;
+use function in_array;
+use function is_array;
+use function is_string;
 use function sprintf;
 
 /**
@@ -102,6 +106,71 @@ final readonly class MfaFixViewBuilder
             ] + $this->changeRow($outcome->change, $returnUrl),
             $result->outcomes,
         );
+    }
+
+    /**
+     * The result rows checked against the configuration in effect. The page
+     * after the redirect runs in a new request that has loaded settings.php and
+     * then config/system/additional.php again. A setting written into
+     * settings.php whose value in effect is not the new value is set back by a
+     * file loaded later; its row says so and carries the line for
+     * additional.php. The applier cannot see this: it reads back settings.php
+     * only, and the plan sees no override when the later file sets the same
+     * value as settings.php.
+     *
+     * @param array<mixed> $rows Rows of resultRows(), as kept in the session
+     *
+     * @return array<mixed>
+     */
+    public function withEffectiveValues(array $rows, MfaDiagnosis $diagnosis): array
+    {
+        $checked = [];
+
+        foreach ($rows as $key => $row) {
+            $checked[$key] = is_array($row) ? $this->withEffectiveValue($row, $diagnosis) : $row;
+        }
+
+        return $checked;
+    }
+
+    /**
+     * @param array<mixed> $row
+     *
+     * @return array<mixed>
+     */
+    private function withEffectiveValue(array $row, MfaDiagnosis $diagnosis): array
+    {
+        $target  = $row['target'] ?? null;
+        $path    = $row['setting'] ?? null;
+        $value   = $row['newValue'] ?? null;
+        $setting = is_string($path) ? self::setting($diagnosis, $path) : null;
+
+        if (($row['written'] ?? false) !== true || !in_array($target, [MfaFixTarget::SystemSetting->value, MfaFixTarget::ExtensionSetting->value], true) || !is_string($path) || !is_string($value) || !$setting instanceof MfaSetting || $setting->effectiveValue === $value) {
+            return $row;
+        }
+
+        return [
+            'status'     => $this->translate('mfaFix.status.overridden', 'Written, not in effect'),
+            'badgeClass' => 'badge-warning',
+            'reason'     => sprintf(
+                $this->translate('mfaFix.reason.overriddenAfterWrite', 'overriddenAfterWrite'),
+                $setting->effectiveValue,
+            ),
+            'snippet' => MfaFixPlanner::additionalConfigurationLine($path, $value),
+        ] + $row;
+    }
+
+    private static function setting(MfaDiagnosis $diagnosis, string $path): ?MfaSetting
+    {
+        $policy = $diagnosis->policy;
+
+        foreach ([$policy->requireMfa, $policy->recommendedMfaProvider, ...$policy->extensionSettings] as $setting) {
+            if ($setting->path === $path) {
+                return $setting;
+            }
+        }
+
+        return null;
     }
 
     /**

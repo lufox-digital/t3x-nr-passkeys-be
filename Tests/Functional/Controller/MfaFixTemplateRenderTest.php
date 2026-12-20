@@ -259,6 +259,45 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function theResultPageNamesALaterFileThatSetsAWrittenSettingBack(): void
+    {
+        $change = new MfaFixChange(
+            MfaFixTarget::SystemSetting,
+            'BE/recommendedMfaProvider',
+            'totp',
+            'passkey',
+            MfaFixDisposition::Write,
+        );
+        $builder = $this->get(MfaFixViewBuilder::class);
+        $rows    = $builder->resultRows(
+            MfaFixResult::applied(
+                new MfaFixPlan(new MfaFixRequest(MfaFixGoal::SecondFactor), [$change]),
+                [new MfaFixOutcome($change, true)],
+            ),
+        );
+
+        // The policy of the request after the redirect: TOTP in effect, the passkey in settings.php.
+        $html = $this->render(
+            'AdminModule/MfaFixResult',
+            [
+                'rows'   => $builder->withEffectiveValues($rows, new MfaDiagnosis(self::policy(), [], [], 0)),
+                'mfaUrl' => '/typo3/module/admin/passkeys/mfa',
+            ],
+        );
+
+        self::assertStringContainsString('<span class="badge badge-warning">Written, not in effect</span>', $html);
+        self::assertStringContainsString(
+            'a file loaded later, for example config/system/additional.php, sets this setting to ' . htmlspecialchars('"totp"'),
+            $html,
+        );
+        self::assertStringContainsString(
+            htmlspecialchars("\$GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = 'passkey';"),
+            $html,
+        );
+        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
+    }
+
+    #[Test]
     public function theMfaViewLinksEachResolvableConflictToThePreview(): void
     {
         $user      = self::user();

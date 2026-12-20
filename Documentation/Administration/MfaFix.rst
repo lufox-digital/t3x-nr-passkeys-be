@@ -87,6 +87,14 @@ After applying, the module lists each change as written or not written, with
 the reason. It reads every value back and reports a value as written only when
 the stored value equals the new value.
 
+The result page then compares each written system or extension setting with
+the value in effect, which TYPO3 loads again for that page. A file loaded after
+:file:`config/system/settings.php`, such as
+:file:`config/system/additional.php`, can set the old value again; the preview
+cannot see this when that file sets the same value that :file:`settings.php`
+held. Such a setting is marked :guilabel:`Written, not in effect`, with the
+value that applies and the line for :file:`config/system/additional.php`.
+
 Who can change what
 ===================
 

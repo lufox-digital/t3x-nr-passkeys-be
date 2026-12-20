@@ -62,7 +62,9 @@ use function var_export;
  * settings.php and the extension configuration are written only for system
  * maintainers, and only when the value is not overridden at runtime and
  * settings.php is writable; otherwise the change carries the line for
- * additional.php. Group records are written for administrators.
+ * additional.php. A later file that sets the same value as settings.php is
+ * not visible here; the result page reports it after the write. Group records
+ * are written for administrators.
  */
 final readonly class MfaFixPlanner
 {

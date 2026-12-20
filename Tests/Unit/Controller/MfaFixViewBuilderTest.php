@@ -420,6 +420,127 @@ final class MfaFixViewBuilderTest extends TestCase
     }
 
     #[Test]
+    public function aWrittenSettingThatALaterFileSetsBackIsReportedWithThatCause(): void
+    {
+        $recommended = new MfaFixChange(
+            MfaFixTarget::SystemSetting,
+            'BE/recommendedMfaProvider',
+            'totp',
+            'passkey',
+            MfaFixDisposition::Write,
+        );
+        $skipMfa = new MfaFixChange(
+            MfaFixTarget::ExtensionSetting,
+            'EXTENSIONS/nr_passkeys_be/skipMfaOnPasskeyAuth',
+            '0',
+            '1',
+            MfaFixDisposition::Write,
+        );
+        $group = new MfaFixChange(
+            MfaFixTarget::GroupRecord,
+            'mfa_providers',
+            'totp',
+            'totp,passkey',
+            MfaFixDisposition::Write,
+            recordUid: 10,
+            recordTitle: 'Editors',
+            recordTable: 'be_groups',
+        );
+        $rows = $this->subject->resultRows(
+            MfaFixResult::applied(
+                new MfaFixPlan(new MfaFixRequest(MfaFixGoal::SecondFactor), [$recommended, $skipMfa, $group]),
+                [
+                    new MfaFixOutcome($recommended, true),
+                    new MfaFixOutcome($skipMfa, true),
+                    new MfaFixOutcome($group, true),
+                ],
+            ),
+        );
+
+        // The request after the redirect: additional.php still sets the old provider, nothing sets skipMfaOnPasskeyAuth.
+        $diagnosis = new MfaDiagnosis(
+            new MfaSystemPolicy(
+                requireMfa: MfaSetting::fromValues('BE/requireMfa', '0', '0'),
+                recommendedMfaProvider: MfaSetting::fromValues(
+                    'BE/recommendedMfaProvider',
+                    'totp',
+                    'totp',
+                    ['runtime' => 'totp', 'stored' => 'passkey'],
+                ),
+                extensionSettings: [
+                    MfaSetting::fromValues(
+                        'EXTENSIONS/nr_passkeys_be/skipMfaOnPasskeyAuth',
+                        '1',
+                        '0',
+                        ['runtime' => '1', 'stored' => '1'],
+                    ),
+                ],
+                skipMfaOnPasskeyAuth: true,
+                providers: [],
+            ),
+            [],
+            [],
+            0,
+        );
+
+        $checked = $this->subject->withEffectiveValues($rows, $diagnosis);
+
+        self::assertCount(3, $checked);
+        self::assertIsArray($checked[0]);
+        self::assertSame(
+            [true, '1', 'Written, not in effect', 'badge-warning', 'overriddenAfterWrite'],
+            [
+                $checked[0]['written'] ?? null,
+                $checked[0]['writtenFlag'] ?? null,
+                $checked[0]['status'] ?? null,
+                $checked[0]['badgeClass'] ?? null,
+                $checked[0]['reason'] ?? null,
+            ],
+        );
+        self::assertSame(
+            "\$GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = 'passkey';",
+            $checked[0]['snippet'] ?? null,
+        );
+        self::assertSame('config/system/additional.php', $checked[0]['snippetFile'] ?? null);
+
+        // A setting in effect and a group record keep their rows.
+        self::assertSame($rows[1], $checked[1]);
+        self::assertSame($rows[2], $checked[2]);
+    }
+
+    #[Test]
+    public function theCauseOfAnOverriddenSettingNamesTheValueInEffect(): void
+    {
+        $language = $this->createStub(LanguageService::class);
+        $language
+            ->method('sL')
+            ->willReturnCallback(
+                static fn (
+                    string $label,
+                ): string => str_contains($label, 'overriddenAfterWrite') ? 'Later file sets "%s".' : '',
+            );
+        $GLOBALS['LANG'] = $language;
+        $change          = new MfaFixChange(
+            MfaFixTarget::SystemSetting,
+            'BE/recommendedMfaProvider',
+            'totp',
+            'passkey',
+            MfaFixDisposition::Write,
+        );
+        $rows = $this->subject->resultRows(
+            MfaFixResult::applied(
+                new MfaFixPlan(new MfaFixRequest(MfaFixGoal::SecondFactor), [$change]),
+                [new MfaFixOutcome($change, true)],
+            ),
+        );
+
+        $checked = $this->subject->withEffectiveValues($rows, self::diagnosis());
+
+        self::assertIsArray($checked[0]);
+        self::assertSame('Later file sets "totp".', $checked[0]['reason'] ?? null);
+    }
+
+    #[Test]
     public function theResultRowsOfAStaleResultAreEmpty(): void
     {
         $plan = new MfaFixPlan(new MfaFixRequest(MfaFixGoal::SecondFactor), []);

@@ -1296,6 +1296,9 @@
             <trans-unit id="mfaFix.reason.runtimeOverride" resname="mfaFix.reason.runtimeOverride">
                 <source>The value is set while TYPO3 starts, for example in config/system/additional.php, so a value in settings.php would not apply.</source>
             </trans-unit>
+            <trans-unit id="mfaFix.reason.overriddenAfterWrite" resname="mfaFix.reason.overriddenAfterWrite">
+                <source>settings.php now holds the new value, but a file loaded later, for example config/system/additional.php, sets this setting to "%s", and that value applies.</source>
+            </trans-unit>
             <trans-unit id="mfaFix.reason.settingsNotWritable" resname="mfaFix.reason.settingsNotWritable">
                 <source>The web server cannot write config/system/settings.php.</source>
             </trans-unit>
@@ -1370,6 +1373,9 @@
             </trans-unit>
             <trans-unit id="mfaFix.status.notWritten" resname="mfaFix.status.notWritten">
                 <source>Not written</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.status.overridden" resname="mfaFix.status.overridden">
+                <source>Written, not in effect</source>
             </trans-unit>
             <trans-unit id="mfaFix.back" resname="mfaFix.back">
                 <source>Back to the MFA view</source>
