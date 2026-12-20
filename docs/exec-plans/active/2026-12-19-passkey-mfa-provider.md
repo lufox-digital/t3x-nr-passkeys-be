@@ -77,8 +77,9 @@ resolve a conflict.
   `be_users.mfa`). It stays active without a passkey, so a revoked last
   passkey never turns the second factor off; the challenge page then says
   that no passkey is left, and removing the last passkey in the user
-  settings is refused while the provider is the user's only active,
-  unlocked MFA provider. A passkey alone
+  settings is refused while the provider is active, whatever other MFA
+  providers are active; the refusal tells the user to deactivate the
+  provider first or to add a replacement passkey. A passkey alone
   activates nothing: the first draft
   counted every passkey, and the end-to-end suite showed that every
   password login of a passkey holder then asked for the passkey, also

@@ -357,10 +357,11 @@ final readonly class ManagementController
             $protect = in_array($level, [EnforcementLevel::Required, EnforcementLevel::Enforced], true);
         }
 
-        // The passkey chosen as second factor stays active without a passkey.
-        // Without another usable MFA provider, removing the last passkey would
-        // block the user's own password login.
-        $protectForMfa = !$protect && $this->passkeyMfaChoice->isOnlySecondFactor($backend);
+        // The passkey chosen as second factor stays active without a passkey,
+        // so removing the last one would block the user's own password login.
+        // Other active MFA providers do not lift this: the core may not offer
+        // them at the challenge, and recovery codes run out.
+        $protectForMfa = !$protect && $this->passkeyMfaChoice->isChosen($backend->user);
 
         $removal = $this->credentialRepository->removeOwnedWithResult($credentialUid, $user->uid, $protect || $protectForMfa);
 
@@ -371,7 +372,7 @@ final readonly class ManagementController
         if ($removal === CredentialRemovalResult::LastKey && $protectForMfa) {
             return new JsonResponse(
                 [
-                    'error' => 'Cannot remove your last passkey: the MFA provider "Passkey" is your only active second factor. Set up another MFA provider or add a replacement passkey first.',
+                    'error' => 'Cannot remove your last passkey while the MFA provider "Passkey" is active. Deactivate the MFA provider "Passkey" in the user settings (multi-factor authentication) first, or add a replacement passkey.',
                 ],
                 409,
             );

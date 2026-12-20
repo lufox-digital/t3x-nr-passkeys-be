@@ -58,12 +58,16 @@ The extension registers the MFA provider `passkey`
   user signs in with another active provider, such as recovery codes, or an
   administrator deactivates the provider in the user record. The challenge
   page then says that no passkey is left. Removing the last passkey in the
-  user settings is refused while the provider is active and no other MFA
-  provider of the user is active and unlocked
-  (`PasskeyMfaChoice::isOnlySecondFactor()`,
-  `ManagementController::removeAction()`). With TOTP or recovery codes
-  active and unlocked, the user can still pass the MFA challenge, so the
-  removal is allowed.
+  user settings is refused while the provider is active, whatever other
+  MFA providers are active (`PasskeyMfaChoice::isChosen()`,
+  `ManagementController::removeAction()`). Another active provider is no
+  safe way out: the core may not offer it at the challenge (group field
+  `mfa_providers`, TSconfig `auth.mfa.disableProviders`), and recovery
+  codes run out, one per login. The refusal names the MFA provider
+  "Passkey" and tells the user to deactivate it in the user settings first
+  or to add a replacement passkey. When `disablePasswordLogin` or a group
+  enforcement of Required or Enforced also protects the last passkey, the
+  policy message is returned instead.
 - **Setup confirms or registers.** A user who has a passkey confirms one of
   them with user verification. A user without one registers the first
   passkey there. The server decides which of the two applies.

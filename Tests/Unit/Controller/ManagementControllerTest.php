@@ -34,9 +34,6 @@ use Psr\Http\Message\StreamInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
-use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderManifestInterface;
-use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderPropertyManager;
-use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialRpEntity;
@@ -85,7 +82,7 @@ final class ManagementControllerTest extends TestCase
             $this->configService,
             $this->enforcementService,
             $this->logger,
-            $this->passkeyMfaChoice(),
+            new PasskeyMfaChoice(),
         );
     }
 
@@ -291,12 +288,13 @@ final class ManagementControllerTest extends TestCase
 
     #[Test]
     #[TestWith(['{"passkey":{"active":true,"attempts":0}}', true, 409])]
-    #[TestWith(['{"passkey":{"active":true},"totp":{"active":true,"secret":"x"}}', false, 200])]
+    #[TestWith(['{"passkey":{"active":true},"totp":{"active":true,"secret":"x"}}', true, 409])]
+    #[TestWith(['{"passkey":{"active":true},"recovery-codes":{"active":true,"codes":["hash"]}}', true, 409])]
     #[TestWith(['{"passkey":{"active":true},"totp":{"active":true,"secret":"x","attempts":3}}', true, 409])]
     #[TestWith(['{"passkey":{"active":true},"totp":{"active":false}}', true, 409])]
     #[TestWith(['{"totp":{"active":true,"secret":"x"}}', false, 200])]
     #[TestWith(['', false, 200])]
-    public function removeActionProtectsTheLastPasskeyWhilePasskeyIsTheOnlySecondFactor(
+    public function removeActionProtectsTheLastPasskeyWhilePasskeyIsTheChosenSecondFactor(
         string $mfa,
         bool $protect,
         int $status,
@@ -320,10 +318,9 @@ final class ManagementControllerTest extends TestCase
         self::assertSame($status, $response->getStatusCode());
 
         if ($protect) {
-            self::assertStringContainsString(
-                'MFA provider "Passkey"',
-                (string) $this->decodeResponse($response)['error'],
-            );
+            $error = (string) $this->decodeResponse($response)['error'];
+            self::assertStringContainsString('Deactivate the MFA provider "Passkey" in the user settings', $error);
+            self::assertStringContainsString('or add a replacement passkey', $error);
         }
     }
 
@@ -340,7 +337,7 @@ final class ManagementControllerTest extends TestCase
             $configService,
             $this->enforcementService,
             $this->logger,
-            $this->passkeyMfaChoice(),
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"passkey":{"active":true}}');
         $this->credentialRepository
@@ -442,7 +439,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
-            $this->passkeyMfaChoice(),
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -718,7 +715,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
-            $this->passkeyMfaChoice(),
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest([]);
@@ -893,7 +890,7 @@ final class ManagementControllerTest extends TestCase
             $configServiceEnforced,
             $this->enforcementService,
             $this->logger,
-            $this->passkeyMfaChoice(),
+            new PasskeyMfaChoice(),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -1219,35 +1216,6 @@ final class ManagementControllerTest extends TestCase
             ->method('getOriginalUserIdWhenInSwitchUserMode')
             ->willReturn($switchUserOriginalUid);
         $GLOBALS['BE_USER'] = $backendUser;
-    }
-
-    /**
-     * The MFA providers "passkey" and "totp" as the registry knows them: active
-     * while their entry says so, locked after three attempts.
-     */
-    private function passkeyMfaChoice(): PasskeyMfaChoice
-    {
-        $registry = new MfaProviderRegistry();
-
-        foreach (['passkey', 'totp'] as $identifier) {
-            $provider = $this->createStub(MfaProviderManifestInterface::class);
-            $provider
-                ->method('getIdentifier')
-                ->willReturn($identifier);
-            $provider
-                ->method('isActive')
-                ->willReturnCallback(
-                    static fn (MfaProviderPropertyManager $manager): bool => $manager->getProperty('active') === true,
-                );
-            $provider
-                ->method('isLocked')
-                ->willReturnCallback(
-                    static fn (MfaProviderPropertyManager $manager): bool => $manager->getProperty('attempts', 0) >= 3,
-                );
-            $registry->registerProvider($provider);
-        }
-
-        return new PasskeyMfaChoice($registry);
     }
 
     /**
