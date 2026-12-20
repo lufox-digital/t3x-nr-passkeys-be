@@ -311,9 +311,9 @@ final readonly class MfaDiagnosisViewBuilder
             'hidden'              => $group->hidden,
             'editUrl'             => $this->editUrl('be_groups', $group->uid, $returnUrl),
             'mfaProviders'        => $this->providerTitles($group->mfaProviderList(), $policy),
-            'tsRequired'          => self::tsValue($group->tsConfig, 'required', $group->tsConfig->required),
-            'tsDisableProviders'  => self::tsValue($group->tsConfig, 'disableProviders', $group->tsConfig->disableProviders),
-            'tsRecommended'       => self::tsValue($group->tsConfig, 'recommendedProvider', $group->tsConfig->recommendedProvider),
+            'tsRequired'          => self::tsValue($group->tsConfig, 'required'),
+            'tsDisableProviders'  => self::tsValue($group->tsConfig, 'disableProviders'),
+            'tsRecommended'       => self::tsValue($group->tsConfig, 'recommendedProvider'),
             'tsConfigIncludes'    => implode(', ', $group->tsConfigIncludeList()),
             'enforcement'         => $level instanceof EnforcementLevel ? $this->translate('enforcement.level.' . $level->value, $level->name) : $group->enforcement,
             'gracePeriodDays'     => $group->gracePeriodDays,
@@ -326,10 +326,18 @@ final readonly class MfaDiagnosisViewBuilder
      * The value of a TSconfig option outside condition blocks, and whether a
      * condition block of the field sets or changes it.
      *
+     * @param 'required'|'disableProviders'|'recommendedProvider' $option
+     *
      * @return array{set: bool, value: string, conditional: bool}
      */
-    private static function tsValue(MfaTsConfig $tsConfig, string $option, ?string $value): array
+    private static function tsValue(MfaTsConfig $tsConfig, string $option): array
     {
+        $value = match ($option) {
+            'required'            => $tsConfig->required,
+            'disableProviders'    => $tsConfig->disableProviders,
+            'recommendedProvider' => $tsConfig->recommendedProvider,
+        };
+
         return ['set' => $value !== null, 'value' => $value ?? '', 'conditional' => $tsConfig->isConditional($option)];
     }
 
