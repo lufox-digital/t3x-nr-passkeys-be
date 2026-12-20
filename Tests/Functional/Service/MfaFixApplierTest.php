@@ -179,6 +179,28 @@ final class MfaFixApplierTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aProviderListWithSpacesAndDuplicatesIsReportedAsWrittenOnceTheDataHandlerNormalisedIt(): void
+    {
+        // A list stored without the DataHandler, for example by SQL or an import script.
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_groups')
+            ->update(
+                'be_groups',
+                ['mfa_providers' => 'totp, recovery-codes,totp'],
+                ['uid' => 10],
+            );
+
+        $plan   = $this->plan(new MfaFixRequest(MfaFixGoal::SecondFactor));
+        $result = $this
+            ->applier()
+            ->apply($plan, $plan->fingerprint(), $this->backendUser());
+
+        self::assertContains('groupRecord|10|mfa_providers|written', self::outcomes($result->outcomes));
+        self::assertSame('totp,recovery-codes,passkey', $this->groupField(10, 'mfa_providers'));
+    }
+
+    #[Test]
     public function enforcementWritesLevelAndGracePeriodThroughTheDataHandler(): void
     {
         $plan   = $this->plan(new MfaFixRequest(MfaFixGoal::Enforcement, 11, 'required', 30));

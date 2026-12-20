@@ -31,10 +31,10 @@ use Netresearch\NrPasskeysBe\Domain\Enum\MfaSettingSource;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function array_key_exists;
+use function array_unique;
 use function explode;
 use function implode;
 use function in_array;
-use function rtrim;
 use function sprintf;
 use function var_export;
 
@@ -232,7 +232,8 @@ final readonly class MfaFixPlanner
             );
         }
 
-        $newValue = rtrim($group->mfaProviders, ', ') . ',' . MfaConflict::PASSKEY_PROVIDER;
+        // The DataHandler stores the list trimmed and without duplicates; the read-back compares with that form.
+        $newValue = implode(',', array_unique([...$providers, MfaConflict::PASSKEY_PROVIDER]));
 
         return $context->isAdmin ? $this->groupChange(
             $group,
