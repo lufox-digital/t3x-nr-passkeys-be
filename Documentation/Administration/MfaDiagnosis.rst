@@ -89,10 +89,11 @@ The passkey is not allowed where MFA needs it
 
 Passkeys are enforced, but another MFA provider is recommended
     A group enforces passkeys (level :guilabel:`Required` or
-    :guilabel:`Enforced`), MFA is required, the passkey is allowed, and the
-    recommended provider, from TSconfig or from ``recommendedMfaProvider``, is
-    another one. These users set up that provider first and register a passkey
-    afterwards. The enforcement level comes from the groups assigned in the
+    :guilabel:`Enforced`), MFA is required, the passkey is allowed, the user
+    has no active MFA provider yet, and the recommended provider, from TSconfig
+    or from ``recommendedMfaProvider``, is another one. The MFA setup that
+    recommends it opens only for users without an active provider. These users
+    set up that provider first and register a passkey afterwards. The enforcement level comes from the groups assigned in the
     user record, without subgroups, hidden groups and suspended groups, as at
     login.
 

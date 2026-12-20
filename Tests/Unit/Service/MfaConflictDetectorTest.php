@@ -485,6 +485,24 @@ final class MfaConflictDetectorTest extends TestCase
     }
 
     #[Test]
+    public function recommendedProviderNotPasskeyLeavesOutUsersWithAnActiveProvider(): void
+    {
+        // MfaSetupController refuses the setup once the user has an active provider.
+        $withTotp = self::user(uid: 7, groupProviders: 'totp,passkey', active: ['totp'], enforcement: EnforcementLevel::Required);
+        $without  = self::user(uid: 8, groupProviders: 'totp,passkey', enforcement: EnforcementLevel::Required);
+
+        $finding = self::findingFor(
+            MfaConflict::RecommendedProviderNotPasskey,
+            $this->subject->detect(self::policy(requireMfa: '1', recommended: 'totp'), [], [$withTotp, $without]),
+        );
+
+        self::assertSame(
+            [8],
+            array_map(static fn (MfaAffectedUser $affected): int => $affected->user->uid, $finding->users),
+        );
+    }
+
+    #[Test]
     public function recommendedProviderNotPasskeyIsLeftToPasskeyNotAllowedWhenThePasskeyIsNotAllowed(): void
     {
         $user     = self::user(groupProviders: 'totp', enforcement: EnforcementLevel::Enforced);

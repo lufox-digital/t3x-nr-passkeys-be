@@ -40,7 +40,9 @@ use function in_array;
  *   auth.mfa.disableProviders removes it for everyone, admins included.
  * - Recommended provider: AbstractMfaController::getRecommendedProvider().
  *   TSconfig auth.mfa.recommendedProvider first, then BE.recommendedMfaProvider,
- *   each only if allowed and accepted as default provider.
+ *   each only if allowed and accepted as default provider. Shown on the MFA
+ *   setup, which MfaSetupController opens only while the user has no active
+ *   provider.
  * - MFA step: AbstractUserAuthentication::evaluateMfaRequirements() asks for
  *   the provider of MfaProviderRegistry::getFirstAuthenticationAwareProvider()
  *   whenever the user has an active provider, required or not, and
@@ -217,8 +219,9 @@ final readonly class MfaConflictDetector
         $origins  = [];
 
         foreach ($users as $user) {
-            // An unknown level (invalid group value) is not checked.
-            if (!$user->enforcement instanceof EnforcementLevel || $user->enforcement->severity() < EnforcementLevel::Required->severity() || !$this->isMfaRequired($user, $policy)) {
+            // An unknown level (invalid group value) is not checked. A user with
+            // an active provider never reaches the MFA setup that recommends.
+            if (!$user->enforcement instanceof EnforcementLevel || $user->enforcement->severity() < EnforcementLevel::Required->severity() || !$this->isMfaRequired($user, $policy) || $user->activeProviders !== []) {
                 continue;
             }
 

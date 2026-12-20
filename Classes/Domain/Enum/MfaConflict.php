@@ -30,7 +30,7 @@ enum MfaConflict: string
 
     /**
      * MFA is required and passkeys are enforced, but the MFA setup recommends
-     * another provider.
+     * another provider to a user without an active provider.
      */
     case RecommendedProviderNotPasskey = 'recommendedProviderNotPasskey';
 
