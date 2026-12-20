@@ -45,7 +45,9 @@ The passkey counts as second factor
 Passkey enforcement for a group
     Sets the passkey enforcement level of one backend group and, for the level
     :guilabel:`Required`, the grace period of 1 to 365 days. The other levels
-    have no grace period, and the module leaves the stored one as it is.
+    have no grace period: the form checks the field only while
+    :guilabel:`Required` is selected, and the module leaves the stored grace
+    period as it is.
 
 Groups without MFA providers
 ----------------------------

@@ -178,6 +178,36 @@ test.describe('MFA fix', () => {
         await expect(frame.locator('#passkey-mfa-fix-confirm')).toBeVisible();
     });
 
+    test('previews another level with any grace period and keeps the bounds for "Required"', async ({ page }) => {
+        await page.goto('/typo3/module/admin/passkeys/mfa');
+        const frame = page.frameLocator('#typo3-contentIframe');
+        await frame.locator('#passkey-mfa-fix-open').click();
+
+        const form = frame.locator('#passkey-mfa-fix-goal-enforcement');
+        const group = form.getByLabel('Backend group');
+        const value = await group.locator('option', { hasText: GROUP }).first().getAttribute('value');
+        await group.selectOption(value ?? '');
+        const level = form.getByLabel('Enforcement level');
+        const graceDays = form.getByLabel('Grace period in days');
+
+        // "Enforced" has no grace period, so a value outside 1 to 365 must not stop the preview.
+        await level.selectOption('enforced');
+        await graceDays.fill('0');
+        await form.getByRole('button').click();
+        await expect(frame.locator('#passkey-mfa-fix-preview[data-goal="enforcement"]')).toBeVisible();
+        await expect(frame.locator('#passkey-mfa-fix-changes tr[data-setting="passkey_enforcement"]')).toContainText('enforced');
+
+        // For "Required" the browser still refuses a grace period outside 1 to 365.
+        await expect(level).toHaveValue('enforced');
+        await level.selectOption('required');
+        await graceDays.fill('0');
+        expect(await graceDays.evaluate((input: HTMLInputElement) => input.validity.rangeUnderflow)).toBe(true);
+        await graceDays.fill('366');
+        expect(await graceDays.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow)).toBe(true);
+        await graceDays.fill('7');
+        expect(await graceDays.evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(true);
+    });
+
     test('renders the preview in the dark colour scheme', async ({ page }) => {
         await page.emulateMedia({ colorScheme: 'dark' });
         const frame = await openPreviewFromConflict(page);

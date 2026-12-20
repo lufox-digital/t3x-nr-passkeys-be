@@ -288,6 +288,9 @@ final class AdminModuleController
             $this->mfaFixViewBuilder->preview($diagnosis, $plan, $formToken, $notice === 'stale') + ['invalidToken' => $notice === 'invalidToken'],
         );
 
+        // Sets the bounds of the grace period only while the level "Required" is selected.
+        $this->pageRenderer->loadJavaScriptModule('@netresearch/nr-passkeys-be/MfaFix.js');
+
         return $moduleTemplate->renderResponse('AdminModule/MfaFix');
     }
 

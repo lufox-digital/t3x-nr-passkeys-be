@@ -67,7 +67,7 @@
                             <div class="form-group">
                                 <label class="form-label" for="passkey-mfa-fix-grace-days"><f:translate key="mfaFix.field.graceDays" extensionName="NrPasskeysBe" /></label>
                                 <input class="form-control" type="number" id="passkey-mfa-fix-grace-days" name="graceDays"
-                                       min="{graceDaysMin}" max="{graceDaysMax}" step="1" inputmode="numeric"
+                                       data-grace-days-min="{graceDaysMin}" data-grace-days-max="{graceDaysMax}" step="1" inputmode="numeric"
                                        value="{graceDaysValue}"
                                        aria-describedby="passkey-mfa-fix-grace-days-help" />
                                 <div class="form-text" id="passkey-mfa-fix-grace-days-help"><f:translate key="mfaFix.field.graceDays.help" extensionName="NrPasskeysBe" arguments="{0: graceDaysMin, 1: graceDaysMax}" /></div>

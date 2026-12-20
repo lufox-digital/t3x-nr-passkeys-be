@@ -699,6 +699,28 @@ final class AdminModuleControllerTest extends TestCase
     }
 
     #[Test]
+    public function mfaFixActionLoadsTheModuleThatBindsTheGracePeriodBoundsToTheLevel(): void
+    {
+        $captured = [];
+        $this->pageRenderer
+            ->expects(self::once())
+            ->method('loadJavaScriptModule')
+            ->with(
+                '@netresearch/nr-passkeys-be/MfaFix.js',
+            );
+        $subject = $this->mfaFixSubject($captured, $this->createStub(MfaFixApplier::class));
+        $request = $this->createStub(ServerRequestInterface::class);
+        $request
+            ->method('getMethod')
+            ->willReturn('GET');
+        $request
+            ->method('getQueryParams')
+            ->willReturn(['goal' => 'enforcement']);
+
+        $subject->mfaFixAction($request);
+    }
+
+    #[Test]
     public function mfaFixActionPreviewsTheGoalOfTheFormWhenTheGoalFormWasPosted(): void
     {
         $captured = [];

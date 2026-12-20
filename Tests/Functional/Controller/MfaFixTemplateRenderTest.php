@@ -128,7 +128,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
 
         // Form fields: the hidden group is marked, the level of the request is not preselected without one.
         self::assertStringContainsString('<option value="12">Parent [12] (hidden)</option>', $html);
-        self::assertStringContainsString('min="1" max="365"', $html);
+        self::assertStringContainsString('data-grace-days-min="1" data-grace-days-max="365"', $html);
         self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
     }
 
@@ -170,6 +170,14 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
             '<h3 class="card-title" id="passkey-mfa-fix-goal-secondFactor-title">',
             $form[1],
         );
+
+        // The grace period counts only for the level "Required". The template carries the bounds as data, and
+        // MfaFix.js sets min and max only while that level is selected, so that the browser does not refuse the
+        // preview of another level for a grace period it does not use.
+        self::assertSame(1, preg_match('#<input\b[^>]*id="passkey-mfa-fix-grace-days"[^>]*>#', $html, $graceInput));
+        self::assertStringContainsString('data-grace-days-min="1"', $graceInput[0]);
+        self::assertStringContainsString('data-grace-days-max="365"', $graceInput[0]);
+        self::assertDoesNotMatchRegularExpression('#\s(min|max)=#', $graceInput[0]);
 
         // Each form takes its name from the goal's title, so the button in the card footer keeps its context.
         foreach (['secondFactor', 'enforcement'] as $goal) {
