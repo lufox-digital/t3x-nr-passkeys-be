@@ -163,7 +163,9 @@ final readonly class MfaConflictDetector
 
             if ($user->mergedTsConfig->disables(MfaConflict::PASSKEY_PROVIDER)) {
                 foreach ($this->groupsOf($user, $groups) as $group) {
-                    if ($group->tsConfig->disables(MfaConflict::PASSKEY_PROVIDER)) {
+                    $conditional = $group->tsConfig->isConditional('disableProviders');
+
+                    if ($group->tsConfig->disables(MfaConflict::PASSKEY_PROVIDER) || $conditional) {
                         $origins = self::withOrigin(
                             $origins,
                             new MfaSettingOrigin(
@@ -171,12 +173,15 @@ final readonly class MfaConflictDetector
                                 'auth.mfa.disableProviders',
                                 $group->uid,
                                 $group->title,
+                                $conditional && !$group->tsConfig->disables(MfaConflict::PASSKEY_PROVIDER),
                             ),
                         );
                     }
                 }
 
-                if ($user->ownTsConfig->disables(MfaConflict::PASSKEY_PROVIDER)) {
+                $conditional = $user->ownTsConfig->isConditional('disableProviders');
+
+                if ($user->ownTsConfig->disables(MfaConflict::PASSKEY_PROVIDER) || $conditional) {
                     $origins = self::withOrigin(
                         $origins,
                         new MfaSettingOrigin(
@@ -184,6 +189,7 @@ final readonly class MfaConflictDetector
                             'auth.mfa.disableProviders',
                             $user->uid,
                             $user->username,
+                            $conditional && !$user->ownTsConfig->disables(MfaConflict::PASSKEY_PROVIDER),
                         ),
                     );
                 }
@@ -263,7 +269,9 @@ final readonly class MfaConflictDetector
 
             if ($recommended === ($user->mergedTsConfig->recommendedProvider ?? '')) {
                 foreach ($this->groupsOf($user, $groups) as $group) {
-                    if ($group->tsConfig->recommendedProvider === $recommended) {
+                    $certain = $group->tsConfig->recommendedProvider === $recommended;
+
+                    if ($certain || $group->tsConfig->isConditional('recommendedProvider')) {
                         $origins = self::withOrigin(
                             $origins,
                             new MfaSettingOrigin(
@@ -271,12 +279,15 @@ final readonly class MfaConflictDetector
                                 'auth.mfa.recommendedProvider',
                                 $group->uid,
                                 $group->title,
+                                !$certain,
                             ),
                         );
                     }
                 }
 
-                if ($user->ownTsConfig->recommendedProvider === $recommended) {
+                $certain = $user->ownTsConfig->recommendedProvider === $recommended;
+
+                if ($certain || $user->ownTsConfig->isConditional('recommendedProvider')) {
                     $origins = self::withOrigin(
                         $origins,
                         new MfaSettingOrigin(
@@ -284,6 +295,7 @@ final readonly class MfaConflictDetector
                             'auth.mfa.recommendedProvider',
                             $user->uid,
                             $user->username,
+                            !$certain,
                         ),
                     );
                 }
@@ -432,8 +444,9 @@ final readonly class MfaConflictDetector
 
     /**
      * Whether the TSconfig field of a group or the user record sets
-     * auth.mfa.disableProviders with the passkey; if not, the value comes from
-     * TSconfig of an extension, BE.defaultUserTSconfig or an included file.
+     * auth.mfa.disableProviders with the passkey outside a condition block; if
+     * not, the value comes from a condition block of such a field, TSconfig of
+     * an extension, BE.defaultUserTSconfig or an included file.
      *
      * @param array<int, MfaGroupSettings> $groups
      */
@@ -449,7 +462,8 @@ final readonly class MfaConflictDetector
     }
 
     /**
-     * Whether a group or the user record sets auth.mfa.recommendedProvider.
+     * Whether a group or the user record sets auth.mfa.recommendedProvider
+     * outside a condition block.
      *
      * @param array<int, MfaGroupSettings> $groups
      */

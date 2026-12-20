@@ -53,6 +53,23 @@ final class MfaTsConfigTest extends TestCase
     }
 
     #[Test]
+    public function fromTsConfigArraysKeepsTheValuesOutsideConditionsAndMarksWhatAConditionChanges(): void
+    {
+        $tsConfig = MfaTsConfig::fromTsConfigArrays(
+            ['auth.' => ['mfa.' => ['required' => '1', 'recommendedProvider' => 'totp']]],
+            ['auth.' => ['mfa.' => ['required' => '1', 'recommendedProvider' => 'passkey', 'disableProviders' => 'passkey']]],
+        );
+
+        self::assertSame('1', $tsConfig->required);
+        self::assertFalse($tsConfig->isConditional('required'));
+        self::assertSame('totp', $tsConfig->recommendedProvider);
+        self::assertTrue($tsConfig->isConditional('recommendedProvider'));
+        self::assertNull($tsConfig->disableProviders);
+        self::assertFalse($tsConfig->disables('passkey'));
+        self::assertTrue($tsConfig->isConditional('disableProviders'));
+    }
+
+    #[Test]
     public function disablesComparesLikeTheCoreWithoutTrimming(): void
     {
         // GeneralUtility::inList() does not trim, so " passkey" does not disable "passkey".

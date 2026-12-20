@@ -288,13 +288,22 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     #[Test]
     public function groupRowsShowProvidersTsConfigAndEnforcement(): void
     {
-        $group = new MfaGroupSettings(3, 'Editors', true, 'totp,passkey', new MfaTsConfig(['required' => '1']), 'required', 14);
+        $group = new MfaGroupSettings(
+            3,
+            'Editors',
+            true,
+            'totp,passkey',
+            new MfaTsConfig(['required' => '1'], ['disableProviders']),
+            'required',
+            14,
+        );
 
         $row = $this->subject->build(self::diagnosis([], groups: [$group]))['groups'][0];
 
         self::assertSame('Time-based one-time password, Passkey', $row['mfaProviders']);
-        self::assertSame(['set' => true, 'value' => '1'], $row['tsRequired']);
-        self::assertSame(['set' => false, 'value' => ''], $row['tsDisableProviders']);
+        self::assertSame(['set' => true, 'value' => '1', 'conditional' => false], $row['tsRequired']);
+        // Set only in a condition block: no value of the record, but marked.
+        self::assertSame(['set' => false, 'value' => '', 'conditional' => true], $row['tsDisableProviders']);
         self::assertTrue($row['hidden']);
         self::assertTrue($row['enforcementIsActive']);
         self::assertFalse($row['enforcementInvalid']);

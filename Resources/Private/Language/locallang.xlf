@@ -957,6 +957,9 @@
             <trans-unit id="mfaDiagnosis.conflict.origins" resname="mfaDiagnosis.conflict.origins">
                 <source>Where it is set</source>
             </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.originConditional" resname="mfaDiagnosis.conflict.originConditional">
+                <source>inside a condition: the source only where the condition matches</source>
+            </trans-unit>
             <trans-unit id="mfaDiagnosis.conflict.users" resname="mfaDiagnosis.conflict.users">
                 <source>Affected users</source>
             </trans-unit>
@@ -1121,6 +1124,9 @@
             </trans-unit>
             <trans-unit id="mfaDiagnosis.groups.hidden" resname="mfaDiagnosis.groups.hidden">
                 <source>hidden</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.groups.conditional" resname="mfaDiagnosis.groups.conditional">
+                <source>set or changed in a condition</source>
             </trans-unit>
             <trans-unit id="mfaDiagnosis.tsConfigIncludes" resname="mfaDiagnosis.tsConfigIncludes">
                 <source>Included TSconfig files</source>

@@ -183,6 +183,27 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aTsConfigValueSetInsideAConditionIsNotReadAsAValueOfTheRecord(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/Fixtures/mfa_conditional_be_groups.csv');
+
+        $groups = [];
+
+        foreach ($this->diagnose()->groups as $group) {
+            $groups[$group->uid] = $group->tsConfig;
+        }
+
+        // Values set only inside a condition block, [ELSE] included, are no value of the record.
+        self::assertNull($groups[60]->disableProviders);
+        self::assertNull($groups[61]->required);
+        self::assertSame('totp', $groups[60]->recommendedProvider);
+        self::assertFalse($groups[60]->isConditional('recommendedProvider'));
+        self::assertTrue($groups[60]->isConditional('disableProviders'));
+        self::assertTrue($groups[61]->isConditional('required'));
+        self::assertFalse($groups[61]->isConditional('disableProviders'));
+    }
+
+    #[Test]
     public function aRuntimeValueOtherThanTheStoredOneIsReported(): void
     {
         $GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider']                         = 'passkey';

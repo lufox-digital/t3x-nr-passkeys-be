@@ -16,6 +16,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\MfaGroupSettings;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSetting;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSettingOrigin;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaSystemPolicy;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaTsConfig;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaUnreadableUser;
 use Netresearch\NrPasskeysBe\Domain\Dto\MfaUserFacts;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
@@ -258,6 +259,7 @@ final readonly class MfaDiagnosisViewBuilder
             'detail'      => $origin->detail,
             'recordTitle' => $origin->recordTitle,
             'url'         => $origin->recordUid > 0 ? $url : '',
+            'conditional' => $origin->conditional,
         ];
     }
 
@@ -309,9 +311,9 @@ final readonly class MfaDiagnosisViewBuilder
             'hidden'              => $group->hidden,
             'editUrl'             => $this->editUrl('be_groups', $group->uid, $returnUrl),
             'mfaProviders'        => $this->providerTitles($group->mfaProviderList(), $policy),
-            'tsRequired'          => self::tsValue($group->tsConfig->required !== null, $group->tsConfig->required ?? ''),
-            'tsDisableProviders'  => self::tsValue($group->tsConfig->disableProviders !== null, $group->tsConfig->disableProviders ?? ''),
-            'tsRecommended'       => self::tsValue($group->tsConfig->recommendedProvider !== null, $group->tsConfig->recommendedProvider ?? ''),
+            'tsRequired'          => self::tsValue($group->tsConfig, 'required', $group->tsConfig->required),
+            'tsDisableProviders'  => self::tsValue($group->tsConfig, 'disableProviders', $group->tsConfig->disableProviders),
+            'tsRecommended'       => self::tsValue($group->tsConfig, 'recommendedProvider', $group->tsConfig->recommendedProvider),
             'tsConfigIncludes'    => implode(', ', $group->tsConfigIncludeList()),
             'enforcement'         => $level instanceof EnforcementLevel ? $this->translate('enforcement.level.' . $level->value, $level->name) : $group->enforcement,
             'gracePeriodDays'     => $group->gracePeriodDays,
@@ -321,11 +323,14 @@ final readonly class MfaDiagnosisViewBuilder
     }
 
     /**
-     * @return array{set: bool, value: string}
+     * The value of a TSconfig option outside condition blocks, and whether a
+     * condition block of the field sets or changes it.
+     *
+     * @return array{set: bool, value: string, conditional: bool}
      */
-    private static function tsValue(bool $set, string $value): array
+    private static function tsValue(MfaTsConfig $tsConfig, string $option, ?string $value): array
     {
-        return ['set' => $set, 'value' => $value];
+        return ['set' => $value !== null, 'value' => $value ?? '', 'conditional' => $tsConfig->isConditional($option)];
     }
 
     /**

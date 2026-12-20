@@ -81,12 +81,15 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
                         14,
                         tsConfigIncludes: 'EXT:site/Configuration/editors.tsconfig',
                     ),
-                    new MfaGroupSettings(4, 'Broken group', false, 'totp', new MfaTsConfig(), 'bogus', 0),
+                    new MfaGroupSettings(4, 'Broken group', false, 'totp', new MfaTsConfig([], ['disableProviders']), 'bogus', 0),
                 ],
                 [
                     new MfaConflictFinding(
                         MfaConflict::PasskeyNotAllowed,
-                        [new MfaSettingOrigin(MfaSettingSource::GroupRecord, 'mfa_providers', 3, 'Hidden editors')],
+                        [
+                            new MfaSettingOrigin(MfaSettingSource::GroupRecord, 'mfa_providers', 3, 'Hidden editors'),
+                            new MfaSettingOrigin(MfaSettingSource::GroupTsConfig, 'auth.mfa.disableProviders', 4, 'Broken group', true),
+                        ],
                         [new MfaAffectedUser($admin, ['totp'], '')],
                     ),
                     new MfaConflictFinding(
@@ -138,6 +141,9 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('callout-info', $html);
         self::assertStringContainsString('The passkey is not allowed where MFA needs it', $html);
         self::assertStringContainsString('A passkey login counts as second factor only with user verification', $html);
+        // A value set in a condition block is marked, in the origins of a conflict and in the table of groups.
+        self::assertSame(1, substr_count($html, '<span class="badge badge-info">inside a condition: the source only where the condition matches</span>'));
+        self::assertSame(1, substr_count($html, '<span class="badge badge-info">set or changed in a condition</span>'));
         self::assertStringContainsString('this user cannot sign in.', $html);
         self::assertStringContainsString('id="passkey-mfa-unreadable-users"', $html);
         self::assertStringContainsString('edit%5Bbe_users%5D%5B9%5D=edit', $html);
@@ -147,13 +153,13 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('edit%5Bbe_users%5D%5B1%5D=edit', $html);
 
         // Links that stand inside a line of text are underlined, as TYPO3 v14 does in a callout and v13 does not:
-        // the origin record link and the user link followed by its groups. A link alone in its item stays plain,
+        // the two origin record links and the user link followed by its groups. A link alone in its item stays plain,
         // as the link of a user without groups does.
         self::assertMatchesRegularExpression(
             '#<a class="text-decoration-underline" href="[^"]*edit%5Bbe_groups%5D%5B3%5D=edit#',
             $html,
         );
-        self::assertSame(2, substr_count($html, '<a class="text-decoration-underline" '));
+        self::assertSame(3, substr_count($html, '<a class="text-decoration-underline" '));
         self::assertMatchesRegularExpression('#<li><a href="[^"]*edit%5Bbe_users%5D%5B9%5D=edit#', $html);
         self::assertMatchesRegularExpression('#<li><a href="[^"]*edit%5Bbe_users%5D%5B7%5D=edit#', $html);
         self::assertStringContainsString(

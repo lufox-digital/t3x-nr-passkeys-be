@@ -309,6 +309,40 @@ final class MfaConflictDetectorTest extends TestCase
     }
 
     #[Test]
+    public function aTsConfigValueSetInsideAConditionIsNamedAsConditionalOrigin(): void
+    {
+        $conditional = new MfaTsConfig([], ['disableProviders', 'recommendedProvider']);
+        $groups      = [1 => self::group(1, providers: 'totp,passkey', tsConfig: $conditional, enforcement: 'required')];
+        $disabled    = self::user(
+            uid: 3,
+            groupUids: [1],
+            groupProviders: 'totp,passkey',
+            merged: new MfaTsConfig(['disableProviders' => 'passkey']),
+            own: $conditional,
+        );
+        $recommended = self::user(
+            uid: 4,
+            groupUids: [1],
+            groupProviders: 'totp,passkey',
+            merged: new MfaTsConfig(['recommendedProvider' => 'totp']),
+            enforcement: EnforcementLevel::Required,
+            enforcementGroupUids: [1],
+        );
+
+        $findings = $this->subject->detect(self::policy(requireMfa: '1', recommended: 'passkey'), $groups, [$disabled, $recommended]);
+
+        // The condition may not match, so the TSconfig outside the records stays a possible source.
+        self::assertSame(
+            ['groupTsConfig|1|auth.mfa.disableProviders|conditional', 'userTsConfig|3|auth.mfa.disableProviders|conditional', 'globalTsConfig|0|auth.mfa.disableProviders'],
+            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), self::findingFor(MfaConflict::PasskeyNotAllowed, $findings)->origins),
+        );
+        self::assertSame(
+            ['groupRecord|1|passkey_enforcement', 'groupTsConfig|1|auth.mfa.recommendedProvider|conditional', 'globalTsConfig|0|auth.mfa.recommendedProvider'],
+            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), self::findingFor(MfaConflict::RecommendedProviderNotPasskey, $findings)->origins),
+        );
+    }
+
+    #[Test]
     public function passkeyNotAllowedIsReportedWithoutRequiredMfaWhenTheMfaStepAsksForThePasskey(): void
     {
         $user = self::user(groupProviders: 'totp', active: ['passkey'], first: 'passkey');

@@ -33,6 +33,7 @@
                                                 </f:if>
                                             </f:if>
                                             &ndash; <code>{origin.detail}</code>
+                                            <f:if condition="{origin.conditional}"><span class="badge badge-info"><f:translate key="mfaDiagnosis.conflict.originConditional" extensionName="NrPasskeysBe" /></span></f:if>
                                         </li>
                                     </f:for>
                                 </ul>
@@ -219,5 +220,6 @@
         <f:then><code>{value.value}</code></f:then>
         <f:else><span class="text-muted">-</span></f:else>
     </f:if>
+    <f:if condition="{value.conditional}"><span class="badge badge-info"><f:translate key="mfaDiagnosis.groups.conditional" extensionName="NrPasskeysBe" /></span></f:if>
 </f:section>
 </html>

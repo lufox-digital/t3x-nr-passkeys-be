@@ -47,7 +47,9 @@ Backend groups
     :typoscript:`auth.mfa.disableProviders` and
     :typoscript:`auth.mfa.recommendedProvider` of the group record, and the
     passkey enforcement level with its grace period. Each group links to its
-    record. On TYPO3 v14, a group whose field :guilabel:`Include static TSconfig`
+    record. The TSconfig columns show the value set outside condition blocks;
+    an option that a condition block of the field (``[...]`` or ``[ELSE]``)
+    sets or changes is marked :guilabel:`set or changed in a condition`. On TYPO3 v14, a group whose field :guilabel:`Include static TSconfig`
     (``tsconfig_includes``) names files shows them under its title. The view
     does not read these files.
 
@@ -59,7 +61,10 @@ with a link to the group or user record. A TSconfig value that no group or
 user record sets in its :guilabel:`TSconfig` field is listed as not set in a
 record's TSconfig field, with the possible sources: user TSconfig of an
 extension, ``BE.defaultUserTSconfig`` (TYPO3 v12 and v13) and, on TYPO3 v14,
-a file included by the user or a group record. The included files of an
+a file included by the user or a group record. A record that sets the value
+only inside a condition block is named as well, marked
+:guilabel:`inside a condition`: it is the source only where that condition
+matches. The included files of an
 affected user are shown with the user, those of a group in the table of
 backend groups.
 
