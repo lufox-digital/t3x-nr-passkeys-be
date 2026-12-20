@@ -150,7 +150,10 @@ your MFA providers is locked.
 
 Registering a passkey in :guilabel:`User Settings > Passkeys` alone does not
 make it your second factor. Only choosing it on the MFA page does, so a
-password login without your device keeps working until you choose it.
+password login without your device keeps working until you choose it,
+unless the configuration blocks password login for users with a passkey:
+:confval:`disablePasswordLogin`, or a group enforcement of
+:guilabel:`Enforced` (or :guilabel:`Required` after the grace period).
 
 The second factor always needs user verification (PIN or biometric). A
 security key that only confirms presence by touch cannot be used for it,
