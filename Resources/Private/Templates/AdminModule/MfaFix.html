@@ -27,8 +27,7 @@
         <h2><f:translate key="mfaFix.goal.title" extensionName="NrPasskeysBe" /></h2>
         <div class="row">
             <div class="col-md-6 mb-3">
-                <f:comment>nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Fluid template; the preview changes nothing, and the backend route URL carries the route token</f:comment>
-                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-secondFactor" aria-labelledby="passkey-mfa-fix-goal-secondFactor-title">
+                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-secondFactor" aria-labelledby="passkey-mfa-fix-goal-secondFactor-title"><f:comment>nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Fluid template; the preview changes nothing, and the backend route URL carries the route token</f:comment>
                     <input type="hidden" name="goal" value="secondFactor" />
                     <div class="card h-100 mb-0">
                         <div class="card-body">
@@ -42,8 +41,7 @@
                 </form>
             </div>
             <div class="col-md-6 mb-3">
-                <f:comment>nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Fluid template; the preview changes nothing, and the backend route URL carries the route token</f:comment>
-                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-enforcement" aria-labelledby="passkey-mfa-fix-goal-enforcement-title">
+                <form method="post" action="{previewUrl}" id="passkey-mfa-fix-goal-enforcement" aria-labelledby="passkey-mfa-fix-goal-enforcement-title"><f:comment>nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Fluid template; the preview changes nothing, and the backend route URL carries the route token</f:comment>
                     <input type="hidden" name="goal" value="enforcement" />
                     <div class="card h-100 mb-0">
                         <fieldset class="card-body">
@@ -124,8 +122,7 @@
                     </f:if>
                     <f:if condition="{canApply}">
                         <f:then>
-                            <f:comment>nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Fluid template; the form carries the formToken field, which the controller validates</f:comment>
-                            <form method="post" action="{applyUrl}" id="passkey-mfa-fix-confirm">
+                            <form method="post" action="{applyUrl}" id="passkey-mfa-fix-confirm"><f:comment>nosemgrep: python.django.security.django-no-csrf-token.django-no-csrf-token -- a Fluid template; the form carries the formToken field, which the controller validates</f:comment>
                                 <input type="hidden" name="goal" value="{request.goal}" />
                                 <input type="hidden" name="groupUid" value="{request.groupUid}" />
                                 <input type="hidden" name="level" value="{request.level}" />
