@@ -1,5 +1,5 @@
-import { CDPSession, Page } from '@playwright/test';
-import { test, expect, ADMIN_PASS } from './fixtures';
+import { APIResponse, Browser, CDPSession, Page } from '@playwright/test';
+import { test, expect, ADMIN_PASS, loginAsAdmin } from './fixtures';
 
 /**
  * A passkey as the MFA provider "Passkey" on the core MFA pages.
@@ -10,6 +10,9 @@ import { test, expect, ADMIN_PASS } from './fixtures';
  * passkey through the core form, a later password login asks for that
  * passkey as the second factor, and a passkey login is let through without
  * a second prompt.
+ *
+ * Each test first puts its user back into the fixture state, so a retry or a
+ * second run on the same database starts where the first run started.
  *
  * Copyright (c) 2025-2026 Lufox Digital GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -52,7 +55,72 @@ async function passwordLogin(page: Page, username: string = MFA_USER): Promise<v
     await page.waitForLoadState('networkidle');
 }
 
-test('passkey is offered, set up and asked for as the second factor', async ({ page }) => {
+/**
+ * Puts a fixture user back into the state of Tests/Fixtures/e2e-admin.sql: no
+ * MFA provider and no passkey that still counts. A test that stopped after the
+ * setup leaves both behind, and the next attempt would then be asked for the
+ * passkey of an authenticator the new browser does not have.
+ *
+ * The browser has no access to the database, so an administrator does it in
+ * the backend: the core deactivates the MFA providers and the passkey
+ * administration revokes the passkeys. Revoked passkeys stay in the table and
+ * count for nothing.
+ */
+async function resetMfaUser(browser: Browser, username: string): Promise<void> {
+    const context = await browser.newContext();
+    try {
+        const page = await context.newPage();
+        await loginAsAdmin(page);
+
+        const ajaxUrl = async (key: string, query: Record<string, string> = {}): Promise<string> => {
+            const route = await page.evaluate((k: string) => (window as any).TYPO3?.settings?.ajaxUrls?.[k] ?? null, key);
+            expect(route, `AJAX URL ${key}`).toBeTruthy();
+            const url = new URL(route, 'http://localhost');
+            for (const [name, value] of Object.entries(query)) {
+                url.searchParams.set(name, value);
+            }
+            return url.pathname + url.search;
+        };
+        // Sudo mode answers the first call to a protected route with 422.
+        const send = async (call: () => Promise<APIResponse>): Promise<unknown> => {
+            let response = await call();
+            if (response.status() === 422) {
+                const verifyActionUri = (await response.json()).sudoModeInitialization?.verifyActionUri;
+                expect(verifyActionUri, 'sudo mode verify URI').toBeTruthy();
+                const verified = await page.request.post(verifyActionUri, { form: { password: ADMIN_PASS } });
+                expect(verified.ok(), 'sudo mode verification').toBe(true);
+                response = await call();
+            }
+            expect(response.status(), await response.text()).toBe(200);
+            return response.json();
+        };
+
+        const searchUrl = await ajaxUrl('livesearch', { query: username });
+        const search = await send(() => page.request.get(searchUrl)) as { results: { itemTitle: string; extraData: { table: string; uid: number } }[] };
+        const matches = search.results.filter((item) => item.extraData.table === 'be_users' && item.itemTitle === username);
+        expect(matches, `backend user ${username}`).toHaveLength(1);
+        const uid = matches[0].extraData.uid;
+
+        // Without a provider name the core deactivates every active provider,
+        // and answers success false when there was none.
+        const mfaUrl = await ajaxUrl('mfa');
+        const mfa = await send(() => page.request.post(mfaUrl, {
+            form: { action: 'deactivate', userId: String(uid), tableName: 'be_users' },
+        })) as { remaining: number };
+        expect(mfa.remaining, 'active MFA providers').toBe(0);
+
+        const revokeUrl = await ajaxUrl('passkeys_admin_revoke_all');
+        await send(() => page.request.post(revokeUrl, { data: { beUserUid: uid } }));
+        const listUrl = await ajaxUrl('passkeys_admin_list', { beUserUid: String(uid) });
+        const list = await send(() => page.request.get(listUrl)) as { credentials: { isRevoked: boolean }[] };
+        expect(list.credentials.filter((credential) => !credential.isRevoked), 'passkeys').toEqual([]);
+    } finally {
+        await context.close();
+    }
+}
+
+test('passkey is offered, set up and asked for as the second factor', async ({ page, browser }) => {
+    await resetMfaUser(browser, MFA_USER);
     const { cdp, authenticatorId } = await addAuthenticator(page);
     await presence(cdp, authenticatorId, false);
 
@@ -113,7 +181,8 @@ test('passkey is offered, set up and asked for as the second factor', async ({ p
     await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
 });
 
-test('passkey is chosen in the MFA module, confirmed again and asked for', async ({ page }) => {
+test('passkey is chosen in the MFA module, confirmed again and asked for', async ({ page, browser }) => {
+    await resetMfaUser(browser, MODULE_USER);
     const { cdp, authenticatorId } = await addAuthenticator(page);
     await presence(cdp, authenticatorId, false);
 
