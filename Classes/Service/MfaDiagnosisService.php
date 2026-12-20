@@ -536,9 +536,12 @@ final readonly class MfaDiagnosisService
         return is_numeric($value) ? (int) $value : 0;
     }
 
+    /**
+     * An integer setting as the core reads it, with an (int) cast: true is "1".
+     */
     private static function intString(mixed $value): string
     {
-        return (string) self::int($value);
+        return (string) (is_scalar($value) ? (int) $value : 0);
     }
 
     private static function nullableIntString(mixed $value): ?string

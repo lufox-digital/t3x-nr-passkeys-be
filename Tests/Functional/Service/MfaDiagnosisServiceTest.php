@@ -430,6 +430,23 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aBooleanRequireMfaSetAtRuntimeIsReadAsTheCoreCastsIt(): void
+    {
+        $confVars = $GLOBALS['TYPO3_CONF_VARS'];
+
+        try {
+            $GLOBALS['TYPO3_CONF_VARS']['BE']['requireMfa'] = true;
+            $diagnosis                                      = $this->diagnose();
+        } finally {
+            $GLOBALS['TYPO3_CONF_VARS'] = $confVars;
+        }
+
+        // BackendUserAuthentication::isMfaSetupRequired() reads the setting with an (int) cast, so true means 1.
+        self::assertSame('1', $diagnosis->policy->requireMfa->effectiveValue);
+        self::assertSame(1, $diagnosis->policy->requireMfaLevel());
+    }
+
+    #[Test]
     public function aResolvedGroupThatIsNoRecordIsLeftOut(): void
     {
         $container = $this->getContainer();
