@@ -26,6 +26,7 @@ use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Utility\Exception\MissingArrayPathException;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_filter;
 use function dirname;
 use function file_exists;
 use function hash_equals;
@@ -33,6 +34,7 @@ use function implode;
 use function is_bool;
 use function is_numeric;
 use function is_scalar;
+use function is_string;
 use function is_writable;
 
 /**
@@ -128,7 +130,8 @@ final readonly class MfaFixApplier
         $dataHandler->start($data, [], $backendUser);
         $dataHandler->process_datamap();
 
-        return implode(' ', $dataHandler->errorLog);
+        // TYPO3 12.4 and 13.4 type the error log as a plain array.
+        return implode(' ', array_filter($dataHandler->errorLog, is_string(...)));
     }
 
     /**

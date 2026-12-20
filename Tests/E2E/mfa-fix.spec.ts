@@ -2,7 +2,7 @@
  * Copyright (c) 2025-2026 Lufox Digital GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { FrameLocator, Page } from '@playwright/test';
 import { test, expect, loginAsAdmin, ADMIN_PASS } from './fixtures';
@@ -70,11 +70,16 @@ test.describe('MFA fix', () => {
     });
 
     test('previews the fix of a conflict, applies it and lists what was written', async ({ page }) => {
-        test.skip(!existsSync(SETTINGS_FILE), 'needs the instance of runTests.sh -s e2e to restore settings.php');
+        // Read in place of a separate existence check, so the file cannot change between check and read.
+        let settingsBefore = '';
+        try {
+            settingsBefore = readFileSync(SETTINGS_FILE, 'utf8');
+        } catch {
+            test.skip(true, 'needs the instance of runTests.sh -s e2e to restore settings.php');
+        }
 
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
-        const settingsBefore = readFileSync(SETTINGS_FILE, 'utf8');
         let groupUid = '';
         let failure: unknown = null;
 
