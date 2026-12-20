@@ -12,10 +12,28 @@ const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR || '.Build/screenshots';
 
 // The instance that runTests.sh -s e2e provisions lives in the repository, and
 // the Playwright container mounts the repository at the same path. The test
-// writes settings.php through the module and puts the file back afterwards;
-// against an instance of its own (TYPO3_BASE_URL) it cannot, so it skips.
-const SETTINGS_FILE = resolve(__dirname, '../../.Build/e2e-typo3/config/system/settings.php');
+// writes settings.php through the module and puts the file back afterwards.
+// That is safe only on the instance the file belongs to: a failed run keeps its
+// directory, and a later run against another TYPO3_BASE_URL would change that
+// instance and restore only the local file. Build/Scripts/runTests.conf writes
+// the address of the instance it provisioned into the directory; the test runs
+// only when that address is the target of this run, and skips otherwise.
+const INSTANCE_DIR = resolve(__dirname, '../../.Build/e2e-typo3');
+const SETTINGS_FILE = resolve(INSTANCE_DIR, 'config/system/settings.php');
+const TARGET_FILE = resolve(INSTANCE_DIR, 'e2e-target');
 const GROUP = 'E2E MFA diagnosis';
+
+function provisionedTarget(): string {
+    try {
+        return readFileSync(TARGET_FILE, 'utf8').trim();
+    } catch {
+        return '';
+    }
+}
+
+// Decided when the file loads, so a foreign target is skipped before beforeEach logs in to it.
+const PROVISIONED_TARGET = provisionedTarget();
+const TARGETS_PROVISIONED_INSTANCE = PROVISIONED_TARGET !== '' && PROVISIONED_TARGET === (process.env.TYPO3_BASE_URL ?? '');
 
 /**
  * Answers the sudo mode dialog of the core with the password, if it is open.
@@ -69,92 +87,93 @@ test.describe('MFA fix', () => {
         await loginAsAdmin(page);
     });
 
-    test('previews the fix of a conflict, applies it and lists what was written', async ({ page }) => {
-        // Read in place of a separate existence check, so the file cannot change between check and read.
-        let settingsBefore = '';
-        try {
-            settingsBefore = readFileSync(SETTINGS_FILE, 'utf8');
-        } catch {
-            test.skip(true, 'needs the instance of runTests.sh -s e2e to restore settings.php');
-        }
+    test.describe('on the instance that runTests.sh -s e2e provisioned for this run', () => {
+        test.skip(
+            !TARGETS_PROVISIONED_INSTANCE,
+            'changes settings.php, so it needs the instance that runTests.sh -s e2e provisioned for this TYPO3_BASE_URL',
+        );
 
-        const errors: string[] = [];
-        page.on('pageerror', error => errors.push(error.message));
-        let groupUid = '';
-        let failure: unknown = null;
+        test('previews the fix of a conflict, applies it and lists what was written', async ({ page }) => {
+            const settingsBefore = readFileSync(SETTINGS_FILE, 'utf8');
 
-        try {
-            const frame = await openPreviewFromConflict(page);
-            const changes = frame.locator('#passkey-mfa-fix-changes');
+            const errors: string[] = [];
+            page.on('pageerror', error => errors.push(error.message));
+            let groupUid = '';
+            let failure: unknown = null;
 
-            // The group gets the passkey; nothing is written before the confirmation.
-            const groupRow = changes.locator('tr[data-target="groupRecord"][data-setting="mfa_providers"]').filter({ hasText: GROUP });
-            await expect(groupRow).toHaveAttribute('data-disposition', 'write');
-            await expect(groupRow).toContainText('totp');
-            await expect(groupRow).toContainText('totp,passkey');
-            groupUid = await groupRow.getAttribute('data-record') ?? '';
-            expect(groupUid).not.toBe('');
+            try {
+                const frame = await openPreviewFromConflict(page);
+                const changes = frame.locator('#passkey-mfa-fix-changes');
 
-            // A group that lists no provider grants none; the fix leaves it as it is.
-            await expect(changes.locator('tr[data-target="groupRecord"]').filter({ hasText: 'E2E passkey enforcement' }))
-                .toHaveAttribute('data-disposition', 'skipped');
+                // The group gets the passkey; nothing is written before the confirmation.
+                const groupRow = changes.locator('tr[data-target="groupRecord"][data-setting="mfa_providers"]').filter({ hasText: GROUP });
+                await expect(groupRow).toHaveAttribute('data-disposition', 'write');
+                await expect(groupRow).toContainText('totp');
+                await expect(groupRow).toContainText('totp,passkey');
+                groupUid = await groupRow.getAttribute('data-record') ?? '';
+                expect(groupUid).not.toBe('');
 
-            const recommended = changes.locator('tr[data-setting="BE/recommendedMfaProvider"]');
-            await expect(recommended).toContainText('passkey');
-            const recommendedDisposition = await recommended.getAttribute('data-disposition');
+                // A group that lists no provider grants none; the fix leaves it as it is.
+                await expect(changes.locator('tr[data-target="groupRecord"]').filter({ hasText: 'E2E passkey enforcement' }))
+                    .toHaveAttribute('data-disposition', 'skipped');
 
-            const confirm = frame.locator('#passkey-mfa-fix-confirm');
-            await expect(confirm).toBeVisible();
-            const apply = confirm.getByRole('button', { name: /^Apply \d+ changes?$/ });
+                const recommended = changes.locator('tr[data-setting="BE/recommendedMfaProvider"]');
+                await expect(recommended).toContainText('passkey');
+                const recommendedDisposition = await recommended.getAttribute('data-disposition');
 
-            await page.setViewportSize({ width: 1280, height: 1300 });
-            await page.screenshot({ path: `${SCREENSHOT_DIR}/Administration/MfaFix.png` });
-            await page.setViewportSize({ width: 1280, height: 720 });
+                const confirm = frame.locator('#passkey-mfa-fix-confirm');
+                await expect(confirm).toBeVisible();
+                const apply = confirm.getByRole('button', { name: /^Apply \d+ changes?$/ });
 
-            // The confirmation is reachable with the keyboard.
-            await apply.focus();
-            await expect(apply).toBeFocused();
+                await page.setViewportSize({ width: 1280, height: 1300 });
+                await page.screenshot({ path: `${SCREENSHOT_DIR}/Administration/MfaFix.png` });
+                await page.setViewportSize({ width: 1280, height: 720 });
 
-            await apply.press('Enter');
-            await confirmSudoMode(page);
+                // The confirmation is reachable with the keyboard.
+                await apply.focus();
+                await expect(apply).toBeFocused();
 
-            const outcomes = frame.locator('#passkey-mfa-fix-outcomes');
-            await expect(frame.locator('#passkey-mfa-fix-result')).toBeVisible();
-            await expect(outcomes.locator(`tr[data-target="groupRecord"][data-record="${groupUid}"][data-setting="mfa_providers"]`))
-                .toHaveAttribute('data-written', '1');
-            await expect(outcomes.locator('tr[data-setting="BE/recommendedMfaProvider"]'))
-                .toHaveAttribute('data-written', recommendedDisposition === 'write' ? '1' : '0');
-            await expect(outcomes.locator('tr[data-target="groupRecord"]').filter({ hasText: 'E2E passkey enforcement' }))
-                .toHaveAttribute('data-written', '0');
+                await apply.press('Enter');
+                await confirmSudoMode(page);
 
-            // The MFA view lists the passkey for the group and reports no group that forbids it.
-            await page.goto('/typo3/module/admin/passkeys/mfa');
-            const view = page.frameLocator('#typo3-contentIframe').locator('#passkey-mfa-diagnosis');
-            await expect(view.locator('#passkey-mfa-groups').getByRole('row').filter({ hasText: GROUP })).toContainText('Passkey');
-            await expect(view.locator('[data-conflict="passkeyNotAllowed"]')).toHaveCount(0);
-            expect(errors).toEqual([]);
-        } catch (error) {
-            failure = error;
-        }
+                const outcomes = frame.locator('#passkey-mfa-fix-outcomes');
+                await expect(frame.locator('#passkey-mfa-fix-result')).toBeVisible();
+                await expect(outcomes.locator(`tr[data-target="groupRecord"][data-record="${groupUid}"][data-setting="mfa_providers"]`))
+                    .toHaveAttribute('data-written', '1');
+                await expect(outcomes.locator('tr[data-setting="BE/recommendedMfaProvider"]'))
+                    .toHaveAttribute('data-written', recommendedDisposition === 'write' ? '1' : '0');
+                await expect(outcomes.locator('tr[data-target="groupRecord"]').filter({ hasText: 'E2E passkey enforcement' }))
+                    .toHaveAttribute('data-written', '0');
 
-        // Restore in every case; a failed restore must not hide the first failure.
-        writeFileSync(SETTINGS_FILE, settingsBefore);
-        try {
-            if (groupUid !== '') {
-                await removePasskeyFromGroup(page, groupUid);
+                // The MFA view lists the passkey for the group and reports no group that forbids it.
+                await page.goto('/typo3/module/admin/passkeys/mfa');
+                const view = page.frameLocator('#typo3-contentIframe').locator('#passkey-mfa-diagnosis');
+                await expect(view.locator('#passkey-mfa-groups').getByRole('row').filter({ hasText: GROUP })).toContainText('Passkey');
+                await expect(view.locator('[data-conflict="passkeyNotAllowed"]')).toHaveCount(0);
+                expect(errors).toEqual([]);
+            } catch (error) {
+                failure = error;
             }
-        } catch (error) {
-            failure ??= error;
-        }
-        if (failure !== null) {
-            throw failure;
-        }
 
-        // The instance is back in the state the other specs expect.
-        expect(readFileSync(SETTINGS_FILE, 'utf8')).toBe(settingsBefore);
-        await page.goto('/typo3/module/admin/passkeys/mfa');
-        await expect(page.frameLocator('#typo3-contentIframe').locator('[data-conflict="passkeyNotAllowed"]'))
-            .toContainText('e2e_mfa_diagnosis');
+            // Restore in every case; a failed restore must not hide the first failure.
+            writeFileSync(SETTINGS_FILE, settingsBefore);
+            try {
+                if (groupUid !== '') {
+                    await removePasskeyFromGroup(page, groupUid);
+                }
+            } catch (error) {
+                failure ??= error;
+            }
+            if (failure !== null) {
+                throw failure;
+            }
+
+            // The instance is back in the state the other specs expect.
+            expect(readFileSync(SETTINGS_FILE, 'utf8')).toBe(settingsBefore);
+            await page.goto('/typo3/module/admin/passkeys/mfa');
+            await expect(page.frameLocator('#typo3-contentIframe').locator('[data-conflict="passkeyNotAllowed"]'))
+                .toContainText('e2e_mfa_diagnosis');
+        });
     });
 
     test('previews the enforcement of a group without writing', async ({ page }) => {
