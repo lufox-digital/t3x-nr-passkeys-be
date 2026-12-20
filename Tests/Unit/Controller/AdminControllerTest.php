@@ -14,6 +14,7 @@ use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
 use Netresearch\NrPasskeysBe\Tests\Unit\QueryBuilderMockTrait;
+use Netresearch\NrPasskeysBe\Tests\Unit\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -27,10 +28,10 @@ use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\QueryRestrictionContainerInterface;
 
+use function array_keys;
 use function assert;
 use function in_array;
 use function is_array;
-use function is_int;
 use function json_decode;
 use function json_encode;
 use function time;
@@ -324,19 +325,13 @@ final class AdminControllerTest extends TestCase
             ->expects(self::once())
             ->method('resetLockout')
             ->with('lockeduser');
-        $this->logger
-            ->expects(self::once())
-            ->method('info')
-            ->with(
-                'Admin unlocked user account',
-                self::callback(
-                    static fn (
-                        array $context,
-                    ): bool => $context['admin_uid'] === 1 && $context['be_user_uid'] === 42 && $context['username'] === 'lockeduser',
-                ),
-            );
-        $response = $this->subject->unlockAction($request);
+        $logger   = new RecordingLogger();
+        $subject  = new AdminController($this->credentialRepository, $this->rateLimiterService, $this->connectionPool, $logger);
+        $response = $subject->unlockAction($request);
         self::assertSame(200, $response->getStatusCode());
+        $context = $logger->contextOf('Admin unlocked user account');
+        self::assertSame(['admin_uid' => 1, 'be_user_uid' => 42], $context);
+        RecordingLogger::assertNoPlaintextUsername($context, 'lockeduser');
         $body = $this->decodeResponse($response);
         self::assertSame('ok', $body['status']);
     }
@@ -903,20 +898,18 @@ final class AdminControllerTest extends TestCase
             ->method('getConnectionForTable')
             ->with('be_users')
             ->willReturn($connection);
-        $request = $this->createJsonRequest(['beUserUid' => 42]);
-        $this->logger
-            ->expects(self::once())
-            ->method('info')
-            ->with(
-                'Admin sent passkey reminder',
-                self::callback(
-                    static fn (
-                        array $context,
-                    ): bool => $context['admin_uid'] === 1 && $context['be_user_uid'] === 42 && $context['username'] === 'editor' && is_int($context['nudge_until']) && $context['nudge_until'] > time(),
-                ),
-            );
-        $response = $this->subject->sendReminderAction($request);
+        $request  = $this->createJsonRequest(['beUserUid' => 42]);
+        $logger   = new RecordingLogger();
+        $subject  = new AdminController($this->credentialRepository, $this->rateLimiterService, $this->connectionPool, $logger);
+        $response = $subject->sendReminderAction($request);
         self::assertSame(200, $response->getStatusCode());
+        $context = $logger->contextOf('Admin sent passkey reminder');
+        self::assertSame(['admin_uid', 'be_user_uid', 'nudge_until'], array_keys($context));
+        self::assertSame(1, $context['admin_uid']);
+        self::assertSame(42, $context['be_user_uid']);
+        self::assertIsInt($context['nudge_until']);
+        self::assertGreaterThan(time(), $context['nudge_until']);
+        RecordingLogger::assertNoPlaintextUsername($context, 'editor');
         $body = $this->decodeResponse($response);
         self::assertSame('ok', $body['status']);
         self::assertArrayHasKey('nudgeUntil', $body);
@@ -987,20 +980,14 @@ final class AdminControllerTest extends TestCase
             ->method('getConnectionForTable')
             ->with('be_users')
             ->willReturn($connection);
-        $request = $this->createJsonRequest(['beUserUid' => 42]);
-        $this->logger
-            ->expects(self::once())
-            ->method('info')
-            ->with(
-                'Admin cleared passkey nudge',
-                self::callback(
-                    static fn (
-                        array $context,
-                    ): bool => $context['admin_uid'] === 1 && $context['be_user_uid'] === 42 && $context['username'] === 'editor',
-                ),
-            );
-        $response = $this->subject->clearNudgeAction($request);
+        $request  = $this->createJsonRequest(['beUserUid' => 42]);
+        $logger   = new RecordingLogger();
+        $subject  = new AdminController($this->credentialRepository, $this->rateLimiterService, $this->connectionPool, $logger);
+        $response = $subject->clearNudgeAction($request);
         self::assertSame(200, $response->getStatusCode());
+        $context = $logger->contextOf('Admin cleared passkey nudge');
+        self::assertSame(['admin_uid' => 1, 'be_user_uid' => 42], $context);
+        RecordingLogger::assertNoPlaintextUsername($context, 'editor');
         $body = $this->decodeResponse($response);
         self::assertSame('ok', $body['status']);
     }

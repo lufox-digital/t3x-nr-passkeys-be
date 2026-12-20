@@ -157,8 +157,12 @@ a mask.
     per-IP rate limiting stays the primary control against
     bulk enumeration.
 
-The authentication service logs only hashed usernames
-(``hash('sha256', $username)``) for unknown user attempts.
+Log entries never contain a plaintext username. An entry
+about a known backend user names it by ``be_user_uid``. An
+entry about a submitted login name carries its SHA-256 hash
+(``hash('sha256', $username)``), which correlates it with
+the lockout entries. The hash is a pseudonym, not an
+anonymisation: whoever can guess a username can compute it.
 
 Credential ownership verification
 ==================================
