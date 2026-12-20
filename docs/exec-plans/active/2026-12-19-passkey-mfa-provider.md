@@ -167,6 +167,42 @@ Conflicts, each with its effect in one sentence:
   writable, gets the PHP snippet instead of a write.
 - Writes are confirmed in sudo mode where the core provides it.
 
+### Decisions taken while building part 3
+
+- Groups whose `mfa_providers` is empty stay unchanged. The core allows a
+  user the union of the lists of the user record and all its groups, and
+  `BackendUserAuthentication::check('mfa_providers', …)` finds nothing in an
+  empty list; only administrators pass without the list. An empty group
+  therefore grants no provider, and adding `passkey` there would grant one
+  where the group grants none today. The preview lists such groups as
+  "Left unchanged" and names the users who stay without the passkey.
+- "Non-admin groups" means every backend group: `be_groups` has no admin
+  flag, and administrators pass the provider check without any list.
+- The goal "second factor" also turns on `skipMfaOnPasskeyAuth` when it is
+  off; without it a passkey login does not count as the second factor.
+- The extension setting is written through
+  `ConfigurationManager::setLocalConfigurationValuesByPathValuePairs()` at
+  `EXTENSIONS/nr_passkeys_be/skipMfaOnPasskeyAuth`, in one write with
+  `BE/recommendedMfaProvider`, not through `ExtensionConfiguration::set()`:
+  that method is `@internal` and replaces the whole extension array.
+  `ConfigurationManager` itself is marked `@internal` at class level on
+  12.4, 13.4 and 14.3; the core has no public API for writing
+  `settings.php`, and the setting writer of the install tool uses this one.
+- The grace period is validated (1 to 365 days) and written only for the
+  level "Required", as the TCA shows the field only there.
+- The confirmation route asks for sudo mode with the group
+  `be.userManagement` and the lifetime `veryShort`, the group the core uses
+  for `be_groups.mfa_providers`, so that the DataHandler save after it needs
+  no second dialog.
+- Stale preview: the confirmation carries a SHA-256 over the request and
+  every change (target, record, path, old value, new value, disposition,
+  reason). The module computes the plan again and writes nothing when the
+  hash differs. A change by someone else in the moment between that check
+  and the write is not detected.
+- Groups are written first, in one DataHandler run, then the settings. Each
+  value is read back and reported as written only when it equals the new
+  value.
+
 ## Delivery
 
 Three stacked draft pull requests, part 1 first. An installation that

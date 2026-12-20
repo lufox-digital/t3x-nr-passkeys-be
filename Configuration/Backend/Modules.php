@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 use Netresearch\NrPasskeysBe\Controller\AdminModuleController;
+use TYPO3\CMS\Backend\Security\SudoMode\Access\AccessLifetime;
 
 return [
     'admin_passkeys' => [
@@ -18,7 +19,17 @@ return [
         'routes'         => [
             '_default' => ['target' => AdminModuleController::class . '::dashboardAction'],
             'mfa'      => ['target' => AdminModuleController::class . '::mfaAction'],
-            'help'     => ['target' => AdminModuleController::class . '::helpAction'],
+            'mfaFix'   => ['target' => AdminModuleController::class . '::mfaFixAction', 'methods' => ['GET', 'POST']],
+            // The sudo mode group of the core's be_users and be_groups MFA fields
+            // (TCA authenticationContext), so one verification also covers the
+            // DataHandler check of mfa_providers.
+            'mfaFixApply' => [
+                'target'   => AdminModuleController::class . '::mfaFixApplyAction',
+                'methods'  => ['POST'],
+                'sudoMode' => ['group' => 'be.userManagement', 'lifetime' => AccessLifetime::veryShort],
+            ],
+            'mfaFixResult' => ['target' => AdminModuleController::class . '::mfaFixResultAction'],
+            'help'         => ['target' => AdminModuleController::class . '::helpAction'],
         ],
     ],
 ];

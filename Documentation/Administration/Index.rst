@@ -27,6 +27,7 @@ managing passkeys across all backend users.
 
     Enforcement
     MfaDiagnosis
+    MfaFix
     Database
 
 Passkey enforcement
@@ -45,6 +46,13 @@ MFA diagnosis
 The :guilabel:`MFA` view of the module shows the TYPO3 MFA settings, where each
 is set, and the combinations that conflict with the passkey enforcement. See
 :ref:`mfa-diagnosis`.
+
+Fix MFA settings
+================
+
+The :guilabel:`Fix MFA settings` view previews the changes that let the passkey
+count as second factor, or that set the passkey enforcement of a group, and
+applies them after a confirmation. See :ref:`mfa-fix`.
 
 Admin API endpoints
 ===================

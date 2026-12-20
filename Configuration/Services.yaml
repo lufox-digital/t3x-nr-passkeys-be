@@ -84,6 +84,16 @@ services:
   Netresearch\NrPasskeysBe\Service\MfaDiagnosisService:
     public: true
 
+  # Public so the functional tests can resolve them.
+  Netresearch\NrPasskeysBe\Service\MfaFixPlanner:
+    public: true
+
+  Netresearch\NrPasskeysBe\Service\MfaFixApplier:
+    public: true
+
+  Netresearch\NrPasskeysBe\Controller\MfaFixViewBuilder:
+    public: true
+
   # Backend segment provider for the unified passkey-adoption dashboard
   # widgets. Tagged explicitly here rather than relying solely on the
   # registerForAutoconfiguration() rule in Services.php. autoconfigure is

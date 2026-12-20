@@ -63,6 +63,13 @@ instance lives in ``.Build/e2e-typo3`` and is thrown away when the suite
 passes; a failed run keeps it, so the backend can be inspected
 afterwards.
 
+The MFA fix spec writes ``settings.php`` through the module and restores
+the file afterwards. It does that only on the instance the file belongs to:
+provisioning writes the address of the instance to
+``.Build/e2e-typo3/e2e-target``, and the spec runs that test only when
+the address equals ``TYPO3_BASE_URL``. Against any other target, including
+a run after a failed one that kept its directory, the test is skipped.
+
 With ``E2E_VARIANT=redis`` the instance stores backend sessions in Valkey
 through the Core's Redis session backend. That backend throws when a session
 record to update does not exist, so a write before the Core has created the

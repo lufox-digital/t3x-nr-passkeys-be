@@ -1176,6 +1176,210 @@
             <trans-unit id="mfaDiagnosis.groups.caption" resname="mfaDiagnosis.groups.caption">
                 <source>MFA providers is the field of the group record; the auth.mfa options are read from its TSconfig field.</source>
             </trans-unit>
+            <trans-unit id="mfaFix.title" resname="mfaFix.title">
+                <source>Fix MFA settings</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.description" resname="mfaFix.description">
+                <source>Choose what the MFA settings should reach. The module first shows every change with the value now and the value after the fix, and writes only after you confirm.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.open" resname="mfaFix.open">
+                <source>Fix MFA settings</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.link.fix" resname="mfaFix.link.fix">
+                <source>Preview the fix</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.title" resname="mfaFix.goal.title">
+                <source>Goal</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.secondFactor.title" resname="mfaFix.goal.secondFactor.title">
+                <source>The passkey counts as second factor</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.secondFactor.description" resname="mfaFix.goal.secondFactor.description">
+                <source>Recommends the passkey in the MFA setup, allows it in every group that lists MFA providers, and credits a passkey login as MFA.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.secondFactor.submit" resname="mfaFix.goal.secondFactor.submit">
+                <source>Preview changes for this goal</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.enforcement.title" resname="mfaFix.goal.enforcement.title">
+                <source>Passkey enforcement for a group</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.enforcement.description" resname="mfaFix.goal.enforcement.description">
+                <source>Sets the passkey enforcement level of one backend group, and the grace period for the level "Required".</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.goal.enforcement.submit" resname="mfaFix.goal.enforcement.submit">
+                <source>Preview changes for this group</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.field.group" resname="mfaFix.field.group">
+                <source>Backend group</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.field.group.choose" resname="mfaFix.field.group.choose">
+                <source>Choose a group</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.field.level" resname="mfaFix.field.level">
+                <source>Enforcement level</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.field.graceDays" resname="mfaFix.field.graceDays">
+                <source>Grace period in days</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.field.graceDays.help" resname="mfaFix.field.graceDays.help">
+                <source>Used only with the level "Required": %1$d to %2$d days.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.group.hidden" resname="mfaFix.group.hidden">
+                <source>hidden</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.preview.title" resname="mfaFix.preview.title">
+                <source>Preview</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.preview.secondFactor" resname="mfaFix.preview.secondFactor">
+                <source>Changes for the goal "The passkey counts as second factor"</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.preview.enforcement" resname="mfaFix.preview.enforcement">
+                <source>Changes for the passkey enforcement of the chosen group</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.preview.none" resname="mfaFix.preview.none">
+                <source>Nothing to change: the settings already reach this goal.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.preview.noneTitle" resname="mfaFix.preview.noneTitle">
+                <source>Nothing to change</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.preview.nothingWritable" resname="mfaFix.preview.nothingWritable">
+                <source>None of the changes can be written by the module. Apply them by hand as shown.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.column.target" resname="mfaFix.column.target">
+                <source>Stored in</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.column.setting" resname="mfaFix.column.setting">
+                <source>Record and setting</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.column.old" resname="mfaFix.column.old">
+                <source>Value now</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.column.new" resname="mfaFix.column.new">
+                <source>Value after the fix</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.column.action" resname="mfaFix.column.action">
+                <source>What the module does</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.column.status" resname="mfaFix.column.status">
+                <source>Result</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.value.empty" resname="mfaFix.value.empty">
+                <source>(empty)</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.snippet.label" resname="mfaFix.snippet.label">
+                <source>Add to %s:</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.target.systemSetting" resname="mfaFix.target.systemSetting">
+                <source>settings.php</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.target.extensionSetting" resname="mfaFix.target.extensionSetting">
+                <source>Extension configuration</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.target.groupRecord" resname="mfaFix.target.groupRecord">
+                <source>Backend group</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.target.tsConfig" resname="mfaFix.target.tsConfig">
+                <source>TSconfig</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.disposition.write" resname="mfaFix.disposition.write">
+                <source>Will be written</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.disposition.snippet" resname="mfaFix.disposition.snippet">
+                <source>Apply by hand</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.disposition.denied" resname="mfaFix.disposition.denied">
+                <source>Not allowed for you</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.disposition.skipped" resname="mfaFix.disposition.skipped">
+                <source>Left unchanged</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.runtimeOverride" resname="mfaFix.reason.runtimeOverride">
+                <source>The value is set while TYPO3 starts, for example in config/system/additional.php, so a value in settings.php would not apply.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.overriddenAfterWrite" resname="mfaFix.reason.overriddenAfterWrite">
+                <source>settings.php now holds the new value, but a file loaded later, for example config/system/additional.php, sets this setting to "%s", and that value applies.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.settingsNotWritable" resname="mfaFix.reason.settingsNotWritable">
+                <source>The web server cannot write config/system/settings.php.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.needsSystemMaintainer" resname="mfaFix.reason.needsSystemMaintainer">
+                <source>Only system maintainers may change settings.php and the extension configuration.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.needsAdministrator" resname="mfaFix.reason.needsAdministrator">
+                <source>Only administrators may change backend groups.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.emptyProviderList" resname="mfaFix.reason.emptyProviderList">
+                <source>The group lists no MFA provider. TYPO3 allows a user the providers of all the user's groups together, so an empty list adds none. Adding the passkey here would allow only the passkey to members whose other groups list nothing.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.tsConfigNotEdited" resname="mfaFix.reason.tsConfigNotEdited">
+                <source>The module does not edit TSconfig.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.reason.writeFailed" resname="mfaFix.reason.writeFailed">
+                <source>The value could not be written.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.uncovered.title" resname="mfaFix.uncovered.title">
+                <source>Users for whom the passkey stays not allowed</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.uncovered.body" resname="mfaFix.uncovered.body">
+                <source>After these changes, the passkey is still not allowed for the following users:</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.confirm.title" resname="mfaFix.confirm.title">
+                <source>Confirm</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.confirm.body" resname="mfaFix.confirm.body">
+                <source>The module writes exactly the changes marked "Will be written". If a value has changed since this preview, nothing is written and the new preview is shown. TYPO3 may ask for your password first.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.confirm.submit" resname="mfaFix.confirm.submit">
+                <source>Apply %d changes</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.notice.stale.title" resname="mfaFix.notice.stale.title">
+                <source>The settings changed since the preview</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.notice.stale.body" resname="mfaFix.notice.stale.body">
+                <source>Nothing was written. Check the new preview and confirm again.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.notice.invalidToken.title" resname="mfaFix.notice.invalidToken.title">
+                <source>The form has expired</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.notice.invalidToken.body" resname="mfaFix.notice.invalidToken.body">
+                <source>Nothing was written. Check the preview and confirm again.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.error.title" resname="mfaFix.error.title">
+                <source>The preview cannot be shown</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.error.providerNotRegistered" resname="mfaFix.error.providerNotRegistered">
+                <source>The MFA provider "passkey" is not registered.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.error.groupNotFound" resname="mfaFix.error.groupNotFound">
+                <source>Choose an existing backend group.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.error.invalidLevel" resname="mfaFix.error.invalidLevel">
+                <source>Choose an enforcement level.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.error.invalidGraceDays" resname="mfaFix.error.invalidGraceDays">
+                <source>Enter a grace period from 1 to 365 days.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.result.title" resname="mfaFix.result.title">
+                <source>MFA changes applied</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.result.description" resname="mfaFix.result.description">
+                <source>What the module wrote and what it did not, and why.</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.result.back" resname="mfaFix.result.back">
+                <source>Back to the MFA view</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.status.written" resname="mfaFix.status.written">
+                <source>Written</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.status.notWritten" resname="mfaFix.status.notWritten">
+                <source>Not written</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.status.overridden" resname="mfaFix.status.overridden">
+                <source>Written, not in effect</source>
+            </trans-unit>
+            <trans-unit id="mfaFix.back" resname="mfaFix.back">
+                <source>Back to the MFA view</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

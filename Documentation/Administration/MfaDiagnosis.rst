@@ -13,7 +13,8 @@ The :guilabel:`MFA` view of the Passkey Management module shows how the TYPO3
 multi-factor authentication (MFA) settings and the passkey enforcement work
 together. It lists where each value is set and reports the combinations that
 keep users from the passkey or ask them for a second factor they would not
-expect. The view only reads; it changes no setting.
+expect. The view itself changes no setting; :ref:`mfa-fix` previews and applies
+the changes that resolve a conflict.
 
 ..  figure:: /Images/Administration/MfaDiagnosis.png
     :alt: MFA diagnosis with conflicts, system settings, extension settings

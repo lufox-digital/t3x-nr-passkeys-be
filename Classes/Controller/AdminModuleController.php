@@ -9,13 +9,20 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Controller;
 
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaDiagnosis;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixContext;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixPlan;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaFixRequest;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Netresearch\NrPasskeysBe\Service\AdoptionStatsService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
+use Netresearch\NrPasskeysBe\Service\MfaFixApplier;
+use Netresearch\NrPasskeysBe\Service\MfaFixPlanner;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use RuntimeException;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Backend\Template\Components\ButtonBar;
 use TYPO3\CMS\Backend\Template\Components\Buttons\LinkButton;
@@ -25,6 +32,9 @@ use TYPO3\CMS\Backend\Template\Components\Menu\MenuItem;
 use TYPO3\CMS\Backend\Template\Components\MenuRegistry;
 use TYPO3\CMS\Backend\Template\ModuleTemplate;
 use TYPO3\CMS\Backend\Template\ModuleTemplateFactory;
+use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\FormProtection\FormProtectionFactory;
+use TYPO3\CMS\Core\Http\RedirectResponse;
 use TYPO3\CMS\Core\Imaging\IconFactory;
 use TYPO3\CMS\Core\Imaging\IconSize;
 use TYPO3\CMS\Core\Page\PageRenderer;
@@ -32,6 +42,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function class_exists;
 use function enum_exists;
+use function is_array;
+use function is_string;
 
 /**
  * Backend module controller for the passkey management admin module.
@@ -46,6 +58,14 @@ final class AdminModuleController
      * English fallback for the module.title label.
      */
     private const MODULE_TITLE_FALLBACK = 'Passkey Management';
+
+    /** Form name and action of the CSRF token of the MFA fix confirmation. */
+    private const MFA_FIX_FORM_NAME = 'nrPasskeysMfaFix';
+
+    private const MFA_FIX_FORM_ACTION = 'apply';
+
+    /** Backend user session key that holds the result of the MFA fix until the result page shows it. */
+    private const MFA_FIX_RESULT_SESSION_KEY = 'nr_passkeys_be_mfa_fix_result';
 
     /**
      * Resolved docheader ComponentFactory (TYPO3 v14+), or null on v12/v13 where it
@@ -62,6 +82,10 @@ final class AdminModuleController
         private readonly UriBuilder $uriBuilder,
         private readonly MfaDiagnosisService $mfaDiagnosisService,
         private readonly MfaDiagnosisViewBuilder $mfaDiagnosisViewBuilder,
+        private readonly MfaFixPlanner $mfaFixPlanner,
+        private readonly MfaFixApplier $mfaFixApplier,
+        private readonly MfaFixViewBuilder $mfaFixViewBuilder,
+        private readonly FormProtectionFactory $formProtectionFactory,
     ) {}
 
     /**
@@ -151,6 +175,155 @@ final class AdminModuleController
         $moduleTemplate->assignMultiple($this->mfaDiagnosisViewBuilder->build($this->mfaDiagnosisService->diagnose()));
 
         return $moduleTemplate->renderResponse('AdminModule/Mfa');
+    }
+
+    /**
+     * Preview of the MFA fix: the changes the chosen goal would make, with the
+     * value now and after the fix, and a form to choose the goal. Reads only.
+     * Opened by the Fix link of a conflict (GET) or by the goal form (POST).
+     */
+    public function mfaFixAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $parameters = $request->getMethod() === 'POST' ? $request->getParsedBody() : $request->getQueryParams();
+        $diagnosis  = $this->mfaDiagnosisService->diagnose();
+        $plan       = $this->mfaFixPlanner->plan(
+            $diagnosis,
+            MfaFixRequest::fromParameters(is_array($parameters) ? $parameters : []),
+            $this->mfaFixContext(),
+        );
+
+        return $this->renderMfaFix($request, $diagnosis, $plan, '');
+    }
+
+    /**
+     * Apply the previewed MFA fix. POST only, with the CSRF token of the
+     * preview and in sudo mode (route option in Modules.php). The plan is
+     * computed again from the current state; if it differs from the preview,
+     * nothing is written and the new preview is shown.
+     */
+    public function mfaFixApplyAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $body       = $request->getParsedBody();
+        $body       = is_array($body) ? $body : [];
+        $diagnosis  = $this->mfaDiagnosisService->diagnose();
+        $plan       = $this->mfaFixPlanner->plan($diagnosis, MfaFixRequest::fromParameters($body), $this->mfaFixContext());
+        $tokenValid = $this->formProtectionFactory
+            ->createFromRequest($request)
+            ->validateToken(
+                self::stringParameter($body, 'formToken'),
+                self::MFA_FIX_FORM_NAME,
+                self::MFA_FIX_FORM_ACTION,
+            );
+
+        if (!$tokenValid) {
+            return $this->renderMfaFix($request, $diagnosis, $plan, 'invalidToken');
+        }
+
+        $backendUser = $this->backendUser();
+        $result      = $this->mfaFixApplier->apply($plan, self::stringParameter($body, 'fingerprint'), $backendUser);
+
+        if ($result->stale) {
+            return $this->renderMfaFix($request, $diagnosis, $result->plan, 'stale');
+        }
+
+        $backendUser->setAndSaveSessionData(
+            self::MFA_FIX_RESULT_SESSION_KEY,
+            $this->mfaFixViewBuilder->resultRows($result),
+        );
+
+        return new RedirectResponse((string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFixResult'), 303);
+    }
+
+    /**
+     * Show what the last confirmation wrote and what it did not, once.
+     */
+    public function mfaFixResultAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $backendUser = $this->backendUser();
+        $rows        = $backendUser->getSessionData(self::MFA_FIX_RESULT_SESSION_KEY);
+        $backendUser->setAndSaveSessionData(self::MFA_FIX_RESULT_SESSION_KEY, null);
+
+        if (!is_array($rows)) {
+            return new RedirectResponse((string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfa'), 303);
+        }
+
+        $moduleTemplate = $this->moduleTemplateFactory->create($request);
+        $moduleTemplate->setTitle(
+            $this->translate('module.title', self::MODULE_TITLE_FALLBACK) . ' – ' . $this->translate('mfaFix.result.title', 'MFA changes applied'),
+        );
+        $this->buildDocHeaderMenu($moduleTemplate, 'mfa');
+        $this->addHelpButton($moduleTemplate);
+
+        // This request loaded the configuration files again, so the diagnosis shows the values now in effect.
+        $rows = $this->mfaFixViewBuilder->withEffectiveValues($rows, $this->mfaDiagnosisService->diagnose());
+        $moduleTemplate->assignMultiple(
+            ['rows' => $rows, 'mfaUrl' => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfa')],
+        );
+
+        return $moduleTemplate->renderResponse('AdminModule/MfaFixResult');
+    }
+
+    /**
+     * @param string $notice "stale", "invalidToken" or empty
+     */
+    private function renderMfaFix(
+        ServerRequestInterface $request,
+        MfaDiagnosis $diagnosis,
+        MfaFixPlan $plan,
+        string $notice,
+    ): ResponseInterface {
+        $moduleTemplate = $this->moduleTemplateFactory->create($request);
+        $moduleTemplate->setTitle(
+            $this->translate('module.title', self::MODULE_TITLE_FALLBACK) . ' – ' . $this->translate('mfaFix.title', 'Fix MFA settings'),
+        );
+        $this->buildDocHeaderMenu($moduleTemplate, 'mfa');
+        $this->addHelpButton($moduleTemplate);
+        $formToken = $this->formProtectionFactory
+            ->createFromRequest($request)
+            ->generateToken(
+                self::MFA_FIX_FORM_NAME,
+                self::MFA_FIX_FORM_ACTION,
+            );
+        $moduleTemplate->assignMultiple(
+            $this->mfaFixViewBuilder->preview($diagnosis, $plan, $formToken, $notice === 'stale') + ['invalidToken' => $notice === 'invalidToken'],
+        );
+
+        // Sets the bounds of the grace period only while the level "Required" is selected.
+        $this->pageRenderer->loadJavaScriptModule('@netresearch/nr-passkeys-be/MfaFix.js');
+
+        return $moduleTemplate->renderResponse('AdminModule/MfaFix');
+    }
+
+    private function mfaFixContext(): MfaFixContext
+    {
+        $backendUser = $this->backendUser();
+
+        return new MfaFixContext(
+            isAdmin: $backendUser->isAdmin(),
+            isSystemMaintainer: $backendUser->isSystemMaintainer(),
+            settingsWritable: $this->mfaFixApplier->isSettingsWritable(),
+        );
+    }
+
+    private function backendUser(): BackendUserAuthentication
+    {
+        $backendUser = $GLOBALS['BE_USER'] ?? null;
+
+        if (!$backendUser instanceof BackendUserAuthentication) {
+            throw new RuntimeException('The MFA fix needs a signed-in backend user.', 1766180001);
+        }
+
+        return $backendUser;
+    }
+
+    /**
+     * @param array<array-key, mixed> $parameters
+     */
+    private static function stringParameter(array $parameters, string $name): string
+    {
+        $value = $parameters[$name] ?? '';
+
+        return is_string($value) ? $value : '';
     }
 
     /**
