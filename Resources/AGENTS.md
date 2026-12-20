@@ -26,6 +26,7 @@ Fluid templates, XLIFF translations, JavaScript, and icons for the passkeys back
 | `Public/JavaScript/PasskeyManagement.js` | Passkey registration/management UI logic |
 | `Public/JavaScript/PasskeyBanner.js` | Encourage-stage dismissible banner (v12-v14 compat) |
 | `Public/JavaScript/PasskeyDashboard.js` | Admin dashboard enforcement/adoption UI |
+| `Public/JavaScript/MfaFix.js` | MFA fix form: grace-period bounds only for the level Required |
 | `Public/JavaScript/PasskeyAdminInfo.js` | Admin info element display logic |
 | `Public/JavaScript/SudoModePasskey.js` | "Confirm with passkey" button inside the core element `typo3-backend-security-sudo-mode-form` |
 | `Public/Icons/Extension.svg` | Extension icon for TYPO3 backend |

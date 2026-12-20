@@ -162,6 +162,8 @@ JavaScript modules
    banner
 -  :file:`PasskeyDashboard.js` -- Admin dashboard enforcement
    controls
+-  :file:`MfaFix.js` -- MFA fix form; checks the grace period
+   only for the level Required
 -  :file:`PasskeyAdminInfo.js` -- Admin passkey info in user
    records
 -  :file:`SudoModePasskey.js` -- "Confirm with passkey" button
