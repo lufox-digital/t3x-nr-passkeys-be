@@ -54,6 +54,8 @@ use function in_array;
  */
 final readonly class MfaConflictDetector
 {
+    private const USER_VERIFICATION_REQUIRED = 'required';
+
     /**
      * @param array<int, MfaGroupSettings> $groups Keyed by uid
      * @param list<MfaUserFacts>           $users
@@ -71,6 +73,7 @@ final readonly class MfaConflictDetector
 
         $findings[] = $this->findLockedProviders($policy, $users);
         $findings[] = $this->findPasskeyLoginNotCredited($policy, $users);
+        $findings[] = $this->findPasskeyLoginNeedsUserVerification($policy, $users);
         $findings[] = $this->findRuntimeOverrides($policy);
 
         $result = [];
@@ -331,14 +334,7 @@ final readonly class MfaConflictDetector
             return null;
         }
 
-        $affected = [];
-
-        foreach ($users as $user) {
-            if ($user->hasPasskeys && $this->isMfaRequired($user, $policy)) {
-                $allowed    = $this->allowedProviders($user, $policy);
-                $affected[] = new MfaAffectedUser($user, $allowed, $this->recommendedProvider($user, $policy, $allowed) ?? '');
-            }
-        }
+        $affected = $this->passkeyUsersWithMfaRequired($policy, $users);
 
         if ($affected === []) {
             return null;
@@ -348,6 +344,51 @@ final readonly class MfaConflictDetector
         $origins = $setting instanceof MfaSetting ? [new MfaSettingOrigin($setting->source(), $setting->path)] : [];
 
         return new MfaConflictFinding(MfaConflict::PasskeyLoginNotCredited, $origins, $affected);
+    }
+
+    /**
+     * PasskeyAuthenticationService::shouldCreditMfa() credits only a
+     * user-verified assertion. The login asks with the configured
+     * userVerification, and the WebAuthn library refuses an assertion without
+     * user verification only for "required"; with "preferred" or
+     * "discouraged" the authenticator decides.
+     *
+     * @param list<MfaUserFacts> $users
+     */
+    private function findPasskeyLoginNeedsUserVerification(MfaSystemPolicy $policy, array $users): ?MfaConflictFinding
+    {
+        $setting = $policy->extensionSetting(MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification');
+
+        if (!$policy->skipMfaOnPasskeyAuth || !$setting instanceof MfaSetting || $setting->effectiveValue === self::USER_VERIFICATION_REQUIRED) {
+            return null;
+        }
+
+        $affected = $this->passkeyUsersWithMfaRequired($policy, $users);
+
+        return $affected === [] ? null : new MfaConflictFinding(
+            MfaConflict::PasskeyLoginNeedsUserVerification,
+            [new MfaSettingOrigin($setting->source(), $setting->path)],
+            $affected,
+        );
+    }
+
+    /**
+     * @param list<MfaUserFacts> $users
+     *
+     * @return list<MfaAffectedUser>
+     */
+    private function passkeyUsersWithMfaRequired(MfaSystemPolicy $policy, array $users): array
+    {
+        $affected = [];
+
+        foreach ($users as $user) {
+            if ($user->hasPasskeys && $this->isMfaRequired($user, $policy)) {
+                $allowed    = $this->allowedProviders($user, $policy);
+                $affected[] = new MfaAffectedUser($user, $allowed, $this->recommendedProvider($user, $policy, $allowed) ?? '');
+            }
+        }
+
+        return $affected;
     }
 
     private function findRuntimeOverrides(MfaSystemPolicy $policy): ?MfaConflictFinding

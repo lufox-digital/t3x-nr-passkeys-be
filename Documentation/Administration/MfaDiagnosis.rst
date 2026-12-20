@@ -109,6 +109,14 @@ A passkey login does not count as second factor
     ``skipMfaOnPasskeyAuth`` is off while MFA is required for users who have a
     passkey. They answer the MFA challenge after each passkey login.
 
+A passkey login counts as second factor only with user verification
+    ``skipMfaOnPasskeyAuth`` is on, but ``userVerification`` is
+    ``preferred`` or ``discouraged``, while MFA is required for users who
+    have a passkey. A passkey login counts as second factor only when the
+    authenticator verified the user, for example by fingerprint or PIN; after
+    a passkey login without user verification, these users answer the MFA
+    challenge.
+
 A setting is overridden at runtime
     ``recommendedMfaProvider`` or one of the three extension settings has a
     runtime value other than the stored one. A change in

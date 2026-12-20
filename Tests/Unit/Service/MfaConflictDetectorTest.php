@@ -616,6 +616,72 @@ final class MfaConflictDetectorTest extends TestCase
         );
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function userVerificationWithoutGuaranteeProvider(): iterable
+    {
+        yield 'preferred' => ['preferred'];
+
+        yield 'discouraged' => ['discouraged'];
+    }
+
+    #[Test]
+    #[DataProvider('userVerificationWithoutGuaranteeProvider')]
+    public function aPasskeyLoginWithoutRequiredUserVerificationMayNotCountAsSecondFactor(string $userVerification): void
+    {
+        $passkeyUser = self::user(uid: 5, hasPasskeys: true);
+        $other       = self::user(uid: 6, hasPasskeys: false);
+
+        $findings = $this->subject->detect(
+            self::policy(requireMfa: '1', userVerification: $userVerification),
+            [],
+            [$passkeyUser, $other],
+        );
+        $reported = [];
+
+        foreach ($findings as $finding) {
+            $reported[$finding->conflict->value] = [
+                array_map(static fn (MfaAffectedUser $affected): int => $affected->user->uid, $finding->users),
+                array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
+            ];
+        }
+
+        // PasskeyAuthenticationService::shouldCreditMfa() credits only a user-verified assertion.
+        self::assertSame(
+            ['passkeyLoginNeedsUserVerification' => [[5], ['extensionConfiguration|0|EXTENSIONS/nr_passkeys_be/userVerification']]],
+            $reported,
+        );
+    }
+
+    /**
+     * @return iterable<string, array{bool, string, string}>
+     */
+    public static function userVerificationNoConflictProvider(): iterable
+    {
+        yield 'user verification required' => [true, '1', 'required'];
+
+        yield 'skip off: a passkey login never counts' => [false, '1', 'discouraged'];
+
+        yield 'MFA not required' => [true, '0', 'discouraged'];
+    }
+
+    #[Test]
+    #[DataProvider('userVerificationNoConflictProvider')]
+    public function aPasskeyLoginThatNeedsUserVerificationIsNoConflict(bool $skip, string $requireMfa, string $userVerification): void
+    {
+        $findings = $this->subject->detect(
+            self::policy(requireMfa: $requireMfa, skip: $skip, userVerification: $userVerification),
+            [],
+            [self::user(hasPasskeys: true)],
+        );
+
+        self::assertNotContains(
+            'passkeyLoginNeedsUserVerification',
+            array_map(static fn (MfaConflictFinding $finding): string => $finding->conflict->value, $findings),
+        );
+    }
+
     #[Test]
     public function runtimeOverrideNamesEveryOverriddenSettingExceptRequireMfa(): void
     {
@@ -699,6 +765,7 @@ final class MfaConflictDetectorTest extends TestCase
         string $recommended = 'totp',
         bool $skip = true,
         array $providers = ['totp', 'recovery-codes', 'passkey'],
+        string $userVerification = 'required',
     ): MfaSystemPolicy {
         $skipValue = $skip ? '1' : '0';
 
@@ -711,6 +778,13 @@ final class MfaConflictDetectorTest extends TestCase
                     $skipValue,
                     '1',
                     ['runtime' => $skipValue, 'stored' => $skipValue],
+                    MfaSettingSource::ExtensionConfiguration,
+                ),
+                MfaSetting::fromValues(
+                    MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification',
+                    $userVerification,
+                    'required',
+                    ['runtime' => $userVerification, 'stored' => $userVerification],
                     MfaSettingSource::ExtensionConfiguration,
                 ),
             ],

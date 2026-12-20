@@ -45,6 +45,13 @@ enum MfaConflict: string
     case PasskeyLoginNotCredited = 'passkeyLoginNotCredited';
 
     /**
+     * skipMfaOnPasskeyAuth is on, but userVerification is not "required", so a
+     * passkey login counts as second factor only when the authenticator
+     * verified the user, while MFA is required for passkey users.
+     */
+    case PasskeyLoginNeedsUserVerification = 'passkeyLoginNeedsUserVerification';
+
+    /**
      * A setting the module would change has a runtime value other than the
      * value stored in settings.php.
      */

@@ -141,7 +141,7 @@ final readonly class MfaDiagnosisViewBuilder
         $severity = match ($finding->conflict) {
             MfaConflict::PasskeyNotAllowed                                                   => $blocking ? ContextualFeedbackSeverity::ERROR : ContextualFeedbackSeverity::WARNING,
             MfaConflict::LockedProvider, MfaConflict::RuntimeOverride                        => ContextualFeedbackSeverity::WARNING,
-            MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited => ContextualFeedbackSeverity::INFO,
+            MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification => ContextualFeedbackSeverity::INFO,
         };
 
         return [
@@ -166,7 +166,7 @@ final readonly class MfaDiagnosisViewBuilder
                 $this->translate('mfaDiagnosis.note.locked', 'Locked: %s'),
                 $this->providerTitles($affected->user->lockedProviders, $policy),
             ),
-            MfaConflict::PasskeyLoginNotCredited, MfaConflict::RuntimeOverride => '',
+            MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::RuntimeOverride => '',
         };
     }
 

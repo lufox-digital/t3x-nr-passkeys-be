@@ -984,6 +984,12 @@
             <trans-unit id="mfaDiagnosis.conflict.passkeyLoginNotCredited.effect" resname="mfaDiagnosis.conflict.passkeyLoginNotCredited.effect">
                 <source>The setting &quot;Skip MFA after passkey login&quot; is off while MFA is required, so these passkey users answer the MFA challenge after each passkey login, a second passkey prompt if they chose the passkey as MFA provider.</source>
             </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.passkeyLoginNeedsUserVerification.title" resname="mfaDiagnosis.conflict.passkeyLoginNeedsUserVerification.title">
+                <source>A passkey login counts as second factor only with user verification</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.passkeyLoginNeedsUserVerification.effect" resname="mfaDiagnosis.conflict.passkeyLoginNeedsUserVerification.effect">
+                <source>The setting &quot;User verification&quot; is not &quot;required&quot;, so a passkey login counts as second factor only when the authenticator verified the user, for example by fingerprint or PIN. After a passkey login without user verification, these passkey users answer the MFA challenge while MFA is required.</source>
+            </trans-unit>
             <trans-unit id="mfaDiagnosis.conflict.runtimeOverride.title" resname="mfaDiagnosis.conflict.runtimeOverride.title">
                 <source>A setting is overridden at runtime</source>
             </trans-unit>

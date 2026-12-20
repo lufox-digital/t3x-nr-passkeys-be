@@ -101,6 +101,11 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
                         [new MfaAffectedUser($admin, ['totp'], '')],
                     ),
                     new MfaConflictFinding(
+                        MfaConflict::PasskeyLoginNeedsUserVerification,
+                        [new MfaSettingOrigin(MfaSettingSource::ExtensionConfiguration, MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification')],
+                        [new MfaAffectedUser($admin, ['totp'], '')],
+                    ),
+                    new MfaConflictFinding(
                         MfaConflict::RuntimeOverride,
                         [new MfaSettingOrigin(MfaSettingSource::Runtime, 'BE/requireMfa')],
                         [],
@@ -132,6 +137,7 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('callout-warning', $html);
         self::assertStringContainsString('callout-info', $html);
         self::assertStringContainsString('The passkey is not allowed where MFA needs it', $html);
+        self::assertStringContainsString('A passkey login counts as second factor only with user verification', $html);
         self::assertStringContainsString('this user cannot sign in.', $html);
         self::assertStringContainsString('id="passkey-mfa-unreadable-users"', $html);
         self::assertStringContainsString('edit%5Bbe_users%5D%5B9%5D=edit', $html);
@@ -155,8 +161,8 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
             $html,
         );
 
-        // The hidden group and the four affected-user rows of the admin name their included files.
-        self::assertSame(5, substr_count($html, 'class="text-muted passkey-mfa-tsconfig-includes"'));
+        // The hidden group and the five affected-user rows of the admin name their included files.
+        self::assertSame(6, substr_count($html, 'class="text-muted passkey-mfa-tsconfig-includes"'));
         self::assertStringContainsString(
             'Included TSconfig files: <code>EXT:site/Configuration/editors.tsconfig</code>',
             $html,
@@ -167,8 +173,8 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         );
         self::assertStringContainsString('<span class="badge badge-warning">Overridden at runtime</span>', $html);
 
-        // One admin badge per affected-user row (four conflicts list the admin) and one for the hidden group.
-        self::assertSame(5, substr_count($html, '<span class="badge badge-default">'));
+        // One admin badge per affected-user row (five conflicts list the admin) and one for the hidden group.
+        self::assertSame(6, substr_count($html, '<span class="badge badge-default">'));
         self::assertStringContainsString('Evaluated: 4 active backend users.', $html);
         self::assertStringNotContainsString('The MFA provider &quot;passkey&quot; is ', $html);
         self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
