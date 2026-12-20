@@ -1,0 +1,225 @@
+<html xmlns:f="http://typo3.org/ns/TYPO3/CMS/Fluid/ViewHelpers"
+      data-namespace-typo3-fluid="true">
+<!--
+ * Copyright (c) 2025-2026 Lufox Digital GmbH
+ * SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<f:layout name="Module" />
+
+<f:section name="Content">
+    <div id="passkey-mfa-diagnosis">
+        <h1><f:translate key="mfaDiagnosis.title" extensionName="NrPasskeysBe" /></h1>
+        <p class="text-muted mb-4"><f:translate key="mfaDiagnosis.description" extensionName="NrPasskeysBe" /></p>
+
+        <h2><f:translate key="mfaDiagnosis.conflicts.title" extensionName="NrPasskeysBe" /></h2>
+        <f:if condition="!{passkeyProviderRegistered}">
+            <f:be.infobox state="-1"><f:translate key="mfaDiagnosis.passkeyProviderMissing" extensionName="NrPasskeysBe" /></f:be.infobox>
+        </f:if>
+        <f:if condition="{conflicts}">
+            <f:then>
+                <f:for each="{conflicts}" as="conflict">
+                    <div class="passkey-mfa-conflict" data-conflict="{conflict.identifier}">
+                        <f:be.infobox title="{conflict.title}" state="{conflict.state}">
+                            <p>{conflict.effect}</p>
+                            <f:if condition="{conflict.origins}">
+                                <h3 class="h5"><f:translate key="mfaDiagnosis.conflict.origins" extensionName="NrPasskeysBe" /></h3>
+                                <ul>
+                                    <f:for each="{conflict.origins}" as="origin">
+                                        <li>
+                                            {origin.source}<f:if condition="{origin.recordTitle}">:
+                                                <f:if condition="{origin.url}">
+                                                    <f:then><a class="text-decoration-underline" href="{origin.url}">{origin.recordTitle}</a></f:then>
+                                                    <f:else>{origin.recordTitle}</f:else>
+                                                </f:if>
+                                            </f:if>
+                                            &ndash; <code>{origin.detail}</code>
+                                            <f:if condition="{origin.conditional}"><span class="badge badge-info"><f:translate key="mfaDiagnosis.conflict.originConditional" extensionName="NrPasskeysBe" /></span></f:if>
+                                        </li>
+                                    </f:for>
+                                </ul>
+                            </f:if>
+                            <f:if condition="{conflict.users}">
+                                <h3 class="h5"><f:translate key="mfaDiagnosis.conflict.users" extensionName="NrPasskeysBe" /></h3>
+                                <div class="table-fit mb-0">
+                                    <table class="table table-striped table-hover">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col"><f:translate key="mfaDiagnosis.users.column.user" extensionName="NrPasskeysBe" /></th>
+                                                <th scope="col"><f:translate key="mfaDiagnosis.users.column.groups" extensionName="NrPasskeysBe" /></th>
+                                                <th scope="col"><f:translate key="mfaDiagnosis.users.column.allowed" extensionName="NrPasskeysBe" /></th>
+                                                <th scope="col"><f:translate key="mfaDiagnosis.users.column.active" extensionName="NrPasskeysBe" /></th>
+                                                <th scope="col"><f:translate key="mfaDiagnosis.users.column.note" extensionName="NrPasskeysBe" /></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <f:for each="{conflict.users}" as="user">
+                                                <f:render section="UserCells" arguments="{user: user}" />
+                                            </f:for>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </f:if>
+                        </f:be.infobox>
+                    </div>
+                </f:for>
+            </f:then>
+            <f:else>
+                <f:be.infobox title="{f:translate(key: 'mfaDiagnosis.conflicts.none.title', extensionName: 'NrPasskeysBe')}" state="0">
+                    <f:translate key="mfaDiagnosis.conflicts.none.body" extensionName="NrPasskeysBe" />
+                </f:be.infobox>
+            </f:else>
+        </f:if>
+
+        <f:if condition="{unreadableUsers}">
+            <div id="passkey-mfa-unreadable-users">
+                <f:be.infobox title="{f:translate(key: 'mfaDiagnosis.unreadable.title', extensionName: 'NrPasskeysBe')}" state="1">
+                    <p><f:translate key="mfaDiagnosis.unreadable.body" extensionName="NrPasskeysBe" /></p>
+                    <ul class="mb-0">
+                        <f:for each="{unreadableUsers}" as="user">
+                            <li><a href="{user.editUrl}">{user.username}</a></li>
+                        </f:for>
+                    </ul>
+                </f:be.infobox>
+            </div>
+        </f:if>
+        <f:if condition="{unknownEnforcementUsers}">
+            <div id="passkey-mfa-unknown-enforcement">
+                <f:be.infobox title="{f:translate(key: 'mfaDiagnosis.unknownEnforcement.title', extensionName: 'NrPasskeysBe')}" state="1">
+                    <p><f:translate key="mfaDiagnosis.unknownEnforcement.body" extensionName="NrPasskeysBe" /></p>
+                    <ul class="mb-0">
+                        <f:for each="{unknownEnforcementUsers}" as="user">
+                            <li><f:if condition="{user.groups}"><f:then><a class="text-decoration-underline" href="{user.editUrl}">{user.username}</a> ({user.groups})</f:then><f:else><a href="{user.editUrl}">{user.username}</a></f:else></f:if></li>
+                        </f:for>
+                    </ul>
+                </f:be.infobox>
+            </div>
+        </f:if>
+
+        <h2><f:translate key="mfaDiagnosis.settings.system.title" extensionName="NrPasskeysBe" /></h2>
+        <f:render section="SettingsTable" arguments="{settings: systemSettings, id: 'passkey-mfa-system-settings'}" />
+
+        <h2><f:translate key="mfaDiagnosis.settings.extension.title" extensionName="NrPasskeysBe" /></h2>
+        <f:render section="SettingsTable" arguments="{settings: extensionSettings, id: 'passkey-mfa-extension-settings'}" />
+
+        <h2><f:translate key="mfaDiagnosis.groups.title" extensionName="NrPasskeysBe" /></h2>
+        <f:if condition="{groups}">
+            <f:then>
+                <div class="table-fit mb-4">
+                    <table class="table table-striped table-hover" id="passkey-mfa-groups">
+                        <caption><f:translate key="mfaDiagnosis.groups.caption" extensionName="NrPasskeysBe" /></caption>
+                        <thead>
+                            <tr>
+                                <th scope="col"><f:translate key="mfaDiagnosis.groups.column.group" extensionName="NrPasskeysBe" /></th>
+                                <th scope="col"><f:translate key="mfaDiagnosis.groups.column.providers" extensionName="NrPasskeysBe" /></th>
+                                <th scope="col"><code><f:translate key="mfaDiagnosis.groups.column.required" extensionName="NrPasskeysBe" /></code></th>
+                                <th scope="col"><code><f:translate key="mfaDiagnosis.groups.column.disableProviders" extensionName="NrPasskeysBe" /></code></th>
+                                <th scope="col"><code><f:translate key="mfaDiagnosis.groups.column.recommended" extensionName="NrPasskeysBe" /></code></th>
+                                <th scope="col"><f:translate key="mfaDiagnosis.groups.column.enforcement" extensionName="NrPasskeysBe" /></th>
+                                <th scope="col"><f:translate key="mfaDiagnosis.groups.column.gracePeriod" extensionName="NrPasskeysBe" /></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <f:for each="{groups}" as="group">
+                                <tr>
+                                    <th scope="row">
+                                        <a href="{group.editUrl}">{group.title}</a>
+                                        <f:if condition="{group.hidden}"><span class="badge badge-default"><f:translate key="mfaDiagnosis.groups.hidden" extensionName="NrPasskeysBe" /></span></f:if>
+                                        <f:render section="TsConfigIncludes" arguments="{files: group.tsConfigIncludes}" />
+                                    </th>
+                                    <td>
+                                        <f:if condition="{group.mfaProviders}">
+                                            <f:then>{group.mfaProviders}</f:then>
+                                            <f:else><span class="text-muted"><f:translate key="mfaDiagnosis.groups.noProviders" extensionName="NrPasskeysBe" /></span></f:else>
+                                        </f:if>
+                                    </td>
+                                    <td><f:render section="TsValue" arguments="{value: group.tsRequired}" /></td>
+                                    <td><f:render section="TsValue" arguments="{value: group.tsDisableProviders}" /></td>
+                                    <td><f:render section="TsValue" arguments="{value: group.tsRecommended}" /></td>
+                                    <td>
+                                        {group.enforcement}
+                                        <f:if condition="{group.enforcementInvalid}"><span class="badge badge-danger"><f:translate key="mfaDiagnosis.groups.enforcementInvalid" extensionName="NrPasskeysBe" /></span></f:if>
+                                    </td>
+                                    <td>
+                                        <f:if condition="{group.enforcementIsActive} && {group.gracePeriodDays} > 0">
+                                            <f:then>{group.gracePeriodDays} <f:translate key="dashboard.usersWithout.days" extensionName="NrPasskeysBe" /></f:then>
+                                            <f:else><span class="text-muted">-</span></f:else>
+                                        </f:if>
+                                    </td>
+                                </tr>
+                            </f:for>
+                        </tbody>
+                    </table>
+                </div>
+            </f:then>
+            <f:else>
+                <p><f:translate key="mfaDiagnosis.groups.none" extensionName="NrPasskeysBe" /></p>
+            </f:else>
+        </f:if>
+
+        <p class="text-muted"><f:translate key="mfaDiagnosis.scope" extensionName="NrPasskeysBe" arguments="{0: evaluatedUsers}" /></p>
+    </div>
+</f:section>
+
+<f:section name="SettingsTable">
+    <div class="table-fit mb-4">
+        <table class="table table-striped table-hover" id="{id}">
+            <thead>
+                <tr>
+                    <th scope="col"><f:translate key="mfaDiagnosis.settings.column.setting" extensionName="NrPasskeysBe" /></th>
+                    <th scope="col"><f:translate key="mfaDiagnosis.settings.column.effective" extensionName="NrPasskeysBe" /></th>
+                    <th scope="col"><f:translate key="mfaDiagnosis.settings.column.stored" extensionName="NrPasskeysBe" /></th>
+                    <th scope="col"><f:translate key="mfaDiagnosis.settings.column.source" extensionName="NrPasskeysBe" /></th>
+                </tr>
+            </thead>
+            <tbody>
+                <f:for each="{settings}" as="setting">
+                    <tr>
+                        <th scope="row">{setting.label}<br /><code>{setting.path}</code></th>
+                        <td>{setting.effective}</td>
+                        <td>
+                            <f:if condition="{setting.isStored}">
+                                <f:then>{setting.stored}</f:then>
+                                <f:else><span class="text-muted"><f:translate key="mfaDiagnosis.value.notSet" extensionName="NrPasskeysBe" /></span></f:else>
+                            </f:if>
+                        </td>
+                        <td>
+                            <f:if condition="{setting.overridden}">
+                                <f:then><span class="badge badge-warning">{setting.source}</span></f:then>
+                                <f:else>{setting.source}</f:else>
+                            </f:if>
+                        </td>
+                    </tr>
+                </f:for>
+            </tbody>
+        </table>
+    </div>
+</f:section>
+
+<f:section name="UserCells">
+    <tr>
+        <th scope="row">
+            <a href="{user.editUrl}">{user.username}</a>
+            <f:if condition="{user.isAdmin}"><span class="badge badge-default"><f:translate key="mfaDiagnosis.users.admin" extensionName="NrPasskeysBe" /></span></f:if>
+            <f:render section="TsConfigIncludes" arguments="{files: user.tsConfigIncludes}" />
+        </th>
+        <td><f:if condition="{user.groups}"><f:then>{user.groups}</f:then><f:else><span class="text-muted">-</span></f:else></f:if></td>
+        <td><f:if condition="{user.allowed}"><f:then>{user.allowed}</f:then><f:else><span class="text-muted">-</span></f:else></f:if></td>
+        <td><f:if condition="{user.active}"><f:then>{user.active}</f:then><f:else><span class="text-muted">-</span></f:else></f:if></td>
+        <td>{user.note}</td>
+    </tr>
+</f:section>
+
+<f:section name="TsConfigIncludes">
+    <f:if condition="{files}">
+        <br /><small class="text-muted passkey-mfa-tsconfig-includes"><f:translate key="mfaDiagnosis.tsConfigIncludes" extensionName="NrPasskeysBe" />: <code>{files}</code></small>
+    </f:if>
+</f:section>
+
+<f:section name="TsValue">
+    <f:if condition="{value.set}">
+        <f:then><code>{value.value}</code></f:then>
+        <f:else><span class="text-muted">-</span></f:else>
+    </f:if>
+    <f:if condition="{value.conditional}"><span class="badge badge-info"><f:translate key="mfaDiagnosis.groups.conditional" extensionName="NrPasskeysBe" /></span></f:if>
+</f:section>
+</html>

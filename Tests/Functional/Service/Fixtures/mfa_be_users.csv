@@ -1,0 +1,7 @@
+be_users
+,uid,pid,username,password,admin,disable,deleted,passkey_grace_period_start,usergroup,TSconfig,mfa
+,20,0,mfa_locked,x,0,0,0,0,"10",,"{""totp"":{""active"":true,""secret"":""x"",""attempts"":3},""recovery-codes"":{""active"":true,""codes"":[],""attempts"":0}}"
+,21,0,mfa_union,x,0,0,0,0,"10,12",,
+,22,0,mfa_passkey_only,x,0,0,0,0,"11","auth.mfa.required = 1","{""passkey"":{""active"":true,""attempts"":0}}"
+,23,0,mfa_disabled,x,0,1,0,0,"10",,"{""passkey"":{""active"":true,""attempts"":0}}"
+,24,0,mfa_recommended,x,0,0,0,0,"14",,

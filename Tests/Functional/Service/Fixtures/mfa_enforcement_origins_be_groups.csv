@@ -1,0 +1,6 @@
+be_groups
+,uid,pid,title,mfa_providers,TSconfig,subgroup,passkey_enforcement,passkey_grace_period_days,passkey_suspended_until,deleted,hidden
+,40,0,"MFA origin required","totp,passkey","auth.mfa.required = 1",43,required,0,0,0,0
+,41,0,"MFA origin hidden","totp,passkey",,,enforced,0,0,0,1
+,42,0,"MFA origin suspended","totp,passkey",,,enforced,0,4102444800,0,0
+,43,0,"MFA origin subgroup","totp,passkey",,,enforced,0,0,0,0

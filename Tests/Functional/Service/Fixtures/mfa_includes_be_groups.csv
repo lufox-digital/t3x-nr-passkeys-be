@@ -1,0 +1,3 @@
+be_groups
+,uid,pid,title,mfa_providers,TSconfig,tsconfig_includes,subgroup,passkey_enforcement,passkey_grace_period_days,deleted,hidden
+,40,0,"MFA included lockout","passkey,recovery-codes","auth.mfa.required = 1",EXT:nr_passkeys_be/Tests/Functional/Service/Fixtures/DisablePasskey.tsconfig,,off,0,0,0

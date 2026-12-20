@@ -11,11 +11,16 @@ namespace Netresearch\NrPasskeysBe\Tests\Unit\Controller;
 
 use Netresearch\NrPasskeysBe\Configuration\ExtensionConfiguration as ExtensionConfigurationVO;
 use Netresearch\NrPasskeysBe\Controller\AdminModuleController;
+use Netresearch\NrPasskeysBe\Controller\MfaDiagnosisViewBuilder;
 use Netresearch\NrPasskeysBe\Domain\Dto\AdoptionStats;
 use Netresearch\NrPasskeysBe\Domain\Dto\GroupEnforcementInfo;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaDiagnosis;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaSetting;
+use Netresearch\NrPasskeysBe\Domain\Dto\MfaSystemPolicy;
 use Netresearch\NrPasskeysBe\Domain\Dto\UserPasskeyStatus;
 use Netresearch\NrPasskeysBe\Service\AdoptionStatsService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
+use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -60,6 +65,8 @@ final class AdminModuleControllerTest extends TestCase
 
     private UriBuilder&MockObject $uriBuilder;
 
+    private MfaDiagnosisService&MockObject $mfaDiagnosisService;
+
     /**
      * @var list<Menu>
      */
@@ -93,6 +100,8 @@ final class AdminModuleControllerTest extends TestCase
             $this->iconFactory,
             $this->pageRenderer,
             $this->uriBuilder,
+            $this->mfaDiagnosisService = $this->createMock(MfaDiagnosisService::class),
+            new MfaDiagnosisViewBuilder($this->uriBuilder),
         );
     }
 
@@ -280,6 +289,8 @@ final class AdminModuleControllerTest extends TestCase
             $this->iconFactory,
             $this->pageRenderer,
             $this->uriBuilder,
+            $this->mfaDiagnosisService,
+            new MfaDiagnosisViewBuilder($this->uriBuilder),
         );
         $this->adoptionStatsService
             ->method('getStats')
@@ -408,6 +419,57 @@ final class AdminModuleControllerTest extends TestCase
         $request  = $this->createMock(ServerRequestInterface::class);
         $response = $this->subject->helpAction($request);
         self::assertSame($expectedResponse, $response);
+    }
+
+    #[Test]
+    public function mfaActionRendersMfaTemplateWithTheDiagnosis(): void
+    {
+        $policy = new MfaSystemPolicy(
+            requireMfa: MfaSetting::fromValues('BE/requireMfa', '0', '0', ['runtime' => '0']),
+            recommendedMfaProvider: MfaSetting::fromValues('BE/recommendedMfaProvider', 'totp', 'totp', ['runtime' => 'totp']),
+            extensionSettings: [],
+            skipMfaOnPasskeyAuth: true,
+            providers: [],
+        );
+        $this->mfaDiagnosisService
+            ->expects(self::once())
+            ->method('diagnose')
+            ->willReturn(
+                new MfaDiagnosis($policy, [], [], 3),
+            );
+        $captured       = [];
+        $moduleTemplate = $this->createModuleTemplateMock();
+        $moduleTemplate
+            ->expects(self::once())
+            ->method('setTitle')
+            ->with('Passkey Management – MFA');
+        $moduleTemplate
+            ->method('assignMultiple')
+            ->willReturnCallback(
+                static function (array $vars) use (&$captured, $moduleTemplate): ModuleTemplate {
+                    $captured = $vars;
+
+                    return $moduleTemplate;
+                },
+            );
+        $expectedResponse = new HtmlResponse('<html></html>');
+        $moduleTemplate
+            ->expects(self::once())
+            ->method('renderResponse')
+            ->with('AdminModule/Mfa')
+            ->willReturn(
+                $expectedResponse,
+            );
+        $this->moduleTemplateFactory
+            ->method('create')
+            ->willReturn($moduleTemplate);
+
+        $response = $this->subject->mfaAction($this->createMock(ServerRequestInterface::class));
+
+        self::assertSame($expectedResponse, $response);
+        self::assertSame([], $captured['conflicts'] ?? null);
+        self::assertSame(3, $captured['evaluatedUsers'] ?? null);
+        self::assertFalse($captured['passkeyProviderRegistered'] ?? null);
     }
 
     #[Test]

@@ -80,6 +80,10 @@ services:
   Netresearch\NrPasskeysBe\Service\AdoptionStatsService:
     public: true
 
+  # Public so the functional test can resolve it.
+  Netresearch\NrPasskeysBe\Service\MfaDiagnosisService:
+    public: true
+
   # Backend segment provider for the unified passkey-adoption dashboard
   # widgets. Tagged explicitly here rather than relying solely on the
   # registerForAutoconfiguration() rule in Services.php. autoconfigure is

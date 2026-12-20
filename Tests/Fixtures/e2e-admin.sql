@@ -26,4 +26,16 @@ FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
 INSERT INTO be_users (username, password, admin, TSconfig)
 SELECT 'e2e_passkey_mfa_module', password, 1, ''
 FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
+-- MFA diagnosis (Tests/E2E/mfa-diagnosis.spec.ts): a group that requires MFA
+-- but allows only TOTP, with a non-admin whose only, locked provider is the
+-- passkey (conflicts "passkey not allowed" and "locked provider"), and a group
+-- that enforces passkeys while TOTP stays the recommended provider.
+INSERT INTO be_groups (title, mfa_providers, TSconfig, passkey_enforcement, passkey_grace_period_days)
+VALUES ('E2E MFA diagnosis', 'totp', 'auth.mfa.required = 1', 'required', 14);
+INSERT INTO be_users (username, password, usergroup, mfa)
+VALUES ('e2e_mfa_diagnosis', '!', LAST_INSERT_ID(), '{"passkey":{"active":true,"attempts":3}}');
+INSERT INTO be_groups (title, mfa_providers, TSconfig, passkey_enforcement)
+VALUES ('E2E MFA recommended', 'totp,passkey', 'auth.mfa.required = 1', 'required');
+INSERT INTO be_users (username, password, usergroup)
+VALUES ('e2e_mfa_recommended', '!', LAST_INSERT_ID());
 COMMIT;

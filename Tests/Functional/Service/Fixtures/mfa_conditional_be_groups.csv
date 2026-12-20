@@ -1,0 +1,11 @@
+be_groups
+,uid,pid,title,mfa_providers,TSconfig,subgroup,passkey_enforcement,passkey_grace_period_days,deleted,hidden
+,60,0,"MFA conditional","totp,passkey","auth.mfa.recommendedProvider = totp
+[backend.user.isAdmin]
+auth.mfa.disableProviders = passkey
+[END]",,off,0,0,0
+,61,0,"MFA condition else","totp,passkey","[backend.user.isAdmin]
+auth.mfa.required = 1
+[ELSE]
+auth.mfa.required = 0
+[END]",,off,0,0,0

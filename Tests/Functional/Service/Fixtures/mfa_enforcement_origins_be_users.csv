@@ -1,0 +1,3 @@
+be_users
+,uid,pid,username,password,admin,disable,deleted,passkey_grace_period_start,usergroup,TSconfig,mfa
+,50,0,mfa_enforcement_origins,x,0,0,0,0,"40,41,42",,

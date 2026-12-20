@@ -1,0 +1,12 @@
+be_users
+,uid,pid,username,password,admin,disable,deleted,starttime,endtime,passkey_grace_period_start,usergroup,TSconfig,mfa,uc
+,30,0,mfa_invalid_enforcement,x,0,0,0,0,0,0,"20",,,
+,31,0,mfa_hidden_suspended,x,0,0,0,0,0,0,"21,22,23",,,
+,32,0,mfa_subgroup_only,x,0,0,0,0,0,0,"25",,,
+,33,0,mfa_default_passkey,x,0,0,0,0,0,0,"26",,"{""totp"":{""active"":true,""secret"":""x"",""attempts"":0},""passkey"":{""active"":true,""attempts"":0}}","a:1:{s:3:""mfa"";a:1:{s:15:""defaultProvider"";s:7:""passkey"";}}"
+,34,0,mfa_no_default,x,0,0,0,0,0,0,"26","auth.mfa.required = 1","{""totp"":{""active"":true,""secret"":""x"",""attempts"":0},""passkey"":{""active"":true,""attempts"":0}}",
+,35,0,mfa_broken_uc,x,0,0,0,0,0,0,"26","auth.mfa.required = 1","{""totp"":{""active"":true,""secret"":""x"",""attempts"":0},""passkey"":{""active"":true,""attempts"":0}}","a:1:{broken"
+,36,0,mfa_expired,x,0,0,0,0,1,0,"26",,"{""totp"":{""active"":true,""secret"":""x"",""attempts"":0},""passkey"":{""active"":true,""attempts"":0}}","a:1:{s:3:""mfa"";a:1:{s:15:""defaultProvider"";s:7:""passkey"";}}"
+,37,0,mfa_not_started,x,0,0,0,4102444800,0,0,"26",,"{""totp"":{""active"":true,""secret"":""x"",""attempts"":0},""passkey"":{""active"":true,""attempts"":0}}","a:1:{s:3:""mfa"";a:1:{s:15:""defaultProvider"";s:7:""passkey"";}}"
+,38,0,mfa_scalar,x,0,0,0,0,0,0,"26",,0,
+,39,0,mfa_scalar_entry,x,0,0,0,0,0,0,"26",,"{""totp"":1}",

@@ -12,6 +12,7 @@ namespace Netresearch\NrPasskeysBe\Controller;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Netresearch\NrPasskeysBe\Service\AdoptionStatsService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
+use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -35,7 +36,7 @@ use function enum_exists;
 /**
  * Backend module controller for the passkey management admin module.
  *
- * Provides the dashboard and help views under Admin Tools > Passkey Management.
+ * Provides the dashboard, MFA diagnosis and help views under Admin Tools > Passkey Management.
  */
 final class AdminModuleController
 {
@@ -59,6 +60,8 @@ final class AdminModuleController
         private readonly IconFactory $iconFactory,
         private readonly PageRenderer $pageRenderer,
         private readonly UriBuilder $uriBuilder,
+        private readonly MfaDiagnosisService $mfaDiagnosisService,
+        private readonly MfaDiagnosisViewBuilder $mfaDiagnosisViewBuilder,
     ) {}
 
     /**
@@ -134,6 +137,23 @@ final class AdminModuleController
     }
 
     /**
+     * Render the MFA diagnosis: MFA settings, where each is set, and the
+     * conflicts between them and the passkey enforcement. Reads only.
+     */
+    public function mfaAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $moduleTemplate = $this->moduleTemplateFactory->create($request);
+        $moduleTemplate->setTitle(
+            $this->translate('module.title', self::MODULE_TITLE_FALLBACK) . ' – ' . $this->translate('module.mfa', 'MFA'),
+        );
+        $this->buildDocHeaderMenu($moduleTemplate, 'mfa');
+        $this->addHelpButton($moduleTemplate);
+        $moduleTemplate->assignMultiple($this->mfaDiagnosisViewBuilder->build($this->mfaDiagnosisService->diagnose()));
+
+        return $moduleTemplate->renderResponse('AdminModule/Mfa');
+    }
+
+    /**
      * Render the help/documentation view.
      */
     public function helpAction(ServerRequestInterface $request): ResponseInterface
@@ -152,7 +172,7 @@ final class AdminModuleController
     }
 
     /**
-     * Set up the docheader tab menu for Dashboard/Help navigation.
+     * Set up the docheader tab menu for Dashboard/MFA/Help navigation.
      */
     private function buildDocHeaderMenu(ModuleTemplate $moduleTemplate, string $activeTab): void
     {
@@ -177,6 +197,18 @@ final class AdminModuleController
         }
 
         $menu->addMenuItem($dashboardItem);
+        $mfaItem = $this
+            ->createMenuItem($menu)
+            ->setTitle($this->translate('module.mfa', 'MFA'))
+            ->setHref(
+                (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfa'),
+            );
+
+        if ($activeTab === 'mfa') {
+            $mfaItem->setActive(true);
+        }
+
+        $menu->addMenuItem($mfaItem);
         $helpItem = $this
             ->createMenuItem($menu)
             ->setTitle($this->translate('module.help', 'Help'))
