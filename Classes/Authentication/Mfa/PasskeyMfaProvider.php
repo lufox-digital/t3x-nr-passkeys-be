@@ -52,8 +52,8 @@ use function trim;
  * it is deactivated, also when the user's last passkey is deleted or revoked:
  * a lost passkey then blocks the password login until the user signs in with
  * another provider or an administrator deactivates this one. Removing the
- * last passkey in the user settings is refused while this provider is the
- * user's only active, unlocked MFA provider (PasskeyMfaChoice).
+ * last passkey in the user settings is refused while no other MFA provider
+ * of the user is active and unlocked (PasskeyMfaChoice).
  *
  * Setting it up confirms one of the user's passkeys, or registers the first
  * one. Verifying it asks one of the user's passkeys with user verification.
