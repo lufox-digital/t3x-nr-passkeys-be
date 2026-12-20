@@ -41,12 +41,19 @@ use PHPUnit\Framework\TestCase;
 use function array_filter;
 use function array_map;
 use function array_values;
+use function count;
 use function implode;
 
 #[CoversClass(MfaFixPlanner::class)]
 #[CoversClass(MfaFixPlan::class)]
 #[CoversClass(MfaFixChange::class)]
 #[CoversClass(MfaFixRequest::class)]
+#[CoversClass(MfaFixContext::class)]
+#[CoversClass(MfaFixUncoveredUser::class)]
+#[CoversClass(MfaFixGoal::class)]
+#[CoversClass(MfaFixDisposition::class)]
+#[CoversClass(MfaFixReason::class)]
+#[CoversClass(MfaFixTarget::class)]
 final class MfaFixPlannerTest extends TestCase
 {
     private MfaFixPlanner $subject;
@@ -247,6 +254,150 @@ final class MfaFixPlannerTest extends TestCase
         // The user whose TSconfig disables the passkey stays uncovered.
         self::assertEquals(
             [new MfaFixUncoveredUser(7, 'locked_out', MfaFixReason::TsConfigNotEdited)],
+            $plan->uncoveredUsers,
+        );
+    }
+
+    #[Test]
+    public function aTsConfigOptionThatNamesMoreProvidersKeepsTheOthersInTheNewValue(): void
+    {
+        $diagnosis = self::diagnosis(
+            groups: [
+                new MfaGroupSettings(
+                    12,
+                    'Parent',
+                    false,
+                    '',
+                    new MfaTsConfig(['disableProviders' => 'passkey,totp,,recovery-codes']),
+                    'off',
+                    14,
+                ),
+            ],
+            conflicts: [
+                new MfaConflictFinding(
+                    MfaConflict::PasskeyNotAllowed,
+                    [new MfaSettingOrigin(MfaSettingSource::GroupTsConfig, 'auth.mfa.disableProviders', 12, 'Parent')],
+                    [new MfaAffectedUser(self::user(7, 'locked_out', [12], ''), [], '')],
+                ),
+            ],
+        );
+
+        $plan = $this->subject->plan($diagnosis, new MfaFixRequest(MfaFixGoal::SecondFactor), self::maintainer());
+
+        self::assertSame(
+            ['tsConfig|12|auth.mfa.disableProviders|passkey,totp,,recovery-codes|totp,recovery-codes|snippet'],
+            self::summary($plan, MfaFixTarget::TsConfig),
+        );
+        self::assertSame('be_groups', $plan->changes[count($plan->changes) - 1]->recordTable);
+    }
+
+    #[Test]
+    public function aUserTsConfigOriginShowsTheOwnValueOfThatUserAndNotTheMergedOne(): void
+    {
+        $other = self::user(
+            8,
+            'other',
+            [10],
+            'totp',
+            new MfaTsConfig(['disableProviders' => 'passkey']),
+            own: new MfaTsConfig(['disableProviders' => 'passkey']),
+        );
+        $locked = self::user(
+            7,
+            'locked_out',
+            [10],
+            'totp',
+            new MfaTsConfig(['disableProviders' => 'passkey,totp,recovery-codes']),
+            own: new MfaTsConfig(['disableProviders' => 'passkey,totp']),
+        );
+        $diagnosis = self::diagnosis(
+            conflicts: [
+                new MfaConflictFinding(
+                    MfaConflict::PasskeyNotAllowed,
+                    [new MfaSettingOrigin(MfaSettingSource::UserTsConfig, 'auth.mfa.disableProviders', 7, 'locked_out')],
+                    [new MfaAffectedUser($other, ['totp'], ''), new MfaAffectedUser($locked, ['totp'], '')],
+                ),
+            ],
+        );
+
+        $plan = $this->subject->plan($diagnosis, new MfaFixRequest(MfaFixGoal::SecondFactor), self::maintainer());
+
+        self::assertSame(
+            ['tsConfig|7|auth.mfa.disableProviders|passkey,totp|totp|snippet'],
+            self::summary($plan, MfaFixTarget::TsConfig),
+        );
+        $change = $plan->changes[count($plan->changes) - 1];
+        self::assertSame('be_users', $change->recordTable);
+        self::assertSame('locked_out', $change->recordTitle);
+        self::assertSame(MfaFixReason::TsConfigNotEdited, $change->reason);
+    }
+
+    #[Test]
+    public function aTsConfigOriginWithoutAMatchingRecordShowsAnEmptyOldValue(): void
+    {
+        $diagnosis = self::diagnosis(
+            conflicts: [
+                new MfaConflictFinding(
+                    MfaConflict::PasskeyNotAllowed,
+                    [
+                        new MfaSettingOrigin(
+                            MfaSettingSource::GroupTsConfig,
+                            'auth.mfa.disableProviders',
+                            99,
+                            'Deleted group',
+                        ),
+                    ],
+                    [new MfaAffectedUser(self::user(7, 'locked_out', [10], 'totp'), ['totp'], '')],
+                ),
+            ],
+        );
+
+        $plan = $this->subject->plan($diagnosis, new MfaFixRequest(MfaFixGoal::SecondFactor), self::maintainer());
+
+        self::assertSame(
+            ['tsConfig|99|auth.mfa.disableProviders|||snippet'],
+            self::summary($plan, MfaFixTarget::TsConfig),
+        );
+    }
+
+    #[Test]
+    public function conflictsTheGoalDoesNotResolveAddNoTsConfigChange(): void
+    {
+        $origin    = new MfaSettingOrigin(MfaSettingSource::GroupTsConfig, 'auth.mfa.disableProviders', 12, 'Parent');
+        $user      = new MfaAffectedUser(self::user(7, 'locked_out', [12], 'totp'), ['totp'], '');
+        $diagnosis = self::diagnosis(
+            conflicts: [
+                new MfaConflictFinding(MfaConflict::LockedProvider, [$origin], [$user]),
+                new MfaConflictFinding(MfaConflict::PasskeyLoginNotCredited, [$origin], [$user]),
+            ],
+        );
+
+        $plan = $this->subject->plan($diagnosis, new MfaFixRequest(MfaFixGoal::SecondFactor), self::maintainer());
+
+        self::assertSame([], self::summary($plan, MfaFixTarget::TsConfig));
+    }
+
+    #[Test]
+    public function administratorsAndUsersWhoseGroupsListThePasskeyAreNotUncovered(): void
+    {
+        $diagnosis = self::diagnosis(
+            conflicts: [
+                new MfaConflictFinding(
+                    MfaConflict::PasskeyNotAllowed,
+                    [new MfaSettingOrigin(MfaSettingSource::GroupRecord, 'mfa_providers', 12, 'Parent')],
+                    [
+                        new MfaAffectedUser(self::user(5, 'admin', [12], '', isAdmin: true), [], ''),
+                        new MfaAffectedUser(self::user(6, 'lists_passkey', [12], 'totp,passkey'), ['totp'], ''),
+                        new MfaAffectedUser(self::user(9, 'no_list', [12], ''), [], ''),
+                    ],
+                ),
+            ],
+        );
+
+        $plan = $this->subject->plan($diagnosis, new MfaFixRequest(MfaFixGoal::SecondFactor), self::maintainer());
+
+        self::assertEquals(
+            [new MfaFixUncoveredUser(9, 'no_list', MfaFixReason::EmptyProviderList)],
             $plan->uncoveredUsers,
         );
     }
@@ -579,16 +730,18 @@ final class MfaFixPlannerTest extends TestCase
         array $groupUids,
         string $providers,
         ?MfaTsConfig $merged = null,
+        bool $isAdmin = false,
+        ?MfaTsConfig $own = null,
     ): MfaUserFacts {
         return new MfaUserFacts(
             uid: $uid,
             username: $username,
-            isAdmin: false,
+            isAdmin: $isAdmin,
             isSystemMaintainer: false,
             groupUids: $groupUids,
             groupMfaProviders: $providers,
             mergedTsConfig: $merged ?? new MfaTsConfig(),
-            ownTsConfig: new MfaTsConfig(),
+            ownTsConfig: $own ?? new MfaTsConfig(),
             activeProviders: [],
             lockedProviders: [],
             enforcement: EnforcementLevel::Required,
