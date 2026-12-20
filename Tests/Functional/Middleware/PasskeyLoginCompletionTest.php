@@ -225,6 +225,10 @@ final class PasskeyLoginCompletionTest extends FunctionalTestCase
         $this->assertRedirectsTo('auth_mfa', $this->nextRequest($user));
     }
 
+    /**
+     * The stubbed login stores no passkey, so no MFA provider is active and
+     * the core path for a user without any second factor stays in force.
+     */
     #[Test]
     public function passkeyUserWithoutMfaProviderIsStillSentToTheMfaSetup(): void
     {
@@ -236,6 +240,92 @@ final class PasskeyLoginCompletionTest extends FunctionalTestCase
         self::assertSame(['passkey_authenticated' => true], $this->storedSessionData($user, 'tx_nrpasskeysbe'));
         $this->assertRedirectsTo('setup_mfa', $this->nextRequest($user));
         self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * A user who chose the passkey as second factor and set up nothing else
+     * has the MFA provider "Passkey" active, so a user-verified passkey login
+     * is the second factor and skips the MFA setup.
+     */
+    #[Test]
+    public function verifiedPasskeyLoginOfAUserWithOnlyAPasskeyPassesMfaOnTheNextRequest(): void
+    {
+        $this->registerPasskey();
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertTrue($this->storedSessionData($user, 'mfa'));
+        self::assertSame(200, $this
+            ->nextRequest($user)
+            ->getStatusCode());
+        self::assertSame(
+            [['info', 'Passkey login credited towards MFA', ['be_user_uid' => self::USER_UID]]],
+            $this->logger->records,
+        );
+    }
+
+    #[Test]
+    public function loginResponseOfAUserWithOnlyAPasskeyLeadsToTheLoginTarget(): void
+    {
+        $this->registerPasskey();
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $response = $this
+            ->middleware()
+            ->process(
+                $this->loginRequest($this->assertionUident()),
+                $this->coreStack(new RedirectResponse(self::BACKEND_MAIN)),
+            );
+
+        self::assertSame($this->routePath('login'), parse_url($response->getHeaderLine('Location'), PHP_URL_PATH));
+    }
+
+    /**
+     * Without user verification the passkey proves possession only. The user
+     * has to answer the MFA challenge, and the challenge asks for a passkey
+     * with user verification.
+     */
+    #[Test]
+    public function presenceOnlyLoginOfAUserWithOnlyAPasskeyIsChallenged(): void
+    {
+        $this->registerPasskey();
+        $this->stubPasskeyServices(skipMfa: true, userVerified: false);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertNull($this->storedSessionData($user, 'mfa'));
+        $this->assertRedirectsTo('auth_mfa', $this->nextRequest($user));
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * A passkey from the user settings is no second factor until the user
+     * chooses it on the MFA setup page, which the core shows next.
+     */
+    #[Test]
+    public function aPasskeyNotChosenAsSecondFactorLeadsToTheMfaSetup(): void
+    {
+        $this->registerPasskey(chosenAsMfa: false);
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertNull($this->storedSessionData($user, 'mfa'));
+        $this->assertRedirectsTo('setup_mfa', $this->nextRequest($user));
+        self::assertSame([], $this->logger->records);
+    }
+
+    #[Test]
+    public function revokingTheLastPasskeyKeepsTheChosenSecondFactor(): void
+    {
+        $this->registerPasskey(revokedAt: time());
+        $this->stubPasskeyServices(skipMfa: true, userVerified: false);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertNull($this->storedSessionData($user, 'mfa'));
+        $this->assertRedirectsTo('auth_mfa', $this->nextRequest($user));
     }
 
     #[Test]
@@ -725,6 +815,40 @@ final class PasskeyLoginCompletionTest extends FunctionalTestCase
                     ),
                 ],
                 ['uid' => self::USER_UID],
+            );
+    }
+
+    /**
+     * The stubbed login does not touch the table, so a test that needs a
+     * passkey stores it itself. With $chosenAsMfa the user also chose the
+     * passkey as second factor on an MFA page.
+     */
+    private function registerPasskey(int $revokedAt = 0, bool $chosenAsMfa = true): void
+    {
+        if ($chosenAsMfa) {
+            $this
+                ->get(ConnectionPool::class)
+                ->getConnectionForTable('be_users')
+                ->update(
+                    'be_users',
+                    ['mfa' => json_encode(['passkey' => ['active' => true, 'attempts' => 0]], JSON_THROW_ON_ERROR)],
+                    ['uid' => self::USER_UID],
+                );
+        }
+
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('tx_nrpasskeysbe_credential')
+            ->insert(
+                'tx_nrpasskeysbe_credential',
+                [
+                    'be_user'         => self::USER_UID,
+                    'credential_id'   => 'functional-credential',
+                    'public_key_cose' => 'functional-key',
+                    'label'           => 'Functional key',
+                    'created_at'      => time(),
+                    'revoked_at'      => $revokedAt,
+                ],
             );
     }
 

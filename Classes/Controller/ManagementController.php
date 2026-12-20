@@ -11,6 +11,7 @@ namespace Netresearch\NrPasskeysBe\Controller;
 
 use Doctrine\DBAL\Exception as DatabaseException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaChoice;
 use Netresearch\NrPasskeysBe\Domain\Dto\AuthenticatedUser;
 use Netresearch\NrPasskeysBe\Domain\Dto\CredentialInfo;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
@@ -52,6 +53,7 @@ final readonly class ManagementController
         private ExtensionConfigurationService $configService,
         private EnforcementService $enforcementService,
         private LoggerInterface $logger,
+        private PasskeyMfaChoice $passkeyMfaChoice,
     ) {}
 
     /**
@@ -355,10 +357,25 @@ final readonly class ManagementController
             $protect = in_array($level, [EnforcementLevel::Required, EnforcementLevel::Enforced], true);
         }
 
-        $removal = $this->credentialRepository->removeOwnedWithResult($credentialUid, $user->uid, $protect);
+        // The passkey chosen as second factor stays active without a passkey,
+        // so removing the last one would block the user's own password login.
+        // Other active MFA providers do not lift this: the core may not offer
+        // them at the challenge, and recovery codes run out.
+        $protectForMfa = !$protect && $this->passkeyMfaChoice->isChosen($backend->user);
+
+        $removal = $this->credentialRepository->removeOwnedWithResult($credentialUid, $user->uid, $protect || $protectForMfa);
 
         if ($removal === CredentialRemovalResult::NotFound) {
             return new JsonResponse(['error' => 'Credential not found'], 404);
+        }
+
+        if ($removal === CredentialRemovalResult::LastKey && $protectForMfa) {
+            return new JsonResponse(
+                [
+                    'error' => 'Cannot remove your last passkey while the MFA provider "Passkey" is active. Deactivate the MFA provider "Passkey" in the user settings (multi-factor authentication) first, or add a replacement passkey.',
+                ],
+                409,
+            );
         }
 
         if ($removal === CredentialRemovalResult::LastKey) {

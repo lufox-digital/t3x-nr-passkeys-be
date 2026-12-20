@@ -16,4 +16,14 @@ INSERT INTO be_users (username, password, admin, mfa)
 SELECT 'e2e_passkey_totp', password, 1,
        '{"totp":{"secret":"JBSWY3DPEHPK3PXP","active":true,"attempts":0}}'
 FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
+-- An admin who must set up MFA and has no provider yet, for the MFA provider
+-- "Passkey" on the core setup page.
+INSERT INTO be_users (username, password, admin, TSconfig)
+SELECT 'e2e_passkey_mfa_setup', password, 1, 'auth.mfa.required = 1'
+FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
+-- e2e_passkey_mfa_module needs no MFA and chooses the passkey in the MFA
+-- module of the backend (Tests/E2E/passkey-mfa-provider.spec.ts).
+INSERT INTO be_users (username, password, admin, TSconfig)
+SELECT 'e2e_passkey_mfa_module', password, 1, ''
+FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
 COMMIT;

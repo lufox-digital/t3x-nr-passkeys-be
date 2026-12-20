@@ -130,7 +130,8 @@ window. A recovery suspension limits when a password session may start.
 Review and terminate sessions created during the exception after recovery.
 
 A verified passkey login skips the second factor only for users who have
-an active MFA provider, also on a fresh browser session. With
+an active MFA provider, also on a fresh browser session. The MFA provider
+"Passkey" counts once the user chose it on an MFA page. With
 ``requireMfa``, users without a provider are still sent to the MFA setup.
 The extension keeps the verified result in memory for the request and
 writes it into the session only when the Core has created that session

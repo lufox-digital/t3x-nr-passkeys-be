@@ -122,6 +122,10 @@ final class SudoModeAssertionTest extends TestCase
             $subject->createAssertionOptions('editor', self::USER_UID, AssertionPurpose::SudoMode)->options->userVerification,
         );
         self::assertSame(
+            'required',
+            $subject->createAssertionOptions('editor', self::USER_UID, AssertionPurpose::Mfa)->options->userVerification,
+        );
+        self::assertSame(
             $configured,
             $subject->createAssertionOptions('editor', self::USER_UID)->options->userVerification,
         );
@@ -153,6 +157,26 @@ final class SudoModeAssertionTest extends TestCase
     }
 
     /**
+     * A passkey answered without user verification is the same single factor
+     * as a passkey login without it, so the MFA challenge refuses it.
+     */
+    #[Test]
+    public function theMfaChallengeRefusesAnAssertionWithoutUserVerification(): void
+    {
+        $subject = $this->subject(['userVerification' => 'discouraged']);
+        $mfa     = $subject->createAssertionOptions('editor', self::USER_UID, AssertionPurpose::Mfa);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(1700000035);
+        $subject->verifyAssertionResponse(
+            $this->assertion($mfa, flags: self::USER_PRESENT),
+            $mfa->challengeToken,
+            self::USER_UID,
+            AssertionPurpose::Mfa,
+        );
+    }
+
+    /**
      * @return iterable<string, array{AssertionPurpose, AssertionPurpose}>
      */
     public static function swappedPurposes(): iterable
@@ -160,6 +184,12 @@ final class SudoModeAssertionTest extends TestCase
         yield 'login challenge for sudo mode' => [AssertionPurpose::Login, AssertionPurpose::SudoMode];
 
         yield 'sudo mode challenge for login' => [AssertionPurpose::SudoMode, AssertionPurpose::Login];
+
+        yield 'login challenge for the MFA challenge' => [AssertionPurpose::Login, AssertionPurpose::Mfa];
+
+        yield 'MFA challenge for login' => [AssertionPurpose::Mfa, AssertionPurpose::Login];
+
+        yield 'sudo mode challenge for the MFA challenge' => [AssertionPurpose::SudoMode, AssertionPurpose::Mfa];
     }
 
     #[Test]
@@ -185,6 +215,8 @@ final class SudoModeAssertionTest extends TestCase
         yield 'login' => [AssertionPurpose::Login, 'Passkey login successful'];
 
         yield 'sudo mode' => [AssertionPurpose::SudoMode, 'Passkey assertion for sudo mode verified'];
+
+        yield 'MFA' => [AssertionPurpose::Mfa, 'Passkey assertion for MFA verified'];
     }
 
     #[Test]

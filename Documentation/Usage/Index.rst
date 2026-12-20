@@ -99,12 +99,80 @@ page:
     A passkey is itself multi-factor (device possession plus a biometric or
     PIN), so by default the extension **skips** TYPO3's additional MFA challenge
     after a successful passkey login, provided you have already set up an MFA
-    method such as TOTP. If your administrator requires MFA and you have not
-    set one up yet, TYPO3 asks you to do so once, also after a passkey login.
-    This is controlled by the ``skipMfaOnPasskeyAuth`` setting, which is
-    enabled by default. If an administrator disables it, you will also complete
-    TYPO3's MFA verification after passkey authentication. Password logins are
-    unaffected and follow TYPO3's MFA configuration.
+    method such as TOTP or the passkey itself. If your administrator requires
+    MFA and you have not set one up yet, TYPO3 asks you to do so once, also
+    after a passkey login. Choose :guilabel:`Passkey` there, see
+    :ref:`usage-passkey-mfa`. This is controlled by the
+    ``skipMfaOnPasskeyAuth`` setting, which is enabled by default. If an
+    administrator disables it, you will also complete TYPO3's MFA verification
+    after passkey authentication. Password logins follow TYPO3's MFA
+    configuration.
+
+..  _usage-passkey-mfa:
+
+Using a passkey as second factor
+================================
+
+TYPO3 can require a second factor (MFA) for backend users. The MFA setup
+page then offers :guilabel:`Passkey` beside the authenticator app (TOTP).
+
+..  figure:: /Images/Mfa/MfaSelectionWithPasskey.png
+    :alt: MFA setup page offering the time-based one-time password and
+        Passkey
+    :class: with-border with-shadow
+    :zoom: lightbox
+
+    The MFA setup page offers the passkey beside TOTP.
+
+1.  Select :guilabel:`Passkey` on the MFA setup page, or in
+    :guilabel:`User Settings > Multi-factor authentication`.
+2.  Select the setup button.
+
+    -   If you already have a passkey, your browser asks you to confirm one
+        of your passkeys with your fingerprint, face or PIN.
+    -   If you have no passkey yet, your browser asks you to create one. It
+        appears in :guilabel:`User Settings > Passkeys` like every other
+        passkey.
+
+..  figure:: /Images/Mfa/MfaSetupPasskey.png
+    :alt: Passkey setup page with a field for the name of the new passkey
+    :class: with-border with-shadow
+    :zoom: lightbox
+
+    Without a passkey, the setup creates your first one.
+
+From then on, a password login asks for your passkey as second factor. A
+passkey login usually needs no second step, because the passkey already
+confirmed you with your fingerprint, face or PIN. The MFA challenge still
+follows a passkey login when :confval:`skipMfaOnPasskeyAuth` is disabled,
+when the authenticator did not confirm user verification, or when one of
+your MFA providers is locked.
+
+Registering a passkey in :guilabel:`User Settings > Passkeys` alone does not
+make it your second factor. Only choosing it on the MFA page does, so a
+password login without your device keeps working until you choose it,
+unless the configuration blocks password login for users with a passkey:
+:confval:`disablePasswordLogin`, or a group enforcement of
+:guilabel:`Enforced` (or :guilabel:`Required` after the grace period).
+
+The second factor always needs user verification (PIN or biometric). A
+security key that only confirms presence by touch cannot be used for it,
+and the setup refuses to create one. A passkey registered in the user
+settings can be such a key, and the protection of the last passkey counts
+it like any other passkey: keep at least one passkey with PIN or biometric
+while the passkey is your second factor.
+After three failed attempts, the passkey second factor is locked until it
+is unlocked in the MFA module.
+
+The passkey stays your second factor until you deactivate it in the MFA
+module. While it is active, you cannot remove your last passkey, even if
+other MFA providers are active: deactivate the passkey as your second
+factor in the MFA module first, or add a replacement passkey. If an
+administrator revokes your last passkey, a password login asks for a
+passkey you no longer have. The challenge page says so and stays open, as
+it does in a browser without passkey support. Sign in with another method,
+such as recovery codes, or ask an administrator to deactivate the passkey as
+your second factor.
 
 Managing your passkeys
 ======================
@@ -119,9 +187,9 @@ In :guilabel:`User Settings > Passkeys`, you can:
 
 ..  important::
 
-    If :confval:`disablePasswordLogin` is enabled, you cannot remove
-    your last remaining passkey. This prevents you from locking
-    yourself out of the system.
+    If :confval:`disablePasswordLogin` is enabled, or your passkey is your
+    second factor, you cannot remove your last remaining passkey. This
+    prevents you from locking yourself out of the system.
 
 Fallback to password login
 ==========================

@@ -198,19 +198,21 @@ Password login control
    (PIN or biometric). For presence-only assertions and for password
    logins, TYPO3 continues to apply its configured MFA policy.
 
-   The passkey stands in for an MFA provider the user has already set up;
-   it never replaces setting one up. The credit therefore applies only to
-   users with an active MFA provider such as TOTP:
+   The passkey stands in for an MFA provider the user has already set up.
+   That provider can be TOTP or the MFA provider "Passkey", which uses the
+   same passkeys as second factor once the user chose it on an MFA page.
+   The credit therefore applies only to users with an active MFA provider:
 
    -  A user with an active MFA provider who logs in with a verified
       passkey is not asked for the second factor, also on a fresh browser
       session. A provider locked after failed attempts keeps blocking the
       account until an administrator unlocks it.
    -  A user without an active MFA provider is still sent to the MFA setup
-      when ``requireMfa`` is enabled, even after a passkey login. Once the
-      setup is done, passkey logins skip the second factor. This way the
-      password login of every account keeps a second factor of its own,
-      and enabling ``requireMfa`` later applies to passkey users as well.
+      when ``requireMfa`` is enabled, even after a passkey login. There the
+      user can choose "Passkey" and confirm the passkey. Once the setup is
+      done, passkey logins skip the second factor. This way the password
+      login of every account keeps a second factor, and enabling
+      ``requireMfa`` later applies to passkey users as well.
 
    TYPO3 creates the session of a new login only after the passkey has been
    verified and checks MFA right away. The

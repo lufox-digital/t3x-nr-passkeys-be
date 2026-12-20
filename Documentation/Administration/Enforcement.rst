@@ -284,7 +284,19 @@ still possible from the server shell, without a backend login, using the
 After enforcement is disabled, affected users can log in with their password
 again and re-register a passkey.
 
-4. The user logs in with their password (if password login is still available)
+The command does not change MFA providers. An administrator who chose the
+MFA provider "Passkey" and has no passkey left still stops at the MFA
+challenge. Another administrator deactivates the provider in that user's
+record. Without any backend access, remove the ``passkey`` entry from the
+JSON in the column ``mfa`` of the user's ``be_users`` row; this is what
+deactivating the provider does.
+
+4. If the user chose the MFA provider "Passkey" and the revoked passkey was
+   the last one, deactivate that provider in the user record (field
+   :guilabel:`Multi-factor authentication`). Otherwise the password login
+   stops at the MFA challenge, unless the user has another active provider
+   that the challenge offers.
+5. The user logs in with their password (if password login is still available)
    and registers a new passkey.
 
 ..  important::
@@ -293,7 +305,8 @@ again and re-register a passkey.
     passkeys, they can still log in with a password. The **Enforced** level
     only blocks password login for users who **have** registered passkeys.
     After revoking all credentials, the user can log in with a password and
-    register a replacement.
+    register a replacement, once the MFA provider "Passkey" is deactivated
+    for a user who chose it (step 4).
 
 
 MFA coexistence
@@ -312,6 +325,19 @@ passkey enforcement feature works alongside MFA:
   unlocked MFA provider. Touch alone confirms presence. With ``requireMfa``,
   users without a provider are sent to the MFA setup once, also after a
   passkey login.
+- The MFA setup offers the provider "Passkey". It uses the passkeys of the
+  user as second factor once the user chose it, see :ref:`usage-passkey-mfa`.
+  Allow it for non-admin groups in the group field
+  :guilabel:`Allowed MFA providers` (``mfa_providers``), and set
+  ``$GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = 'passkey'``
+  to show it first. Do not disable it with TSconfig
+  ``auth.mfa.disableProviders`` for users who chose it: if it is their only
+  active provider, the Core MFA challenge refuses the login.
+- A user who chose the passkey keeps it as second factor until it is
+  deactivated, also when the last passkey is revoked. After revoking the
+  last passkey of such a user, deactivate the provider in the user record
+  (field :guilabel:`Multi-factor authentication`), or the user can sign in
+  only with another active provider such as recovery codes.
 
 ..  note::
 

@@ -718,7 +718,7 @@
                 <source>2. Admin revokes affected passkey(s)</source>
             </trans-unit>
             <trans-unit id="help.recovery.step2Body" resname="help.recovery.step2Body">
-                <source>Open the user's &lt;code&gt;be_users&lt;/code&gt; record in &lt;strong&gt;System &gt; Backend Users&lt;/strong&gt;. In the &lt;em&gt;Passkeys&lt;/em&gt; section, locate the affected credential(s) and delete them. If the device name is not clear, the user can identify the credential by its registration date or the authenticator type.</source>
+                <source>Open the user's &lt;code&gt;be_users&lt;/code&gt; record in &lt;strong&gt;System &gt; Backend Users&lt;/strong&gt;. In the &lt;em&gt;Passkeys&lt;/em&gt; section, locate the affected credential(s) and delete them. If the device name is not clear, the user can identify the credential by its registration date or the authenticator type. If the user chose &lt;em&gt;Passkey&lt;/em&gt; as MFA provider and has no passkey left, also deactivate that provider in the field &lt;em&gt;Multi-factor authentication&lt;/em&gt; of the same record; otherwise the password login stops at the MFA challenge.</source>
             </trans-unit>
             <trans-unit id="help.recovery.step3Heading" resname="help.recovery.step3Heading">
                 <source>3. User has zero passkeys and group enforcement is active</source>
@@ -772,7 +772,7 @@
                 <source>&lt;strong&gt;Required (on)&lt;/strong&gt;</source>
             </trans-unit>
             <trans-unit id="help.mfa.tableRequiredPasskey" resname="help.mfa.tableRequiredPasskey">
-                <source>MFA prompt blocks passkey-only login — user must also complete TOTP</source>
+                <source>MFA prompt blocks passkey-only login — user must also complete a second factor such as TOTP</source>
             </trans-unit>
             <trans-unit id="help.mfa.tableRequiredPassword" resname="help.mfa.tableRequiredPassword">
                 <source>MFA enforced — standard TYPO3 behaviour</source>
@@ -796,7 +796,7 @@
                 <source>This extension provides two settings that let you enforce "passkey = MFA satisfied, password = still requires MFA" and prevent the regression:</source>
             </trans-unit>
             <trans-unit id="help.mfa.closingSkipMfa" resname="help.mfa.closingSkipMfa">
-                <source>&lt;code&gt;skipMfaOnPasskeyAuth&lt;/code&gt; (default: &lt;strong&gt;enabled&lt;/strong&gt;) — after a successful, user-verified passkey login, the TYPO3 MFA challenge is skipped for users who already have an active, unlocked MFA provider. The passkey has already proven multi-factor. Users without a provider are sent to the MFA setup once when &lt;code&gt;requireMfa&lt;/code&gt; is on. Password logins follow the TYPO3 MFA configuration.</source>
+                <source>&lt;code&gt;skipMfaOnPasskeyAuth&lt;/code&gt; (default: &lt;strong&gt;enabled&lt;/strong&gt;) — after a successful, user-verified passkey login, the TYPO3 MFA challenge is skipped for users who already have an active, unlocked MFA provider. The passkey has already proven multi-factor. Users without a provider are sent to the MFA setup once when &lt;code&gt;requireMfa&lt;/code&gt; is on, where they can choose "Passkey" and confirm their passkey. Password logins follow the TYPO3 MFA configuration.</source>
             </trans-unit>
             <trans-unit id="help.mfa.closingDisablePassword" resname="help.mfa.closingDisablePassword">
                 <source>&lt;code&gt;disablePasswordLogin&lt;/code&gt; (default: disabled) — blocks password-based login for users who have a registered passkey, preventing fallback.</source>
@@ -890,6 +890,51 @@
             </trans-unit>
             <trans-unit id="enrollment.email.body" resname="enrollment.email.body">
                 <source>A new passkey was registered for your backend account on %s. If you added it, no action is needed. If you did not add it, contact your administrator immediately to revoke the passkey and review your account.</source>
+            </trans-unit>
+            <trans-unit id="mfa.title" resname="mfa.title">
+                <source>Passkey</source>
+            </trans-unit>
+            <trans-unit id="mfa.description" resname="mfa.description">
+                <source>Sign in with a passkey: your fingerprint, your face, your device PIN or a security key. Chosen as second factor, the passkey confirms a password login. A passkey login can skip this step, depending on the configuration.</source>
+            </trans-unit>
+            <trans-unit id="mfa.setupInstructions" resname="mfa.setupInstructions">
+                <source>Create a passkey on this device or on a security key. Your browser shows the next steps. The passkey then signs you in without a password and counts as your second factor when you sign in with a password.</source>
+            </trans-unit>
+            <trans-unit id="mfa.setup.instructions" resname="mfa.setup.instructions">
+                <source>Select the button below. Your browser or device then asks you to create a passkey, for example with your fingerprint, your face or a security key. This passkey also signs you in without a password from now on.</source>
+            </trans-unit>
+            <trans-unit id="mfa.setup.confirm" resname="mfa.setup.confirm">
+                <source>You already have a passkey. Select the button below and confirm with one of your passkeys. It then also counts as your second factor.</source>
+            </trans-unit>
+            <trans-unit id="mfa.setup.label" resname="mfa.setup.label">
+                <source>Name of the passkey</source>
+            </trans-unit>
+            <trans-unit id="mfa.auth.instructions" resname="mfa.auth.instructions">
+                <source>Select the button below and confirm with one of your passkeys.</source>
+            </trans-unit>
+            <trans-unit id="mfa.setup.switchUser" resname="mfa.setup.switchUser">
+                <source>You switched to this user. A passkey cannot be set up for a user you switched to.</source>
+            </trans-unit>
+            <trans-unit id="mfa.auth.noPasskey" resname="mfa.auth.noPasskey">
+                <source>You have no passkey left. Use another method to sign in, or ask an administrator to deactivate the passkey as your second factor.</source>
+            </trans-unit>
+            <trans-unit id="mfa.edit.count" resname="mfa.edit.count">
+                <source>Passkeys registered: %d. Each of them signs you in and counts as your second factor.</source>
+            </trans-unit>
+            <trans-unit id="mfa.edit.manage" resname="mfa.edit.manage">
+                <source>Manage your passkeys in the user settings.</source>
+            </trans-unit>
+            <trans-unit id="mfa.unavailable" resname="mfa.unavailable">
+                <source>Passkeys are unavailable at the moment. Choose another method or try again later.</source>
+            </trans-unit>
+            <trans-unit id="js.mfa.error.notAllowed" resname="js.mfa.error.notAllowed">
+                <source>The passkey prompt was cancelled or no matching passkey was found. Select the button to try again.</source>
+            </trans-unit>
+            <trans-unit id="js.mfa.error.unsupported" resname="js.mfa.error.unsupported">
+                <source>This browser does not support passkeys. Choose another method.</source>
+            </trans-unit>
+            <trans-unit id="js.mfa.error.generic" resname="js.mfa.error.generic">
+                <source>The passkey could not be used. Select the button to try again.</source>
             </trans-unit>
         </body>
     </file>
