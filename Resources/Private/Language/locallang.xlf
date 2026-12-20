@@ -718,7 +718,7 @@
                 <source>2. Admin revokes affected passkey(s)</source>
             </trans-unit>
             <trans-unit id="help.recovery.step2Body" resname="help.recovery.step2Body">
-                <source>Open the user's &lt;code&gt;be_users&lt;/code&gt; record in &lt;strong&gt;System &gt; Backend Users&lt;/strong&gt;. In the &lt;em&gt;Passkeys&lt;/em&gt; section, locate the affected credential(s) and delete them. If the device name is not clear, the user can identify the credential by its registration date or the authenticator type.</source>
+                <source>Open the user's &lt;code&gt;be_users&lt;/code&gt; record in &lt;strong&gt;System &gt; Backend Users&lt;/strong&gt;. In the &lt;em&gt;Passkeys&lt;/em&gt; section, locate the affected credential(s) and delete them. If the device name is not clear, the user can identify the credential by its registration date or the authenticator type. If the user chose &lt;em&gt;Passkey&lt;/em&gt; as MFA provider and has no passkey left, also deactivate that provider in the field &lt;em&gt;Multi-factor authentication&lt;/em&gt; of the same record; otherwise the password login stops at the MFA challenge.</source>
             </trans-unit>
             <trans-unit id="help.recovery.step3Heading" resname="help.recovery.step3Heading">
                 <source>3. User has zero passkeys and group enforcement is active</source>
