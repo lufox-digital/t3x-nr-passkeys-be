@@ -386,12 +386,14 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
     private function renderAuth(AbstractUserAuthentication $user): string
     {
         if ($this->passkeyCount($user) === 0) {
-            return sprintf(
-                '<div class="alert alert-warning" role="alert">%s</div>',
-                $this->escape(
-                    $this->translate(
-                        'mfa.auth.noPasskey',
-                        'You have no passkey left. Use another method to sign in, or ask an administrator to deactivate the passkey as your second factor.',
+            return $this->blockSubmit(
+                sprintf(
+                    '<div class="alert alert-warning" role="alert">%s</div>',
+                    $this->escape(
+                        $this->translate(
+                            'mfa.auth.noPasskey',
+                            'You have no passkey left. Use another method to sign in, or ask an administrator to deactivate the passkey as your second factor.',
+                        ),
                     ),
                 ),
             );
@@ -417,7 +419,7 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
         } catch (Throwable $e) {
             $this->logger->error('Passkey MFA options unavailable', ['be_user_uid' => $uid, 'exception' => $e::class]);
 
-            return $this->unavailable();
+            return $mode === 'auth' ? $this->blockSubmit($this->unavailable()) : $this->unavailable();
         }
 
         $this->loadScript();
@@ -476,6 +478,19 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
                 ),
             ),
         );
+    }
+
+    /**
+     * A challenge form without passkey fields makes the core MFA controller
+     * cancel the login and log the user off. MfaPasskey.js keeps a form with
+     * this container from posting, so the user stays on the page with the
+     * notice and can choose another method.
+     */
+    private function blockSubmit(string $notice): string
+    {
+        $this->loadScript();
+
+        return sprintf('<div class="nr-passkeys-mfa" data-nr-passkey-mfa="blocked">%s</div>', $notice);
     }
 
     private function loadScript(): void

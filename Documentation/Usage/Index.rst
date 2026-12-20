@@ -158,9 +158,10 @@ is unlocked in the MFA module.
 The passkey stays your second factor until you deactivate it in the MFA
 module. While it is active, you cannot remove your last passkey. If an
 administrator revokes your last passkey, a password login asks for a
-passkey you no longer have. Sign in with another method, such as recovery
-codes, or ask an administrator to deactivate the passkey as your second
-factor.
+passkey you no longer have. The challenge page says so and stays open, as
+it does in a browser without passkey support. Sign in with another method,
+such as recovery codes, or ask an administrator to deactivate the passkey as
+your second factor.
 
 Managing your passkeys
 ======================

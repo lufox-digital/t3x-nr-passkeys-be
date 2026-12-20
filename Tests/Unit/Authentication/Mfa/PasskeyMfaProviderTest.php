@@ -808,9 +808,16 @@ final class PasskeyMfaProviderTest extends TestCase
         $webAuthn
             ->expects(self::never())
             ->method('createAssertionOptions');
+        $renderer = $this->createMock(PageRenderer::class);
+        $renderer
+            ->expects(self::once())
+            ->method('loadJavaScriptModule')
+            ->with(
+                '@netresearch/nr-passkeys-be/MfaPasskey.js',
+            );
 
         $html = (string) $this
-            ->subject($webAuthn, $this->repositoryCounting(0))
+            ->subject($webAuthn, $this->repositoryCounting(0), $renderer)
             ->handleRequest(
                 $this->request(),
                 $this->propertyManager(['active' => true], hasEntry: true),
@@ -818,8 +825,11 @@ final class PasskeyMfaProviderTest extends TestCase
             )
             ->getBody();
 
+        // The core logs the user off when the form posts no passkey, so the
+        // script keeps the Verify button from posting.
         self::assertStringContainsString('You have no passkey left.', $html);
-        self::assertStringNotContainsString('data-nr-passkey-mfa=', $html);
+        self::assertStringContainsString('data-nr-passkey-mfa="blocked"', $html);
+        self::assertStringNotContainsString(PasskeyMfaProvider::FIELD_CREDENTIAL, $html);
     }
 
     #[Test]
@@ -863,8 +873,11 @@ final class PasskeyMfaProviderTest extends TestCase
             ->willThrowException(new RuntimeException('no encryption key'));
         $renderer = $this->createMock(PageRenderer::class);
         $renderer
-            ->expects(self::never())
-            ->method('loadJavaScriptModule');
+            ->expects(self::once())
+            ->method('loadJavaScriptModule')
+            ->with(
+                '@netresearch/nr-passkeys-be/MfaPasskey.js',
+            );
 
         $html = (string) $this
             ->subject($webAuthn, $this->repositoryCounting(1), $renderer)
@@ -876,7 +889,8 @@ final class PasskeyMfaProviderTest extends TestCase
             ->getBody();
 
         self::assertStringContainsString('alert-danger', $html);
-        self::assertStringNotContainsString('data-nr-passkey-mfa', $html);
+        self::assertStringContainsString('data-nr-passkey-mfa="blocked"', $html);
+        self::assertStringNotContainsString('data-challenge-token', $html);
     }
 
     #[Test]

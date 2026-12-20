@@ -15,6 +15,12 @@
  *
  * A challenge is single-use and expires. Options older than half its
  * lifetime are not used: the page is loaded again, which renders new ones.
+ *
+ * The core MFA controller logs the user off when the challenge form posts no
+ * passkey answer. Where no ceremony can run (container mode "blocked", or a
+ * browser without WebAuthn) the module therefore keeps the form from posting,
+ * so the user stays on the page with the notice and can choose another
+ * method.
  */
 import { base64urlToBuffer, bufferToBase64url, bufferToBase64 } from '@netresearch/nr-passkeys-be/Util/Base64.js';
 
@@ -150,11 +156,20 @@ export class MfaPasskey {
     if (!this.form) {
       return;
     }
+    if (this.mode === 'blocked') {
+      this.blockSubmit();
+      return;
+    }
     if (!window.PublicKeyCredential || !this.credentials) {
       this.showError(translate('js.mfa.error.unsupported', 'This browser does not support passkeys. Choose another method.'));
+      this.blockSubmit();
       return;
     }
     this.form.addEventListener('submit', (event) => this.onSubmit(event));
+  }
+
+  blockSubmit() {
+    this.form.addEventListener('submit', (event) => event.preventDefault());
   }
 
   onSubmit(event) {

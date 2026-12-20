@@ -227,15 +227,35 @@ describe('MfaPasskey on the setup form of a user with a passkey', () => {
 });
 
 describe('MfaPasskey without WebAuthn', () => {
-  it('says the browser cannot use passkeys and leaves the form alone', () => {
+  it('says the browser cannot use passkeys and keeps the form from posting empty fields', () => {
     delete window.PublicKeyCredential;
     const { form, container, error } = mfaForm('auth');
-    new MfaPasskey(container, { credentials: { get: vi.fn() } }).initialize();
+    const credentials = { get: vi.fn() };
+    new MfaPasskey(container, { credentials }).initialize();
 
     const event = submit(form);
 
     expect(error.classList.contains('d-none')).toBe(false);
-    expect(event.defaultPrevented).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+    expect(credentials.get).not.toHaveBeenCalled();
+  });
+});
+
+describe('MfaPasskey on a challenge page without a passkey ceremony', () => {
+  it('keeps the form from posting', () => {
+    const form = document.createElement('form');
+    const container = document.createElement('div');
+    container.dataset.nrPasskeyMfa = 'blocked';
+    form.append(container);
+    document.body.append(form);
+    const credentials = { get: vi.fn(), create: vi.fn() };
+    new MfaPasskey(container, { credentials }).initialize();
+
+    const event = submit(form);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(credentials.get).not.toHaveBeenCalled();
+    expect(credentials.create).not.toHaveBeenCalled();
   });
 });
 
