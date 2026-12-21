@@ -1,6 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, ADMIN_PASS } from './fixtures';
 
 /**
@@ -15,8 +15,11 @@ import { test, expect, ADMIN_PASS } from './fixtures';
  *
  * e2e_email_confirmation (with an address) and e2e_email_confirmation_none
  * (without) are defined in Tests/Fixtures/e2e-admin.sql and must set up MFA.
- * The mail limit is one per minute and user, so each test sends one mail with
- * its own user and a retry of a test that sent one has to wait.
+ * The mail limit is one per minute and user. beforeEach clears the limits of
+ * these users, so a retry or a repetition of a test that sent a mail is not
+ * refused: the browser has no database access, so the spec creates
+ * e2e-reset-mail-limits, makes one request, and removes the file; while the file
+ * exists, additional.php (Build/Scripts/runTests.conf) clears the limits.
  *
  * Copyright (c) 2025-2026 Lufox Digital GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -24,6 +27,7 @@ import { test, expect, ADMIN_PASS } from './fixtures';
 
 const INSTANCE_DIR = resolve(__dirname, '../../.Build/e2e-typo3');
 const FLAG_FILE = resolve(INSTANCE_DIR, 'e2e-email-confirmation');
+const RESET_FILE = resolve(INSTANCE_DIR, 'e2e-reset-mail-limits');
 const MAIL_FILE = resolve(INSTANCE_DIR, 'e2e-mail.mbox');
 const TARGET_FILE = resolve(INSTANCE_DIR, 'e2e-target');
 
@@ -60,6 +64,17 @@ function mailedCode(address: string): string {
     return last[1];
 }
 
+/** Clears the mail and entry limits of the test users: one request while the reset file exists. */
+async function clearMailLimits(request: APIRequestContext): Promise<void> {
+    writeFileSync(RESET_FILE, '1');
+    try {
+        const response = await request.get('/typo3/login');
+        expect(response.ok(), 'request that clears the limits').toBe(true);
+    } finally {
+        rmSync(RESET_FILE, { force: true });
+    }
+}
+
 async function passwordLogin(page: Page, username: string): Promise<void> {
     await page.goto('/typo3/login');
     await page.locator('input[name="username"]').fill(username);
@@ -87,6 +102,11 @@ test.describe('MFA setup confirmed by email', () => {
 
     test.afterAll(() => {
         rmSync(FLAG_FILE, { force: true });
+        rmSync(RESET_FILE, { force: true });
+    });
+
+    test.beforeEach(async ({ request }) => {
+        await clearMailLimits(request);
     });
 
     test('the setup of a provider asks for the code first and then shows the setup', async ({ page }) => {
