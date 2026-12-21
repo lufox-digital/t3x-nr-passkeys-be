@@ -127,7 +127,7 @@ force attacks where requests come from many different IP
 addresses.
 
 Lockout entries are tagged with the keyed hash of the
-username (see :ref:`security` for the hash), enabling
+username (the section on log entries explains the hash), enabling
 administrators to unlock specific users via the admin API
 without affecting other users.
 
