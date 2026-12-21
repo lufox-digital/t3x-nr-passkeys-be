@@ -9,6 +9,8 @@
 MFA diagnosis
 =============
 
+..  versionadded:: 1.2.0
+
 The :guilabel:`MFA` view of the Passkey Management module shows how the TYPO3
 multi-factor authentication (MFA) settings and the passkey enforcement work
 together. It lists where each value is set and reports the combinations that

@@ -9,6 +9,8 @@
 Fix MFA settings
 ================
 
+..  versionadded:: 1.2.0
+
 The :guilabel:`Fix MFA settings` view changes the MFA settings toward a goal
 the administrator chooses. It first shows every change with the value now and
 the value after the fix, and writes only after a second confirmation.
