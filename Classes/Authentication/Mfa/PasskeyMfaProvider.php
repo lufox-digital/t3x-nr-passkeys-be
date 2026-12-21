@@ -13,31 +13,23 @@ use BackedEnum;
 use Doctrine\DBAL\Exception as DatabaseException;
 use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
-use Netresearch\NrPasskeysBe\Service\CredentialRepository;
-use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
-use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
-use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\AbstractUserAuthentication;
-use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderInterface;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderPropertyManager;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaViewType;
 use TYPO3\CMS\Core\Http\HtmlResponse;
-use TYPO3\CMS\Core\Page\PageRenderer;
 
-use function htmlspecialchars;
 use function in_array;
 use function is_array;
 use function is_numeric;
 use function is_string;
 use function mb_substr;
-use function sprintf;
 use function time;
 use function trim;
 
@@ -63,8 +55,8 @@ use function trim;
  * Deactivating it deletes the provider entry and keeps the passkeys.
  *
  * While MFA is pending the core answers AJAX routes with 401. The ceremony
- * therefore travels in the core form: handleRequest() renders the options and
- * a signed challenge token, MfaPasskey.js fills hidden fields with the
+ * therefore travels in the core form: handleRequest() has PasskeyMfaRenderer
+ * render the options and a signed challenge token, MfaPasskey.js fills hidden fields with the
  * browser's answer, and the core controller posts them to activate() or
  * verify().
  *
@@ -74,8 +66,6 @@ use function trim;
  */
 final readonly class PasskeyMfaProvider implements MfaProviderInterface
 {
-    use TranslationTrait;
-
     public const IDENTIFIER = 'passkey';
 
     public const FIELD_CREDENTIAL = 'nrPasskeyCredential';
@@ -96,10 +86,8 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
 
     public function __construct(
         private WebAuthnService $webAuthnService,
-        private CredentialRepository $credentialRepository,
-        private ExtensionConfigurationService $configService,
-        private PageRenderer $pageRenderer,
-        private UriBuilder $uriBuilder,
+        private PasskeyMfaUserReader $users,
+        private PasskeyMfaRenderer $renderer,
         private LoggerInterface $logger,
     ) {}
 
@@ -126,31 +114,17 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
             return false;
         }
 
-        $uid = $this->userUid($propertyManager->getUser());
+        $uid     = $this->users->uid($propertyManager->getUser());
+        $outcome = $this->assertionOutcome($request, $uid);
 
-        try {
-            $result = $this->webAuthnService->verifyAssertionResponse(
-                responseJson: $this->postedString($request, self::FIELD_CREDENTIAL),
-                challengeToken: $this->postedString($request, self::FIELD_CHALLENGE_TOKEN),
-                beUserUid: $uid,
-                purpose: AssertionPurpose::Mfa,
-            );
-            $verified = $result->userVerified;
-        } catch (Throwable $e) {
-            $this->logger->warning('Passkey MFA verification failed', ['be_user_uid' => $uid, 'exception' => $e::class]);
-
-            // An expired challenge or a server fault says nothing about the
-            // passkey, so it costs no attempt towards the lock.
-            if (!$e instanceof RuntimeException || in_array($e->getCode(), self::NOT_COUNTED_ERRORS, true)) {
-                return false;
+        if ($outcome !== true) {
+            if ($outcome === false) {
+                $attempts = $propertyManager->getProperty('attempts', 0);
+                $this->storeProperties(
+                    $propertyManager,
+                    ['attempts' => (is_numeric($attempts) ? (int) $attempts : 0) + 1],
+                );
             }
-
-            $verified = false;
-        }
-
-        if (!$verified) {
-            $attempts = $propertyManager->getProperty('attempts', 0);
-            $this->storeProperties($propertyManager, ['attempts' => (is_numeric($attempts) ? (int) $attempts : 0) + 1]);
 
             return false;
         }
@@ -159,6 +133,27 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
         $this->logger->info('Passkey MFA verified', ['be_user_uid' => $uid]);
 
         return true;
+    }
+
+    /**
+     * Whether the posted assertion verifies. Null when the failure says
+     * nothing about the passkey, so that it costs no attempt towards the lock:
+     * an expired challenge or a server fault.
+     */
+    private function assertionOutcome(ServerRequestInterface $request, int $uid): ?bool
+    {
+        try {
+            return $this->webAuthnService->verifyAssertionResponse(
+                responseJson: $this->postedString($request, self::FIELD_CREDENTIAL),
+                challengeToken: $this->postedString($request, self::FIELD_CHALLENGE_TOKEN),
+                beUserUid: $uid,
+                purpose: AssertionPurpose::Mfa,
+            )->userVerified;
+        } catch (Throwable $e) {
+            $this->logger->warning('Passkey MFA verification failed', ['be_user_uid' => $uid, 'exception' => $e::class]);
+
+            return $e instanceof RuntimeException && !in_array($e->getCode(), self::NOT_COUNTED_ERRORS, true) ? false : null;
+        }
     }
 
     /**
@@ -172,16 +167,13 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
         MfaProviderPropertyManager $propertyManager,
         $type,
     ): ResponseInterface {
-        $view = $type instanceof BackedEnum ? (string) $type->value : (is_string($type) ? $type : '');
-        $user = $propertyManager->getUser();
+        $view = match (true) {
+            $type instanceof BackedEnum => (string) $type->value,
+            is_string($type)            => $type,
+            default                     => '',
+        };
 
-        return new HtmlResponse(
-            match ($view) {
-                'setup' => $this->renderSetup($user),
-                'edit'  => $this->renderEdit($user),
-                default => $this->renderAuth($user),
-            },
-        );
+        return new HtmlResponse($this->renderer->render($view, $propertyManager->getUser()));
     }
 
     /**
@@ -196,21 +188,30 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
         }
 
         $user = $propertyManager->getUser();
-        $uid  = $this->userUid($user);
+        $uid  = $this->users->uid($user);
 
+        if (!$this->mayActivate($user, $uid)) {
+            return false;
+        }
+
+        $activated = $this->users->passkeyCount($user) > 0 ? $this->confirmExistingPasskey($request, $uid) : $this->registerFirstPasskey($request, $user, $uid);
+
+        return $activated && $this->storeProperties($propertyManager, ['active' => true, 'attempts' => 0]);
+    }
+
+    private function mayActivate(AbstractUserAuthentication $user, int $uid): bool
+    {
         if ($uid === 0) {
             return false;
         }
 
-        if ($this->isSwitchedTo($user)) {
+        if ($this->users->isSwitchedTo($user)) {
             $this->logger->warning('Passkey MFA setup blocked in switch-user mode', ['be_user_uid' => $uid]);
 
             return false;
         }
 
-        $activated = $this->passkeyCount($user) > 0 ? $this->confirmExistingPasskey($request, $uid) : $this->registerFirstPasskey($request, $user, $uid);
-
-        return $activated && $this->storeProperties($propertyManager, ['active' => true, 'attempts' => 0]);
+        return true;
     }
 
     private function confirmExistingPasskey(ServerRequestInterface $request, int $uid): bool
@@ -247,8 +248,8 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
                 responseJson: $this->postedString($request, self::FIELD_CREDENTIAL),
                 challengeToken: $this->postedString($request, self::FIELD_CHALLENGE_TOKEN),
                 beUserUid: $uid,
-                username: $this->username($user),
-                displayName: $this->displayName($user),
+                username: $this->users->username($user),
+                displayName: $this->users->displayName($user),
             );
 
             // verify() always requires user verification, so a passkey that
@@ -314,206 +315,6 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
     }
 
     /**
-     * The passkey management refuses passkey writes while an administrator
-     * impersonates the user; a passkey registered here would sign in as that
-     * user without a password.
-     */
-    private function isSwitchedTo(AbstractUserAuthentication $user): bool
-    {
-        return $user instanceof BackendUserAuthentication && $user->getOriginalUserIdWhenInSwitchUserMode() !== null;
-    }
-
-    private function renderSetup(AbstractUserAuthentication $user): string
-    {
-        if ($this->isSwitchedTo($user)) {
-            return sprintf(
-                '<div class="alert alert-warning" role="alert">%s</div>',
-                $this->escape(
-                    $this->translate(
-                        'mfa.setup.switchUser',
-                        'You switched to this user. A passkey cannot be set up for a user you switched to.',
-                    ),
-                ),
-            );
-        }
-
-        if ($this->passkeyCount($user) > 0) {
-            return $this->renderAssertion(
-                $user,
-                'confirm',
-                $this->translate(
-                    'mfa.setup.confirm',
-                    'You already have a passkey. Select the button below and confirm with one of your passkeys. It then also counts as your second factor.',
-                ),
-            );
-        }
-
-        $uid = $this->userUid($user);
-
-        try {
-            $options = $this->webAuthnService->createRegistrationOptions(
-                beUserUid: $uid,
-                username: $this->username($user),
-                displayName: $this->displayName($user),
-            );
-            $optionsJson = $this->webAuthnService->serializeCreationOptions($options->options);
-        } catch (Throwable $e) {
-            $this->logger->error(
-                'Passkey MFA setup options unavailable',
-                ['be_user_uid' => $uid, 'exception' => $e::class],
-            );
-
-            return $this->unavailable();
-        }
-
-        $this->loadScript();
-
-        return sprintf(
-            '<div class="nr-passkeys-mfa" data-nr-passkey-mfa="setup" data-options="%s" data-challenge-token="%s" data-challenge-ttl="%d"><p>%s</p><div class="form-group mb-3"><label class="form-label" for="nr-passkey-mfa-label">%s</label><input type="text" class="form-control" id="nr-passkey-mfa-label" name="%s" value="Passkey" maxlength="128" autocomplete="off"></div><input type="hidden" name="%s" value=""><input type="hidden" name="%s" value=""><input type="hidden" name="%s" value=""><div class="alert alert-danger d-none" role="alert" data-nr-passkey-mfa-error></div></div>',
-            $this->escape($optionsJson),
-            $this->escape($options->challengeToken),
-            $this->challengeTtl(),
-            $this->escape(
-                $this->translate(
-                    'mfa.setup.instructions',
-                    'Select the button below. Your browser or device then asks you to create a passkey, for example with your fingerprint, your face or a security key. This passkey also signs you in without a password from now on.',
-                ),
-            ),
-            $this->escape($this->translate('mfa.setup.label', 'Name of the passkey')),
-            self::FIELD_LABEL,
-            self::FIELD_CREDENTIAL,
-            self::FIELD_CHALLENGE_TOKEN,
-            self::FIELD_DISCOVERABLE,
-        );
-    }
-
-    private function renderAuth(AbstractUserAuthentication $user): string
-    {
-        if ($this->passkeyCount($user) === 0) {
-            return $this->blockSubmit(
-                sprintf(
-                    '<div class="alert alert-warning" role="alert">%s</div>',
-                    $this->escape(
-                        $this->translate(
-                            'mfa.auth.noPasskey',
-                            'You have no passkey left. Use another method to sign in, or ask an administrator to deactivate the passkey as your second factor.',
-                        ),
-                    ),
-                ),
-            );
-        }
-
-        return $this->renderAssertion(
-            $user,
-            'auth',
-            $this->translate('mfa.auth.instructions', 'Select the button below and confirm with one of your passkeys.'),
-        );
-    }
-
-    /**
-     * @param 'auth'|'confirm' $mode
-     */
-    private function renderAssertion(AbstractUserAuthentication $user, string $mode, string $instructions): string
-    {
-        $uid = $this->userUid($user);
-
-        try {
-            $options     = $this->webAuthnService->createAssertionOptions($this->username($user), $uid, AssertionPurpose::Mfa);
-            $optionsJson = $this->webAuthnService->serializeRequestOptions($options->options);
-        } catch (Throwable $e) {
-            $this->logger->error('Passkey MFA options unavailable', ['be_user_uid' => $uid, 'exception' => $e::class]);
-
-            return $mode === 'auth' ? $this->blockSubmit($this->unavailable()) : $this->unavailable();
-        }
-
-        $this->loadScript();
-
-        return sprintf(
-            '<div class="nr-passkeys-mfa" data-nr-passkey-mfa="%s" data-options="%s" data-challenge-token="%s" data-challenge-ttl="%d"><p>%s</p><input type="hidden" name="%s" value=""><input type="hidden" name="%s" value=""><div class="alert alert-danger d-none" role="alert" data-nr-passkey-mfa-error></div></div>',
-            $mode,
-            $this->escape($optionsJson),
-            $this->escape($options->challengeToken),
-            $this->challengeTtl(),
-            $this->escape($instructions),
-            self::FIELD_CREDENTIAL,
-            self::FIELD_CHALLENGE_TOKEN,
-        );
-    }
-
-    private function renderEdit(AbstractUserAuthentication $user): string
-    {
-        $count = $this->passkeyCount($user);
-
-        try {
-            $manageUrl = (string) $this->uriBuilder->buildUriFromRoute('user_setup');
-        } catch (Throwable) {
-            $manageUrl = '';
-        }
-
-        $link = $manageUrl === '' ? '' : sprintf(
-            ' <a href="%s">%s</a>',
-            $this->escape($manageUrl),
-            $this->escape($this->translate('mfa.edit.manage', 'Manage your passkeys in the user settings.')),
-        );
-
-        return sprintf(
-            '<p>%s%s</p>',
-            $this->escape(
-                sprintf(
-                    $this->translate(
-                        'mfa.edit.count',
-                        'Passkeys registered: %d. Each of them signs you in and counts as your second factor.',
-                    ),
-                    $count,
-                ),
-            ),
-            $link,
-        );
-    }
-
-    private function unavailable(): string
-    {
-        return sprintf(
-            '<div class="alert alert-danger" role="alert">%s</div>',
-            $this->escape(
-                $this->translate(
-                    'mfa.unavailable',
-                    'Passkeys are unavailable at the moment. Choose another method or try again later.',
-                ),
-            ),
-        );
-    }
-
-    /**
-     * A challenge form without passkey fields makes the core MFA controller
-     * cancel the login and log the user off. MfaPasskey.js keeps a form with
-     * this container from posting, so the user stays on the page with the
-     * notice and can choose another method.
-     */
-    private function blockSubmit(string $notice): string
-    {
-        $this->loadScript();
-
-        return sprintf('<div class="nr-passkeys-mfa" data-nr-passkey-mfa="blocked">%s</div>', $notice);
-    }
-
-    private function loadScript(): void
-    {
-        $this->pageRenderer->addInlineLanguageLabelFile(
-            'EXT:nr_passkeys_be/Resources/Private/Language/locallang.xlf',
-            'js.mfa.',
-        );
-        $this->pageRenderer->loadJavaScriptModule('@netresearch/nr-passkeys-be/MfaPasskey.js');
-    }
-
-    private function challengeTtl(): int
-    {
-        return $this->configService
-            ->getConfiguration()
-            ->getChallengeTtlSeconds();
-    }
-
-    /**
      * @param array<string, mixed> $properties
      */
     private function storeProperties(MfaProviderPropertyManager $propertyManager, array $properties): bool
@@ -536,38 +337,5 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
             'false' => false,
             default => null,
         };
-    }
-
-    private function passkeyCount(AbstractUserAuthentication $user): int
-    {
-        $uid = $this->userUid($user);
-
-        return $uid > 0 ? $this->credentialRepository->countByBeUser($uid) : 0;
-    }
-
-    private function userUid(AbstractUserAuthentication $user): int
-    {
-        $uid = is_array($user->user) ? $user->user['uid'] ?? 0 : 0;
-
-        return is_numeric($uid) ? (int) $uid : 0;
-    }
-
-    private function username(AbstractUserAuthentication $user): string
-    {
-        $name = is_array($user->user) ? $user->user['username'] ?? '' : '';
-
-        return is_string($name) ? $name : '';
-    }
-
-    private function displayName(AbstractUserAuthentication $user): string
-    {
-        $realName = is_array($user->user) ? $user->user['realName'] ?? '' : '';
-
-        return is_string($realName) && $realName !== '' ? $realName : $this->username($user);
-    }
-
-    private function escape(string $value): string
-    {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 }
