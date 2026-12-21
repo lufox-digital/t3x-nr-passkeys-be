@@ -210,8 +210,27 @@ final readonly class ExtensionConfigurationService
      */
     public function hashUsername(string $username): string
     {
-        $key = hash_hkdf('sha256', $this->getEncryptionKey(), 32, 'nr_passkeys_be_username_hash');
+        return $this->keyedHash($username, 'nr_passkeys_be_username_hash');
+    }
 
-        return hash_hmac('sha256', $username, $key);
+    /**
+     * Keyed digest of a client identifier (an IP address or a user uid), for log entries.
+     *
+     * Same construction as hashUsername() with its own derived key, so the two digests
+     * of one input differ. A plain hash of an IPv4 address is reversed by hashing all
+     * 2^32 addresses; this digest needs the encryption key as well.
+     *
+     * @throws RuntimeException if the encryption key is missing or shorter than 32 characters
+     */
+    public function hashClientIdentifier(string $identifier): string
+    {
+        return $this->keyedHash($identifier, 'nr_passkeys_be_client_identifier');
+    }
+
+    private function keyedHash(string $value, string $purpose): string
+    {
+        $key = hash_hkdf('sha256', $this->getEncryptionKey(), 32, $purpose);
+
+        return hash_hmac('sha256', $value, $key);
     }
 }

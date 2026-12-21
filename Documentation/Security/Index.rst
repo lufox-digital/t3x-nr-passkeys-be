@@ -166,7 +166,10 @@ carries a keyed hash of it in the context key
 ``username_hash`` (``usernameHash`` in lockout entries),
 which correlates the login and lockout entries of one name.
 The rate-limit and lockout counters are keyed by the same
-hash.
+hash. A rate-limit entry names the client by a keyed hash of
+the IP address or user uid in the context key ``identifier``;
+it is derived with its own key, so it never equals the
+username hash of the same text.
 
 The hash is an HMAC-SHA256 of the username. Its key is
 derived with HKDF from the TYPO3 encryption key

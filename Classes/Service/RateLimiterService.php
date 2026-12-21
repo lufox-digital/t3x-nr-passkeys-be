@@ -76,7 +76,7 @@ final class RateLimiterService
             if (!$this->store->increment($this->databaseKey($key), '', $windowSeconds, $maxAttempts)) {
                 $this->logger->warning(
                     'Rate limit exceeded',
-                    ['endpoint' => $endpoint, 'identifier' => hash('sha256', $identifier)],
+                    ['endpoint' => $endpoint, 'identifier' => $this->configService->hashClientIdentifier($identifier)],
                 );
 
                 throw new RuntimeException('Rate limit exceeded', 1700000010);
@@ -102,7 +102,7 @@ final class RateLimiterService
             if ($current >= $maxAttempts) {
                 $this->logger->warning(
                     'Rate limit exceeded',
-                    ['endpoint' => $endpoint, 'identifier' => hash('sha256', $identifier)],
+                    ['endpoint' => $endpoint, 'identifier' => $this->configService->hashClientIdentifier($identifier)],
                 );
 
                 throw new RuntimeException('Rate limit exceeded', 1700000010);
@@ -190,7 +190,7 @@ final class RateLimiterService
     {
         $config   = $this->configService->getConfiguration();
         $duration = $config->getLockoutDurationSeconds();
-        $tag      = 'lockout_' . $this->sanitize($username);
+        $tag      = 'lockout_' . $this->configService->hashUsername($username);
 
         // Increment per-IP+username counter
         $ipKey = $this->buildLockoutKey($username, $ip);
@@ -210,7 +210,9 @@ final class RateLimiterService
     {
         if ($this->store instanceof DatabaseRateLimitStore) {
             if ($ip === '') {
-                $this->store->forgetGroup($this->databaseKey('lockout_' . $this->sanitize($username)));
+                $this->store->forgetGroup(
+                    $this->databaseKey('lockout_' . $this->configService->hashUsername($username)),
+                );
             } else {
                 $this->store->forget($this->databaseKey($this->buildLockoutKey($username, $ip)));
             }
@@ -225,7 +227,7 @@ final class RateLimiterService
             return;
         }
 
-        $this->rateLimitCache->flushByTag('lockout_' . $this->sanitize($username));
+        $this->rateLimitCache->flushByTag('lockout_' . $this->configService->hashUsername($username));
     }
 
     /**
@@ -357,10 +359,5 @@ final class RateLimiterService
     private function buildUserLockoutKey(string $username): string
     {
         return 'lou_' . $this->configService->hashUsername($username);
-    }
-
-    private function sanitize(string $value): string
-    {
-        return $this->configService->hashUsername($value);
     }
 }

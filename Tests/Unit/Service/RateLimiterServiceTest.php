@@ -125,6 +125,54 @@ final class RateLimiterServiceTest extends TestCase
         $this->subject->consumeRateLimit('login', '10.0.0.1');
     }
 
+    #[Test]
+    public function rateLimitLogEntryCarriesTheKeyedIdentifierHash(): void
+    {
+        $this->rateLimitCacheMock
+            ->method('get')
+            ->willReturn('10');
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Rate limit exceeded',
+                ['endpoint' => 'login', 'identifier' => $this->configService->hashClientIdentifier('10.0.0.1')],
+            );
+
+        try {
+            $this->subject->consumeRateLimit('login', '10.0.0.1');
+            self::fail('Expected the rate limit to trigger');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        self::assertNotSame(hash('sha256', '10.0.0.1'), $this->configService->hashClientIdentifier('10.0.0.1'));
+    }
+
+    #[Test]
+    public function databaseStoreRateLimitLogEntryCarriesTheKeyedIdentifierHash(): void
+    {
+        $store = $this->createMock(DatabaseRateLimitStore::class);
+        $store
+            ->method('increment')
+            ->willReturn(false);
+        $this->subject->injectDatabaseStore($store);
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Rate limit exceeded',
+                ['endpoint' => 'login', 'identifier' => $this->configService->hashClientIdentifier('10.0.0.1')],
+            );
+
+        try {
+            $this->subject->consumeRateLimit('login', '10.0.0.1');
+            self::fail('Expected the rate limit to trigger');
+        } catch (RuntimeException) {
+            // expected
+        }
+    }
+
     // --- Lockout Tests ---
     #[Test]
     public function checkLockoutPassesUnderThreshold(): void

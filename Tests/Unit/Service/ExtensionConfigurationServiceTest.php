@@ -473,6 +473,40 @@ final class ExtensionConfigurationServiceTest extends TestCase
     }
 
     #[Test]
+    public function hashClientIdentifierReturnsTheKeyedDigestWithItsOwnKey(): void
+    {
+        $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = str_repeat('k', 32);
+
+        try {
+            $service = $this->createService();
+            $digest  = $service->hashClientIdentifier('10.0.0.1');
+        } finally {
+            unset($GLOBALS['TYPO3_CONF_VARS']);
+        }
+
+        self::assertSame('32c78f6793455b9481ab69fea066f531816796832440d96dd2273ba7472fdc04', $digest);
+
+        // The username digest of the same input uses another derived key.
+        self::assertNotSame('c4800813f1bb327d41db5d917f0fb392e0666a59db1e83c39d77dd0f8ba1ab38', $digest);
+        self::assertNotSame(hash('sha256', '10.0.0.1'), $digest);
+    }
+
+    #[Test]
+    public function hashClientIdentifierRefusesToHashWithoutAUsableEncryptionKey(): void
+    {
+        $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = '';
+        $service                                            = $this->createService();
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(1700000050);
+
+        try {
+            $service->hashClientIdentifier('10.0.0.1');
+        } finally {
+            unset($GLOBALS['TYPO3_CONF_VARS']);
+        }
+    }
+
+    #[Test]
     public function getEncryptionKeyThrowsWhenKeyIsExactly31Chars(): void
     {
         // 31 chars -- one short of the minimum
