@@ -251,6 +251,45 @@ User-provided passkey labels are sanitized:
 -  Truncated to 128 characters maximum (``mb_substr``)
 -  Empty labels default to "Passkey"
 
+.. _security-email-confirmation:
+
+Email confirmation of the MFA setup
+===================================
+
+With the option ``mfaSetupEmailConfirmation`` a code that is sent to the
+email address of the account must be entered before a second factor is set
+up. The check runs in the backend middleware
+``netresearch/nr-passkeys-be/mfa-setup-email-confirmation``, after the core
+authentication and before the dispatcher asks for Sudo Mode. It covers the
+actions that add a way to pass the second factor: setup and activation on the
+MFA routes, the regeneration of recovery codes, and the registration routes of
+the passkey management.
+
+-  The code comes from :php:`random_int()`. The session keeps only an HMAC of
+   the code, keyed from the encryption key, and the user and the expiry.
+-  Every entry is charged against the hourly limit and the limit of its code
+   in the database before the code is compared. Parallel requests cannot try
+   more codes than the limits allow.
+-  The forms of the confirmation page carry a nonce of the session.
+-  Sending, wrong entries and a confirmed address are written to the log with
+   the user ID, never with the user name or the code.
+-  The address is read from the database when the code is sent, so a changed
+   address applies to the next code.
+
+Known gap
+---------
+
+Someone who knows the password of an account can sign in, change the email
+address of the account in the user settings and receive the code at the new
+address. The option therefore protects against a borrowed session only as far
+as the address of the account is trusted. TYPO3 core has a change in review
+that makes an address change in the user settings take effect only after the
+user confirms it with a code sent to the old address. A companion extension
+for TYPO3 13.4 and 14.3 is planned that provides the same confirmation and an
+option that forbids users to change their own address. Until one of them is in
+place, set the field :guilabel:`Email` of the backend users in the record
+form only through administrators.
+
 ..  seealso::
 
     :ref:`Production deployment requirements

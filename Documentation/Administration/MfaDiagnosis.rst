@@ -39,8 +39,8 @@ System settings
     :guilabel:`Overridden at runtime`.
 
 Extension settings
-    ``skipMfaOnPasskeyAuth``, ``disablePasswordLogin`` and ``userVerification``,
-    shown the same way.
+    ``skipMfaOnPasskeyAuth``, ``disablePasswordLogin``, ``userVerification`` and
+    ``mfaSetupEmailConfirmation``, shown the same way.
 
 Backend groups
     Per group: the allowed MFA providers (field :guilabel:`MFA providers`),
