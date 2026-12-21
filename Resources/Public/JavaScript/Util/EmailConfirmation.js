@@ -15,14 +15,15 @@ import { SeverityEnum } from '@typo3/backend/enum/severity.js';
  * @returns {Promise<boolean>}
  */
 export async function isEmailConfirmationRequired(error) {
-  if (!error || !error.response || error.response.status !== 403 || typeof error.response.json !== 'function') {
+  if (error?.response?.status !== 403 || typeof error.response.json !== 'function') {
     return false;
   }
   try {
     // A clone: the caller reads the body of a failure that is not ours again.
     const body = await error.response.clone().json();
-    return Boolean(body && body.emailConfirmationRequired === true);
+    return body?.emailConfirmationRequired === true;
   } catch (e) {
+    // The body is not JSON, so it is not the 403 of the email confirmation.
     return false;
   }
 }
@@ -36,10 +37,10 @@ export async function isEmailConfirmationRequired(error) {
  * @returns {Promise<string>}
  */
 async function errorMessage(error, fallback) {
-  if (error && error.response && typeof error.response.json === 'function') {
+  if (typeof error?.response?.json === 'function') {
     try {
       const body = await error.response.json();
-      if (body && typeof body.error === 'string' && body.error !== '') {
+      if (typeof body?.error === 'string' && body.error !== '') {
         return body.error;
       }
     } catch (e) {
