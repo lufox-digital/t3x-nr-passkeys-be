@@ -455,6 +455,51 @@ final class MfaDiagnosisServiceTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function usersWithoutProviderAndWithoutValidAddressAreListedWhenTheEmailConfirmationIsOn(): void
+    {
+        $connection = $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_users');
+        $totp = '{"totp":{"active":true,"secret":"x","attempts":0}}';
+
+        foreach ([
+            [900, 'mfa_mail_none', '', ''],
+            [901, 'mfa_mail_invalid', 'not an address', ''],
+            [902, 'mfa_mail_valid', 'editor@example.test', ''],
+            [903, 'mfa_mail_active', '', $totp],
+        ] as [$uid, $username, $email, $mfa]) {
+            $connection->insert(
+                'be_users',
+                [
+                    'uid'      => $uid,
+                    'pid'      => 0,
+                    'username' => $username,
+                    'password' => 'x',
+                    'email'    => $email,
+                    'mfa'      => $mfa,
+                ],
+            );
+        }
+
+        $confVars = $GLOBALS['TYPO3_CONF_VARS'];
+
+        try {
+            // The extension configuration is read when the service is created, so the value is set before the first diagnosis.
+            $GLOBALS['TYPO3_CONF_VARS']['EXTENSIONS']['nr_passkeys_be']['mfaSetupEmailConfirmation'] = '1';
+            $diagnosis                                                                               = $this->diagnose();
+        } finally {
+            $GLOBALS['TYPO3_CONF_VARS'] = $confVars;
+        }
+
+        $listed = self::usernames(self::finding(MfaConflict::EmailConfirmationWithoutAddress, $diagnosis));
+        self::assertContains('mfa_mail_none', $listed);
+        self::assertContains('mfa_mail_invalid', $listed);
+        self::assertNotContains('mfa_mail_valid', $listed);
+        self::assertNotContains('mfa_mail_active', $listed);
+        self::assertNotContains('mfa_locked', $listed, 'a user with active providers has passed the setup');
+    }
+
+    #[Test]
     public function aBooleanRecommendedProviderSetAtRuntimeIsReadAsTheCoreCastsIt(): void
     {
         $confVars = $GLOBALS['TYPO3_CONF_VARS'];

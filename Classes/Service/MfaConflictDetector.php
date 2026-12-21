@@ -78,6 +78,7 @@ final readonly class MfaConflictDetector
         $findings[] = $this->findPasskeyLoginNotCredited($policy, $users);
         $findings[] = $this->findPasskeyLoginNeedsUserVerification($policy, $users);
         $findings[] = $this->findRuntimeOverrides($policy);
+        $findings[] = $this->findEmailConfirmationWithoutAddress($policy, $users);
 
         $result = [];
 
@@ -321,6 +322,39 @@ final readonly class MfaConflictDetector
         }
 
         return $affected === [] ? null : new MfaConflictFinding(MfaConflict::RecommendedProviderNotPasskey, array_values($origins), $affected);
+    }
+
+    /**
+     * The email confirmation sends its code to be_users.email, so a user
+     * without an active provider and without a valid address cannot finish the
+     * MFA setup. Users with an active provider are not listed: the setup is
+     * what the confirmation guards, and they have passed it.
+     *
+     * @param list<MfaUserFacts> $users
+     */
+    private function findEmailConfirmationWithoutAddress(MfaSystemPolicy $policy, array $users): ?MfaConflictFinding
+    {
+        if (!$policy->isMfaSetupEmailConfirmation()) {
+            return null;
+        }
+
+        $affected = [];
+
+        foreach ($users as $user) {
+            if ($user->activeProviders !== [] || $user->hasValidEmail) {
+                continue;
+            }
+
+            $allowed    = $this->allowedProviders($user, $policy);
+            $affected[] = new MfaAffectedUser(
+                $user,
+                $allowed,
+                $this->recommendedProvider($user, $policy, $allowed) ?? '',
+                $this->isMfaRequired($user, $policy),
+            );
+        }
+
+        return $affected === [] ? null : new MfaConflictFinding(MfaConflict::EmailConfirmationWithoutAddress, [], $affected);
     }
 
     /**

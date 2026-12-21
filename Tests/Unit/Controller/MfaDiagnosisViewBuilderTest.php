@@ -252,6 +252,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
                 'passkeyLoginNotCredited'           => $preview,
                 'passkeyLoginNeedsUserVerification' => '',
                 'runtimeOverride'                   => '',
+                'emailConfirmationWithoutAddress'   => '',
             ],
             $urls,
         );
@@ -284,6 +285,31 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         );
         self::assertSame('Recommended: Time-based one-time password', $view['conflicts'][0]['users'][0]['note']);
         self::assertSame('Locked: Time-based one-time password', $view['conflicts'][1]['users'][0]['note']);
+    }
+
+    #[Test]
+    public function emailConfirmationWithoutAddressIsAnErrorWhenMfaIsRequiredForAUserAndOtherwiseAWarning(): void
+    {
+        $user     = self::user();
+        $required = new MfaConflictFinding(
+            MfaConflict::EmailConfirmationWithoutAddress,
+            [],
+            [new MfaAffectedUser($user, ['totp'], '', true)],
+        );
+        $optional = new MfaConflictFinding(
+            MfaConflict::EmailConfirmationWithoutAddress,
+            [],
+            [new MfaAffectedUser($user, ['totp'], '', false)],
+        );
+
+        $blocking = $this->subject->build(self::diagnosis([$required]))['conflicts'][0];
+        $warning  = $this->subject->build(self::diagnosis([$optional]))['conflicts'][0];
+
+        self::assertSame(ContextualFeedbackSeverity::ERROR->value, $blocking['state']);
+        self::assertSame(ContextualFeedbackSeverity::WARNING->value, $warning['state']);
+        self::assertSame('', $blocking['fixUrl']);
+        self::assertSame('', $blocking['users'][0]['note']);
+        self::assertStringStartsWith('/record_edit?', $blocking['users'][0]['editUrl']);
     }
 
     #[Test]

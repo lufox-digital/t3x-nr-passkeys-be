@@ -132,7 +132,7 @@ final readonly class MfaDiagnosisViewBuilder
         $blocking = false;
 
         foreach ($finding->users as $affected) {
-            $blocking = $blocking || $finding->conflict === MfaConflict::PasskeyNotAllowed && $affected->isPasskeyChallengedButNotAllowed();
+            $blocking = $blocking || $finding->conflict === MfaConflict::PasskeyNotAllowed && $affected->isPasskeyChallengedButNotAllowed() || $finding->conflict === MfaConflict::EmailConfirmationWithoutAddress && $affected->mfaRequired;
             $users[]  = $this->userRow(
                 $affected->user,
                 $policy,
@@ -144,7 +144,7 @@ final readonly class MfaDiagnosisViewBuilder
         }
 
         $severity = match ($finding->conflict) {
-            MfaConflict::PasskeyNotAllowed                                                                                                   => $blocking ? ContextualFeedbackSeverity::ERROR : ContextualFeedbackSeverity::WARNING,
+            MfaConflict::PasskeyNotAllowed, MfaConflict::EmailConfirmationWithoutAddress                                                     => $blocking ? ContextualFeedbackSeverity::ERROR : ContextualFeedbackSeverity::WARNING,
             MfaConflict::LockedProvider, MfaConflict::RuntimeOverride                                                                        => ContextualFeedbackSeverity::WARNING,
             MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification => ContextualFeedbackSeverity::INFO,
         };
@@ -164,13 +164,14 @@ final readonly class MfaDiagnosisViewBuilder
      * The preview of the MFA fix with the goal that resolves the conflict;
      * empty for conflicts the fix does not resolve (a locked provider needs
      * the user's own action, a runtime override a change of additional.php,
-     * the user verification of passkey logins a decision of the administrator).
+     * the user verification of passkey logins a decision of the administrator,
+     * a missing email address an entry in the user record).
      */
     private function fixUrl(MfaConflict $conflict): string
     {
         return match ($conflict) {
-            MfaConflict::PasskeyNotAllowed, MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix', ['goal' => MfaFixGoal::SecondFactor->value]),
-            MfaConflict::LockedProvider, MfaConflict::RuntimeOverride, MfaConflict::PasskeyLoginNeedsUserVerification        => '',
+            MfaConflict::PasskeyNotAllowed, MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited                                        => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix', ['goal' => MfaFixGoal::SecondFactor->value]),
+            MfaConflict::LockedProvider, MfaConflict::RuntimeOverride, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::EmailConfirmationWithoutAddress => '',
         };
     }
 
@@ -186,7 +187,7 @@ final readonly class MfaDiagnosisViewBuilder
                 $this->translate('mfaDiagnosis.note.locked', 'Locked: %s'),
                 $this->providerTitles($affected->offeredLockedProviders(), $policy),
             ),
-            MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::RuntimeOverride => '',
+            MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::RuntimeOverride, MfaConflict::EmailConfirmationWithoutAddress => '',
         };
     }
 

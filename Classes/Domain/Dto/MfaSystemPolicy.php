@@ -31,6 +31,11 @@ final readonly class MfaSystemPolicy
         return (int) $this->requireMfa->effectiveValue;
     }
 
+    public function isMfaSetupEmailConfirmation(): bool
+    {
+        return $this->extensionSetting('EXTENSIONS/nr_passkeys_be/mfaSetupEmailConfirmation')?->effectiveValue === '1';
+    }
+
     public function extensionSetting(string $path): ?MfaSetting
     {
         foreach ($this->extensionSettings as $setting) {

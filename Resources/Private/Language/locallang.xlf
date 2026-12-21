@@ -1092,6 +1092,12 @@
             <trans-unit id="mfaDiagnosis.conflict.runtimeOverride.effect" resname="mfaDiagnosis.conflict.runtimeOverride.effect">
                 <source>A file loaded after settings.php, such as config/system/additional.php, sets these values, so a change in settings.php or in the extension configuration has no effect until that file is changed.</source>
             </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.emailConfirmationWithoutAddress.title" resname="mfaDiagnosis.conflict.emailConfirmationWithoutAddress.title">
+                <source>Users without an email address cannot confirm the MFA setup</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.emailConfirmationWithoutAddress.effect" resname="mfaDiagnosis.conflict.emailConfirmationWithoutAddress.effect">
+                <source>The setting &quot;Confirm MFA setup by email&quot; is on, and these users have no active MFA provider and no valid email address in their user record, so no code can be sent to them. They cannot set up a second factor. Where MFA is required for them, they cannot sign in until an administrator enters an address in the user record.</source>
+            </trans-unit>
             <trans-unit id="mfaDiagnosis.note.passkeyChallenged" resname="mfaDiagnosis.note.passkeyChallenged">
                 <source>The MFA step asks first for the passkey, which this user may not use: this user cannot sign in.</source>
             </trans-unit>

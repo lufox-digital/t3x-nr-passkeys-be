@@ -352,6 +352,8 @@ final readonly class MfaDiagnosisService
         $enforcementGroups          = self::enforcementGroups($row, $groups);
         $enforcement                = self::enforcementLevel($enforcementGroups);
 
+        $email = $row['email'] ?? null;
+
         return new MfaUserFacts(
             uid: $uid,
             username: self::scalarString($row['username'] ?? ''),
@@ -373,6 +375,7 @@ final readonly class MfaDiagnosisService
             tsConfigIncludes: self::scalarString($row['tsconfig_includes'] ?? ''),
             enforcementKnown: $enforcement instanceof EnforcementLevel,
             enforcementGroupUids: array_map(static fn (MfaGroupSettings $group): int => $group->uid, $enforcementGroups),
+            hasValidEmail: is_string($email) && GeneralUtility::validEmail($email),
         );
     }
 

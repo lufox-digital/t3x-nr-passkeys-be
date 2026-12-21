@@ -765,6 +765,84 @@ final class MfaConflictDetectorTest extends TestCase
     }
 
     #[Test]
+    public function emailConfirmationListsUsersWithoutActiveProviderAndWithoutValidAddress(): void
+    {
+        $noAddress  = self::user(uid: 5, validEmail: false);
+        $withMail   = self::user(uid: 6);
+        $configured = self::user(uid: 7, active: ['totp'], validEmail: false);
+
+        $finding = self::findingFor(
+            MfaConflict::EmailConfirmationWithoutAddress,
+            $this->subject->detect(
+                self::policy(requireMfa: '1', emailConfirmation: true),
+                [],
+                [$noAddress, $withMail, $configured],
+            ),
+        );
+
+        self::assertSame(
+            [5],
+            array_map(static fn (MfaAffectedUser $affected): int => $affected->user->uid, $finding->users),
+        );
+        self::assertTrue($finding->users[0]->mfaRequired);
+        self::assertSame([], $finding->origins);
+    }
+
+    #[Test]
+    public function emailConfirmationWithoutAddressIsNoConflictWhenTheOptionIsOff(): void
+    {
+        self::assertNull(
+            self::findingOrNull(
+                MfaConflict::EmailConfirmationWithoutAddress,
+                $this->subject->detect(
+                    self::policy(requireMfa: '1', emailConfirmation: false),
+                    [],
+                    [self::user(validEmail: false)],
+                ),
+            ),
+        );
+    }
+
+    #[Test]
+    public function emailConfirmationWithoutAddressMarksUsersForWhomMfaIsRequired(): void
+    {
+        $admin  = self::user(uid: 5, isAdmin: true, validEmail: false);
+        $editor = self::user(uid: 6, validEmail: false);
+
+        $finding = self::findingFor(
+            MfaConflict::EmailConfirmationWithoutAddress,
+            $this->subject->detect(self::policy(requireMfa: '2', emailConfirmation: true), [], [$admin, $editor]),
+        );
+
+        self::assertSame(
+            [5 => false, 6 => true],
+            array_column(
+                array_map(
+                    static fn (MfaAffectedUser $affected): array => [$affected->user->uid, $affected->mfaRequired],
+                    $finding->users,
+                ),
+                1,
+                0,
+            ),
+        );
+    }
+
+    #[Test]
+    public function emailConfirmationWithoutAddressIsReportedWithoutRequiredMfaToo(): void
+    {
+        $finding = self::findingFor(
+            MfaConflict::EmailConfirmationWithoutAddress,
+            $this->subject->detect(
+                self::policy(requireMfa: '0', emailConfirmation: true),
+                [],
+                [self::user(validEmail: false)],
+            ),
+        );
+
+        self::assertFalse($finding->users[0]->mfaRequired);
+    }
+
+    #[Test]
     public function runtimeOverrideNamesEveryOverriddenSettingExceptRequireMfa(): void
     {
         $policy = new MfaSystemPolicy(
@@ -848,8 +926,10 @@ final class MfaConflictDetectorTest extends TestCase
         bool $skip = true,
         array $providers = ['totp', 'recovery-codes', 'passkey'],
         string $userVerification = 'required',
+        bool $emailConfirmation = false,
     ): MfaSystemPolicy {
-        $skipValue = $skip ? '1' : '0';
+        $skipValue  = $skip ? '1' : '0';
+        $emailValue = $emailConfirmation ? '1' : '0';
 
         return new MfaSystemPolicy(
             requireMfa: MfaSetting::fromValues('BE/requireMfa', $requireMfa, $requireMfa, ['runtime' => $requireMfa]),
@@ -867,6 +947,13 @@ final class MfaConflictDetectorTest extends TestCase
                     $userVerification,
                     'required',
                     ['runtime' => $userVerification, 'stored' => $userVerification],
+                    MfaSettingSource::ExtensionConfiguration,
+                ),
+                MfaSetting::fromValues(
+                    MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'mfaSetupEmailConfirmation',
+                    $emailValue,
+                    '0',
+                    ['runtime' => $emailValue, 'stored' => $emailValue],
                     MfaSettingSource::ExtensionConfiguration,
                 ),
             ],
@@ -922,6 +1009,7 @@ final class MfaConflictDetectorTest extends TestCase
         bool $hasPasskeys = false,
         ?string $first = null,
         array $enforcementGroupUids = [],
+        bool $validEmail = true,
     ): MfaUserFacts {
         return new MfaUserFacts(
             uid: $uid,
@@ -939,6 +1027,7 @@ final class MfaConflictDetectorTest extends TestCase
             firstProvider: $first ?? '',
             enforcementKnown: $enforcement instanceof EnforcementLevel,
             enforcementGroupUids: $enforcementGroupUids,
+            hasValidEmail: $validEmail,
         );
     }
 }
