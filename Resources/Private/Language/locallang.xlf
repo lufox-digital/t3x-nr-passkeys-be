@@ -1140,6 +1140,9 @@
             <trans-unit id="mfaDiagnosis.setting.disablePasswordLogin" resname="mfaDiagnosis.setting.disablePasswordLogin">
                 <source>Disable password login</source>
             </trans-unit>
+            <trans-unit id="mfaDiagnosis.setting.mfaSetupEmailConfirmation" resname="mfaDiagnosis.setting.mfaSetupEmailConfirmation">
+                <source>Confirm MFA setup by email</source>
+            </trans-unit>
             <trans-unit id="mfaDiagnosis.setting.userVerification" resname="mfaDiagnosis.setting.userVerification">
                 <source>User verification</source>
             </trans-unit>

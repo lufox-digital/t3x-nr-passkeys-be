@@ -46,16 +46,18 @@ final readonly class MfaDiagnosisViewBuilder
     use TranslationTrait;
 
     private const SETTING_LABELS = [
-        MfaDiagnosisService::REQUIRE_MFA_PATH                                 => ['mfaDiagnosis.setting.requireMfa', 'Require MFA'],
-        MfaDiagnosisService::RECOMMENDED_MFA_PROVIDER_PATH                    => ['mfaDiagnosis.setting.recommendedMfaProvider', 'Recommended MFA provider'],
-        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'skipMfaOnPasskeyAuth' => ['mfaDiagnosis.setting.skipMfaOnPasskeyAuth', 'Skip MFA after passkey login'],
-        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'disablePasswordLogin' => ['mfaDiagnosis.setting.disablePasswordLogin', 'Disable password login'],
-        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification'     => ['mfaDiagnosis.setting.userVerification', 'User verification'],
+        MfaDiagnosisService::REQUIRE_MFA_PATH                                      => ['mfaDiagnosis.setting.requireMfa', 'Require MFA'],
+        MfaDiagnosisService::RECOMMENDED_MFA_PROVIDER_PATH                         => ['mfaDiagnosis.setting.recommendedMfaProvider', 'Recommended MFA provider'],
+        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'skipMfaOnPasskeyAuth'      => ['mfaDiagnosis.setting.skipMfaOnPasskeyAuth', 'Skip MFA after passkey login'],
+        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'disablePasswordLogin'      => ['mfaDiagnosis.setting.disablePasswordLogin', 'Disable password login'],
+        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification'          => ['mfaDiagnosis.setting.userVerification', 'User verification'],
+        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'mfaSetupEmailConfirmation' => ['mfaDiagnosis.setting.mfaSetupEmailConfirmation', 'Confirm MFA setup by email'],
     ];
 
     private const BOOLEAN_SETTINGS = [
         MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'skipMfaOnPasskeyAuth',
         MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'disablePasswordLogin',
+        MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'mfaSetupEmailConfirmation',
     ];
 
     private const USER_VERIFICATION_REQUIRED = 'required';

@@ -15,7 +15,7 @@ namespace Netresearch\NrPasskeysBe\Domain\Dto;
 final readonly class MfaSystemPolicy
 {
     /**
-     * @param list<MfaSetting>               $extensionSettings skipMfaOnPasskeyAuth, disablePasswordLogin, userVerification
+     * @param list<MfaSetting>               $extensionSettings skipMfaOnPasskeyAuth, disablePasswordLogin, userVerification, mfaSetupEmailConfirmation
      * @param array<string, MfaProviderInfo> $providers         Registered providers in the core's order, keyed by identifier
      */
     public function __construct(

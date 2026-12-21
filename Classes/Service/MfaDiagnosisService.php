@@ -102,9 +102,14 @@ final readonly class MfaDiagnosisService
      * Defaults of ext_conf_template.txt for the settings the view shows. A unit
      * test compares them with the template.
      */
-    public const EXTENSION_SETTING_DEFAULTS = ['skipMfaOnPasskeyAuth' => '1', 'disablePasswordLogin' => '0', 'userVerification' => 'required'];
+    public const EXTENSION_SETTING_DEFAULTS = [
+        'skipMfaOnPasskeyAuth'      => '1',
+        'disablePasswordLogin'      => '0',
+        'userVerification'          => 'required',
+        'mfaSetupEmailConfirmation' => '0',
+    ];
 
-    private const BOOLEAN_EXTENSION_SETTINGS = ['skipMfaOnPasskeyAuth', 'disablePasswordLogin'];
+    private const BOOLEAN_EXTENSION_SETTINGS = ['skipMfaOnPasskeyAuth', 'disablePasswordLogin', 'mfaSetupEmailConfirmation'];
 
     private const TSCONFIG_PARSER_NAME = 'nr-passkeys-be-mfa-diagnosis';
 
@@ -166,9 +171,10 @@ final readonly class MfaDiagnosisService
         $runtimeExt = is_array($extensions[self::EXTENSION_KEY] ?? null) ? $extensions[self::EXTENSION_KEY] : [];
         $config     = $this->extensionConfigurationService->getConfiguration();
         $effective  = [
-            'skipMfaOnPasskeyAuth' => $config->isSkipMfaOnPasskeyAuth() ? '1' : '0',
-            'disablePasswordLogin' => $config->isDisablePasswordLogin() ? '1' : '0',
-            'userVerification'     => $config->getUserVerification(),
+            'skipMfaOnPasskeyAuth'      => $config->isSkipMfaOnPasskeyAuth() ? '1' : '0',
+            'disablePasswordLogin'      => $config->isDisablePasswordLogin() ? '1' : '0',
+            'userVerification'          => $config->getUserVerification(),
+            'mfaSetupEmailConfirmation' => $config->isMfaSetupEmailConfirmation() ? '1' : '0',
         ];
         $extensionSettings = [];
 
