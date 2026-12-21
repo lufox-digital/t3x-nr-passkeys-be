@@ -29,7 +29,6 @@ use TYPO3\CMS\Core\Log\LogManager;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function assert;
-use function hash;
 use function is_array;
 use function is_numeric;
 use function is_string;
@@ -107,7 +106,12 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
             ->getLogger()
             ->info(
                 'Passkey login attempt',
-                ['username_hash' => hash('sha256', $username), 'assertion_length' => strlen($payload['assertion'])],
+                [
+                    'username_hash' => $this
+                        ->getExtensionConfigService()
+                        ->hashUsername($username),
+                    'assertion_length' => strlen($payload['assertion']),
+                ],
             );
 
         if ($username === '') {
@@ -165,7 +169,9 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                 ->getLogger()
                 ->info(
                     'Passkey login attempt for unknown user',
-                    ['username_hash' => hash('sha256', $username)],
+                    ['username_hash' => $this
+                        ->getExtensionConfigService()
+                        ->hashUsername($username)],
                 );
 
             return false;
@@ -340,8 +346,10 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                 ->info(
                     'Passkey authentication successful',
                     [
-                        'be_user_uid'    => $user['uid'],
-                        'username_hash'  => hash('sha256', $username),
+                        'be_user_uid'   => $user['uid'],
+                        'username_hash' => $this
+                            ->getExtensionConfigService()
+                            ->hashUsername($username),
                         'credential_uid' => $result->credential->getUid(),
                     ],
                 );
@@ -364,7 +372,9 @@ class PasskeyAuthenticationService extends AbstractAuthenticationService
                     'Passkey authentication failed',
                     [
                         'be_user_uid'   => $user['uid'],
-                        'username_hash' => hash('sha256', $username),
+                        'username_hash' => $this
+                            ->getExtensionConfigService()
+                            ->hashUsername($username),
                         'error_code'    => $e->getCode(),
                         'error_message' => $e->getMessage(),
                         'ip'            => $ip,

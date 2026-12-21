@@ -25,7 +25,6 @@ use TYPO3\CMS\Core\Http\NormalizedParams;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 use function bin2hex;
-use function hash;
 use function hrtime;
 use function intdiv;
 use function is_array;
@@ -329,7 +328,7 @@ final readonly class LoginController
             $this->logger->warning(
                 'Passkey assertion verification failed',
                 [
-                    'username_hash' => hash('sha256', $username),
+                    'username_hash' => $this->configService->hashUsername($username),
                     'ip'            => $ip,
                     'error_code'    => $e->getCode(),
                     'error_class'   => $e::class,

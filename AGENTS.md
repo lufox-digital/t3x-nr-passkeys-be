@@ -90,7 +90,7 @@ Golden samples per area live in the scoped AGENTS.md files (Classes, Tests).
 | Releasing a version | Bump `ext_emconf.php` BEFORE tagging; `guides.xml` version too |
 | Adding admin API endpoint | Add to `AjaxRoutes.php`, document in Administration/Index.rst |
 | Security-sensitive operation | Add audit logging (WARNING for failures, INFO for success) |
-| Logging usernames | Hash with `hash('sha256', $username)` -- never log plaintext |
+| Logging usernames or keying counters by them | Hash with `ExtensionConfigurationService::hashUsername($username)` (HMAC keyed from the TYPO3 encryption key) -- never log plaintext, never a plain `hash('sha256', $username)` |
 
 ## Boundaries
 
@@ -117,7 +117,7 @@ Golden samples per area live in the scoped AGENTS.md files (Classes, Tests).
 - Disable security features (HMAC, nonce replay, rate limiting)
 - Commit `composer.lock`
 - Use DDEV for running tests (DDEV is for local dev only)
-- Log plaintext usernames (use SHA-256 hash)
+- Log plaintext usernames (use `ExtensionConfigurationService::hashUsername()`)
 
 ## Codebase State
 - Passkeys are primary credentials: `PasskeyAuthenticationService` is registered at auth priority 80 (`ext_localconf.php`). The MFA provider `passkey` (`Classes/Authentication/Mfa/PasskeyMfaProvider.php`) uses the same passkeys as second factor. Registering a passkey in the user settings does not activate the provider: `isActive()` reads only the `active` flag of its entry in `be_users.mfa`, which only the setup on an MFA page sets. The provider stays active until it is deactivated, also after the last passkey is gone. `ManagementController::removeAction()` refuses the user's removal of the last passkey while the provider is active (`PasskeyMfaChoice::isChosen()`), whatever other MFA providers are active, and its 409 message tells the user to deactivate the provider or add a replacement passkey; when `disablePasswordLogin` or a group enforcement of Required or Enforced also protects the passkey, the policy message wins. An administrator's revocation is not refused, so the administrator must also deactivate the provider ([ADR-0004](docs/adr/0004-passkey-as-chosen-mfa-provider.md))

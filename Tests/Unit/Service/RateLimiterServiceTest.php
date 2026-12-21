@@ -26,6 +26,7 @@ use TYPO3\CMS\Core\Locking\LockingStrategyInterface;
 
 use function count;
 use function hash;
+use function str_repeat;
 use function str_starts_with;
 
 #[CoversClass(RateLimiterService::class)]
@@ -46,8 +47,9 @@ final class RateLimiterServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->rateLimitCacheMock = $this->createMock(FrontendInterface::class);
-        $this->configService      = $this->createConfigService(
+        $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = str_repeat('k', 32);
+        $this->rateLimitCacheMock                           = $this->createMock(FrontendInterface::class);
+        $this->configService                                = $this->createConfigService(
             [
                 'rateLimitMaxAttempts'   => 5,
                 'rateLimitWindowSeconds' => 300,
@@ -71,6 +73,12 @@ final class RateLimiterServiceTest extends TestCase
             $this->lockFactoryMock,
             $this->loggerMock,
         );
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey']);
+        parent::tearDown();
     }
 
     /**
@@ -115,6 +123,54 @@ final class RateLimiterServiceTest extends TestCase
         $this->expectExceptionCode(1700000010);
         $this->expectExceptionMessage('Rate limit exceeded');
         $this->subject->consumeRateLimit('login', '10.0.0.1');
+    }
+
+    #[Test]
+    public function rateLimitLogEntryCarriesTheKeyedIdentifierHash(): void
+    {
+        $this->rateLimitCacheMock
+            ->method('get')
+            ->willReturn('10');
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Rate limit exceeded',
+                ['endpoint' => 'login', 'identifier' => $this->configService->hashClientIdentifier('10.0.0.1')],
+            );
+
+        try {
+            $this->subject->consumeRateLimit('login', '10.0.0.1');
+            self::fail('Expected the rate limit to trigger');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        self::assertNotSame(hash('sha256', '10.0.0.1'), $this->configService->hashClientIdentifier('10.0.0.1'));
+    }
+
+    #[Test]
+    public function databaseStoreRateLimitLogEntryCarriesTheKeyedIdentifierHash(): void
+    {
+        $store = $this->createMock(DatabaseRateLimitStore::class);
+        $store
+            ->method('increment')
+            ->willReturn(false);
+        $this->subject->injectDatabaseStore($store);
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Rate limit exceeded',
+                ['endpoint' => 'login', 'identifier' => $this->configService->hashClientIdentifier('10.0.0.1')],
+            );
+
+        try {
+            $this->subject->consumeRateLimit('login', '10.0.0.1');
+            self::fail('Expected the rate limit to trigger');
+        } catch (RuntimeException) {
+            // expected
+        }
     }
 
     // --- Lockout Tests ---
@@ -179,8 +235,8 @@ final class RateLimiterServiceTest extends TestCase
     #[Test]
     public function checkLockoutThrowsWhenPerUserThresholdExceeded(): void
     {
-        $ipKey   = 'lo_' . hash('sha256', 'admin|192.168.1.1');
-        $userKey = 'lou_' . hash('sha256', 'admin');
+        $ipKey   = 'lo_' . hash('sha256', $this->configService->hashUsername('admin') . '|192.168.1.1');
+        $userKey = 'lou_' . $this->configService->hashUsername('admin');
 
         // Per-IP counter is under threshold (2 < 3) but per-user counter is at threshold (10 >= 10)
         $this->rateLimitCacheMock
@@ -210,7 +266,7 @@ final class RateLimiterServiceTest extends TestCase
         $this->rateLimitCacheMock
             ->method('get')
             ->willReturn(false);
-        $expectedTag = 'lockout_' . hash('sha256', 'admin');
+        $expectedTag = 'lockout_' . $this->configService->hashUsername('admin');
         $this->rateLimitCacheMock
             ->expects(self::exactly(2))
             ->method('set')
@@ -221,6 +277,60 @@ final class RateLimiterServiceTest extends TestCase
                 900,
             );
         $this->subject->recordFailure('admin', '192.168.1.1');
+    }
+
+    #[Test]
+    public function lockoutKeysAndTagAreNotDerivedFromThePlainUsernameDigest(): void
+    {
+        // A counter key, tag or log value that is a plain SHA-256 of the username is
+        // reversed by a list of candidate names: nothing stored may carry one.
+        $this->rateLimitCacheMock
+            ->method('get')
+            ->willReturn(false);
+        $stored = [];
+        $this->rateLimitCacheMock
+            ->method('set')
+            ->willReturnCallback(
+                static function (string $key, mixed $data, array $tags) use (&$stored): void {
+                    $stored[] = $key;
+                    array_push($stored, ...$tags);
+                },
+            );
+        $this->subject->recordFailure('admin', '192.168.1.1');
+        $plain = [
+            'lo_' . hash('sha256', 'admin|192.168.1.1'),
+            'lou_' . hash('sha256', 'admin'),
+            'lockout_' . hash('sha256', 'admin'),
+        ];
+        self::assertCount(3, array_unique($stored));
+        self::assertSame([], array_intersect($plain, $stored));
+    }
+
+    #[Test]
+    public function lockoutLogEntriesCarryTheKeyedUsernameHash(): void
+    {
+        $this->rateLimitCacheMock
+            ->method('get')
+            ->willReturn('99');
+        $contexts = [];
+        $this->loggerMock
+            ->method('warning')
+            ->willReturnCallback(
+                static function (string $message, array $context) use (&$contexts): void {
+                    $contexts[] = $context;
+                },
+            );
+
+        try {
+            $this->subject->checkLockout('admin', '192.168.1.1');
+            self::fail('Expected the lockout to trigger');
+        } catch (RuntimeException) {
+            // expected: the per-IP counter is over its threshold
+        }
+
+        self::assertCount(1, $contexts);
+        self::assertNotSame(hash('sha256', 'admin'), $contexts[0]['usernameHash'] ?? null);
+        self::assertSame($this->configService->hashUsername('admin'), $contexts[0]['usernameHash'] ?? null);
     }
 
     #[Test]
@@ -339,10 +449,23 @@ final class RateLimiterServiceTest extends TestCase
     }
 
     #[Test]
+    public function recordSuccessLogEntryCarriesTheKeyedUsernameHash(): void
+    {
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('debug')
+            ->with(
+                'Lockout counters reset after successful authentication',
+                ['usernameHash' => $this->configService->hashUsername('admin')],
+            );
+        $this->subject->recordSuccess('admin', '192.168.1.1');
+    }
+
+    #[Test]
     public function recordSuccessClearsBothLockoutKeys(): void
     {
-        $ipKey   = 'lo_' . hash('sha256', 'admin|192.168.1.1');
-        $userKey = 'lou_' . hash('sha256', 'admin');
+        $ipKey   = 'lo_' . hash('sha256', $this->configService->hashUsername('admin') . '|192.168.1.1');
+        $userKey = 'lou_' . $this->configService->hashUsername('admin');
         $this->rateLimitCacheMock
             ->expects(self::exactly(2))
             ->method('remove')
@@ -375,7 +498,7 @@ final class RateLimiterServiceTest extends TestCase
             ->expects(self::once())
             ->method('flushByTag')
             ->with(
-                'lockout_' . hash('sha256', 'admin'),
+                'lockout_' . $this->configService->hashUsername('admin'),
             );
 
         // remove() should NOT be called (it only does flushByTag path)
@@ -406,8 +529,8 @@ final class RateLimiterServiceTest extends TestCase
         $this->rateLimitCacheMock
             ->method('get')
             ->willReturn(false);
-        $expectedIpKey   = 'lo_' . hash('sha256', 'user@example.com|2001:db8::1');
-        $expectedUserKey = 'lou_' . hash('sha256', 'user@example.com');
+        $expectedIpKey   = 'lo_' . hash('sha256', $this->configService->hashUsername('user@example.com') . '|2001:db8::1');
+        $expectedUserKey = 'lou_' . $this->configService->hashUsername('user@example.com');
         $setCalls        = [];
         $this->rateLimitCacheMock
             ->expects(self::exactly(2))
@@ -430,7 +553,7 @@ final class RateLimiterServiceTest extends TestCase
             ->expects(self::once())
             ->method('flushByTag')
             ->with(
-                'lockout_' . hash('sha256', 'testuser'),
+                'lockout_' . $this->configService->hashUsername('testuser'),
             );
         $this->rateLimitCacheMock
             ->expects(self::never())
@@ -441,8 +564,8 @@ final class RateLimiterServiceTest extends TestCase
     #[Test]
     public function recordSuccessClearsCorrectKeys(): void
     {
-        $expectedIpKey   = 'lo_' . hash('sha256', 'admin|192.168.1.1');
-        $expectedUserKey = 'lou_' . hash('sha256', 'admin');
+        $expectedIpKey   = 'lo_' . hash('sha256', $this->configService->hashUsername('admin') . '|192.168.1.1');
+        $expectedUserKey = 'lou_' . $this->configService->hashUsername('admin');
         $removedKeys     = [];
         $this->rateLimitCacheMock
             ->expects(self::exactly(2))
@@ -562,6 +685,36 @@ final class RateLimiterServiceTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionCode(1700000012);
         $subject->consumeRateLimit('login_options', '10.0.0.1');
+    }
+
+    #[Test]
+    public function lockFailureLogEntryCarriesTheKeyedDigestOfTheRateLimitKey(): void
+    {
+        // The rate-limit key is a plain SHA-256 of endpoint and client IP: logged as it
+        // is, a list of IP addresses reverses it.
+        $rawKey = 'rl_' . hash('sha256', 'login_options|10.0.0.1');
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('error')
+            ->with(
+                'Failed to acquire rate limit lock',
+                ['operation' => 'consumeRateLimit', 'key' => $this->configService->hashClientIdentifier($rawKey)],
+            );
+        $subject = new RateLimiterService(
+            $this->rateLimitCacheMock,
+            $this->configService,
+            $this->createFailingLockFactory(),
+            $this->loggerMock,
+        );
+
+        try {
+            $subject->consumeRateLimit('login_options', '10.0.0.1');
+            self::fail('Expected the lock failure');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        self::assertNotSame($rawKey, $this->configService->hashClientIdentifier($rawKey));
     }
 
     #[Test]
