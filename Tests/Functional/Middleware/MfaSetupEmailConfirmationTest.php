@@ -52,6 +52,16 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
     private const USER_UID = 1;
 
+    private const TOTP_QUERY = 'identifier=totp';
+
+    private const SAVE_QUERY = 'action=save';
+
+    private const RECOVERY_SAVE_QUERY = 'action=save&identifier=recovery-codes';
+
+    private const SEND_FORM_FIELD = 'name="nr_passkeys_be_email_step" value="send"';
+
+    private const ZERO_CODE = '000000';
+
     protected array $coreExtensionsToLoad = ['setup'];
 
     protected array $testExtensionsToLoad = ['netresearch/nr-passkeys-be'];
@@ -107,15 +117,11 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         foreach (['setup_mfa' => '', 'mfa' => '&action=setup'] as $route => $action) {
             $this->reachedCore = false;
-            $response          = $this->handle('GET', $route, 'identifier=totp' . $action);
+            $response          = $this->handle('GET', $route, self::TOTP_QUERY . $action);
 
             self::assertFalse($this->reachedCore, $route);
             self::assertSame(200, $response->getStatusCode(), $route);
-            self::assertStringContainsString(
-                'name="nr_passkeys_be_email_step" value="send"',
-                (string) $response->getBody(),
-                $route,
-            );
+            self::assertStringContainsString(self::SEND_FORM_FIELD, (string) $response->getBody(), $route);
         }
     }
 
@@ -126,7 +132,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         $cases = [
             ['setup_mfa', 'action=activate', ['identifier' => 'passkey'], 'identifier=passkey'],
             ['mfa', '', ['action' => 'activate', 'identifier' => 'totp'], 'action=setup'],
-            ['mfa', 'action=activate&identifier=totp', ['identifier' => 'passkey'], 'identifier=totp'],
+            ['mfa', 'action=activate&identifier=totp', ['identifier' => 'passkey'], self::TOTP_QUERY],
         ];
 
         foreach ($cases as [$route, $query, $body, $expected]) {
@@ -142,10 +148,10 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     #[Test]
     public function regeneratingRecoveryCodesIsGatedAndLeadsBackToTheEditForm(): void
     {
-        $page = $this->handle('POST', 'mfa', 'action=save&identifier=recovery-codes', ['regenerateCodes' => '1']);
+        $page = $this->handle('POST', 'mfa', self::RECOVERY_SAVE_QUERY, ['regenerateCodes' => '1']);
 
         self::assertFalse($this->reachedCore);
-        self::assertStringContainsString('name="nr_passkeys_be_email_step" value="send"', (string) $page->getBody());
+        self::assertStringContainsString(self::SEND_FORM_FIELD, (string) $page->getBody());
 
         // Action and identifier may come from the body alone, as on the core route.
         $this->reachedCore = false;
@@ -157,12 +163,12 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         );
         self::assertFalse($this->reachedCore);
 
-        $this->sendCodeThroughThePage('mfa', 'action=save&identifier=recovery-codes', ['regenerateCodes' => '1']);
+        $this->sendCodeThroughThePage('mfa', self::RECOVERY_SAVE_QUERY, ['regenerateCodes' => '1']);
         $nonce    = $this->nonce();
         $response = $this->handle(
             'POST',
             'mfa',
-            'action=save&identifier=recovery-codes',
+            self::RECOVERY_SAVE_QUERY,
             [
                 'nr_passkeys_be_email_step'  => 'verify',
                 'nr_passkeys_be_email_nonce' => $nonce,
@@ -180,7 +186,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         foreach ([[], ['regenerateCodes' => ''], ['regenerateCodes' => '0'], ['name' => 'Renamed']] as $body) {
             $this->reachedCore = false;
-            $this->handle('POST', 'mfa', 'action=save&identifier=recovery-codes', $body);
+            $this->handle('POST', 'mfa', self::RECOVERY_SAVE_QUERY, $body);
 
             self::assertTrue($this->reachedCore, (string) json_encode($body));
         }
@@ -196,10 +202,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
                 $page              = $this->handle($method, 'mfa', 'action=unlock&identifier=' . $provider);
 
                 self::assertFalse($this->reachedCore, $method . ' ' . $provider);
-                self::assertStringContainsString(
-                    'name="nr_passkeys_be_email_step" value="send"',
-                    (string) $page->getBody(),
-                );
+                self::assertStringContainsString(self::SEND_FORM_FIELD, (string) $page->getBody());
             }
         }
 
@@ -239,7 +242,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
             $page              = $this->handle('POST', 'mfa', 'action=save&identifier=' . $provider, ['name' => 'x']);
 
             self::assertFalse($this->reachedCore, 'identifier "' . $provider . '"');
-            self::assertStringContainsString('name="nr_passkeys_be_email_step" value="send"', (string) $page->getBody());
+            self::assertStringContainsString(self::SEND_FORM_FIELD, (string) $page->getBody());
         }
     }
 
@@ -302,10 +305,10 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         $this->sendCodeThroughThePage();
 
-        $verify = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($this->mailedCode()));
+        $verify = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody($this->mailedCode()));
 
         self::assertSame(303, $verify->getStatusCode());
-        self::assertStringContainsString('identifier=totp', $verify->getHeaderLine('Location'));
+        self::assertStringContainsString(self::TOTP_QUERY, $verify->getHeaderLine('Location'));
 
         foreach ([
             ['POST', 'setup_mfa', 'action=activate', ['identifier' => 'totp']],
@@ -324,20 +327,20 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         $this->sendCodeThroughThePage();
         $code  = $this->mailedCode();
-        $wrong = $code === '000000' ? '111111' : '000000';
+        $wrong = $code === self::ZERO_CODE ? '111111' : self::ZERO_CODE;
 
-        $first = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($wrong));
+        $first = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody($wrong));
         self::assertStringContainsString('The code is not correct.', (string) $first->getBody());
         self::assertFalse($this->reachedCore);
 
         for ($i = 0; $i < 4; ++$i) {
-            $last = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($wrong));
+            $last = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody($wrong));
         }
 
         self::assertStringContainsString('Too many wrong entries', (string) $last->getBody());
 
         // The right code is refused now that the code is void.
-        $after = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($code));
+        $after = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody($code));
         self::assertSame(200, $after->getStatusCode());
         self::assertFalse($this->reachedCore);
     }
@@ -348,7 +351,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         $this->sendCodeThroughThePage();
         $first = $this->mailbox();
 
-        $response = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->sendBody());
+        $response = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->sendBody());
 
         self::assertMatchesRegularExpression('/Wait \d+ seconds/', (string) $response->getBody());
         self::assertSame($first, $this->mailbox());
@@ -374,7 +377,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         foreach (['', 'not-an-address'] as $address) {
             $this->setEmail(self::USER_UID, $address);
 
-            $response = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->sendBody());
+            $response = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->sendBody());
 
             self::assertStringContainsString('has no valid email address', (string) $response->getBody());
             self::assertSame('', $this->mailbox());
@@ -387,23 +390,23 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         $GLOBALS['TYPO3_CONF_VARS']['MAIL']['transport'] = 'no-such-transport';
 
-        $response = $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->sendBody());
+        $response = $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->sendBody());
 
         self::assertStringContainsString('could not be sent', (string) $response->getBody());
         self::assertFalse($this->reachedCore);
-        $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody('123456'));
+        $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody('123456'));
         self::assertFalse($this->reachedCore);
     }
 
     #[Test]
     public function aPostWithoutTheSessionNonceDoesNothing(): void
     {
-        $this->handle('GET', 'setup_mfa', 'identifier=totp');
+        $this->handle('GET', 'setup_mfa', self::TOTP_QUERY);
 
         $response = $this->handle(
             'POST',
             'setup_mfa',
-            'identifier=totp',
+            self::TOTP_QUERY,
             ['nr_passkeys_be_email_step' => 'send', 'nr_passkeys_be_email_nonce' => 'forged'],
         );
 
@@ -426,9 +429,14 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
             $user->setAndSaveSessionData(EmailConfirmationService::SESSION_KEY, $snapshot);
 
             try {
-                $service->verifyCode($user, $code === '000000' ? '000001' : '000000');
+                $service->verifyCode($user, $code === self::ZERO_CODE ? '000001' : self::ZERO_CODE);
                 self::fail('A wrong code was accepted.');
-            } catch (EmailConfirmationException) {
+            } catch (EmailConfirmationException $error) {
+                // The fifth entry reaches the limit of the code and voids it.
+                self::assertContains(
+                    $error->failure,
+                    [EmailConfirmationFailure::WrongCode, EmailConfirmationFailure::CodeVoided],
+                );
             }
         }
 
@@ -450,7 +458,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         $this->sendCodeThroughThePage();
         $before = $this->rateLimitCounters();
 
-        $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($this->mailedCode()));
+        $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody($this->mailedCode()));
 
         // The right code counts against the hourly limit.
         self::assertSame($before + 1, $this->rateLimitCounters());
@@ -468,8 +476,14 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
             for ($i = 0; $i < 5; ++$i) {
                 try {
-                    $service->verifyCode($user, $code === '000000' ? '000001' : '000000');
-                } catch (EmailConfirmationException) {
+                    $service->verifyCode($user, $code === self::ZERO_CODE ? '000001' : self::ZERO_CODE);
+                    self::fail('A wrong code was accepted.');
+                } catch (EmailConfirmationException $error) {
+                    // The fifth wrong entry voids the code.
+                    self::assertContains(
+                        $error->failure,
+                        [EmailConfirmationFailure::WrongCode, EmailConfirmationFailure::CodeVoided],
+                    );
                 }
             }
 
@@ -503,8 +517,8 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         $this->setUpBackendUser(2);
         $this->setEmail(2, 'other@example.test');
 
-        $this->handle('GET', 'setup_mfa', 'identifier=totp');
-        $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($code));
+        $this->handle('GET', 'setup_mfa', self::TOTP_QUERY);
+        $this->handle('POST', 'setup_mfa', self::TOTP_QUERY, $this->verifyBody($code));
 
         self::assertFalse($this->reachedCore);
         self::assertFalse($this
@@ -517,19 +531,19 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         // The core edit form posts to mfa?action=save and names the provider in the body only.
         $page = (string) $this
-            ->handle('POST', 'mfa', 'action=save', ['identifier' => 'recovery-codes', 'regenerateCodes' => '1'])
+            ->handle('POST', 'mfa', self::SAVE_QUERY, ['identifier' => 'recovery-codes', 'regenerateCodes' => '1'])
             ->getBody();
         self::assertFalse($this->reachedCore);
 
         $send = $this->formFields($page, 'send');
         self::assertSame('recovery-codes', $send['identifier'] ?? null);
 
-        $response = $this->handle('POST', 'mfa', 'action=save', $send);
+        $response = $this->handle('POST', 'mfa', self::SAVE_QUERY, $send);
         self::assertFalse($this->reachedCore);
         $verify = $this->formFields((string) $response->getBody(), 'verify');
         self::assertSame('recovery-codes', $verify['identifier'] ?? null);
 
-        $response = $this->handle('POST', 'mfa', 'action=save', $verify + ['nr_passkeys_be_email_code' => $this->mailedCode()]);
+        $response = $this->handle('POST', 'mfa', self::SAVE_QUERY, $verify + ['nr_passkeys_be_email_code' => $this->mailedCode()]);
         parse_str((string) parse_url($response->getHeaderLine('Location'), PHP_URL_QUERY), $query);
 
         self::assertSame(303, $response->getStatusCode());
@@ -541,10 +555,10 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     public function aProviderThatIsNoIdentifierIsNotCarriedIntoTheForms(): void
     {
         $page = (string) $this
-            ->handle('POST', 'mfa', 'action=save', ['identifier' => '"><b>x', 'regenerateCodes' => '1'])
+            ->handle('POST', 'mfa', self::SAVE_QUERY, ['identifier' => '"><b>x', 'regenerateCodes' => '1'])
             ->getBody();
 
-        self::assertStringContainsString('name="nr_passkeys_be_email_step" value="send"', $page);
+        self::assertStringContainsString(self::SEND_FORM_FIELD, $page);
         self::assertStringNotContainsString('name="identifier"', $page);
         self::assertStringNotContainsString('<b>x', $page);
     }
@@ -585,7 +599,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
             ->willReturn(99);
         $GLOBALS['BE_USER'] = $user;
 
-        $response = $this->handle('GET', 'setup_mfa', 'identifier=totp');
+        $response = $this->handle('GET', 'setup_mfa', self::TOTP_QUERY);
 
         self::assertTrue($this->reachedCore);
         self::assertSame('core', (string) $response->getBody());
@@ -597,7 +611,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         unset($GLOBALS['BE_USER']);
 
-        $response = $this->handle('GET', 'setup_mfa', 'identifier=totp');
+        $response = $this->handle('GET', 'setup_mfa', self::TOTP_QUERY);
 
         self::assertTrue($this->reachedCore);
         self::assertSame('core', (string) $response->getBody());
@@ -606,7 +620,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         $anonymous->user    = ['uid' => 0];
         $GLOBALS['BE_USER'] = $anonymous;
         $this->reachedCore  = false;
-        $this->handle('GET', 'setup_mfa', 'identifier=totp');
+        $this->handle('GET', 'setup_mfa', self::TOTP_QUERY);
 
         self::assertTrue($this->reachedCore);
     }
@@ -614,7 +628,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     #[Test]
     public function aRequestWithoutARouteIdentifierPassesUntouched(): void
     {
-        $response = $this->handle('GET', 'setup_mfa', 'identifier=totp', [], false);
+        $response = $this->handle('GET', 'setup_mfa', self::TOTP_QUERY, [], false);
 
         self::assertTrue($this->reachedCore);
         self::assertSame('core', (string) $response->getBody());
@@ -764,7 +778,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     private function nonce(): string
     {
         $page = (string) $this
-            ->handle('GET', 'setup_mfa', 'identifier=totp')
+            ->handle('GET', 'setup_mfa', self::TOTP_QUERY)
             ->getBody();
         self::assertSame(1, preg_match('/name="nr_passkeys_be_email_nonce" value="([0-9a-f]+)"/', $page, $match), $page);
 
@@ -776,7 +790,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
      */
     private function sendCodeThroughThePage(
         string $route = 'setup_mfa',
-        string $query = 'identifier=totp',
+        string $query = self::TOTP_QUERY,
         array $extraBody = [],
     ): void {
         $response = $this->handle('POST', $route, $query, $this->sendBody() + $extraBody);

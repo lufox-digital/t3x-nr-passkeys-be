@@ -118,7 +118,17 @@ final class EmailConfirmationPageTest extends TestCase
         $body = (string) $this->subject
             ->render(
                 $this->user(),
-                $this->state(nonce: '"><script>x</script>', cancelUrl: '/a?b="c"&d=<e>', cancelLabel: '<b>Back</b>'),
+                new EmailConfirmationPageState(
+                    '"><script>x</script>',
+                    false,
+                    false,
+                    EmailConfirmationFailure::NoCode,
+                    false,
+                    0,
+                    '/a?b="c"&d=<e>',
+                    '<b>Back</b>',
+                    '',
+                ),
             )
             ->getBody();
 
@@ -229,24 +239,21 @@ final class EmailConfirmationPageTest extends TestCase
     }
 
     private function state(
-        string $nonce = 'abc123',
         bool $codePending = false,
         bool $sent = false,
         ?EmailConfirmationFailure $failure = null,
         int $waitSeconds = 0,
-        string $cancelUrl = '/typo3/setup/mfa?action=cancel',
-        string $cancelLabel = 'Cancel and sign out',
         string $provider = '',
     ): EmailConfirmationPageState {
         return new EmailConfirmationPageState(
-            $nonce,
+            'abc123',
             $codePending,
             $sent,
             $failure ?? EmailConfirmationFailure::NoCode,
             $failure instanceof EmailConfirmationFailure,
             $waitSeconds,
-            $cancelUrl,
-            $cancelLabel,
+            '/typo3/setup/mfa?action=cancel',
+            'Cancel and sign out',
             $provider,
         );
     }
