@@ -12,6 +12,7 @@ namespace Netresearch\NrPasskeysBe\Service;
 use Netresearch\NrPasskeysBe\Domain\Dto\RegistrationOptions;
 use Netresearch\NrPasskeysBe\Domain\Enum\BackupEligibility;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
+use Netresearch\NrPasskeysBe\Domain\Enum\UserVerificationState;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
@@ -205,6 +206,7 @@ final readonly class AttestationService
             discoverable: $discoverable,
             label: $label,
             backupEligibility: BackupEligibility::fromValue($source->backupEligible),
+            userVerification: UserVerificationState::fromValue($source->uvInitialized),
         );
         $uid = $this->credentialRepository->save($credential);
         $credential->setUid($uid);

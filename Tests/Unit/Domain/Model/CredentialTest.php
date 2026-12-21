@@ -13,6 +13,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\AdminCredentialInfo;
 use Netresearch\NrPasskeysBe\Domain\Dto\CredentialInfo;
 use Netresearch\NrPasskeysBe\Domain\Enum\BackupEligibility;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
+use Netresearch\NrPasskeysBe\Domain\Enum\UserVerificationState;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(CredentialInfo::class)]
 #[CoversClass(AdminCredentialInfo::class)]
 #[CoversClass(BackupEligibility::class)]
+#[CoversClass(UserVerificationState::class)]
 final class CredentialTest extends TestCase
 {
     #[Test]
@@ -289,6 +291,7 @@ final class CredentialTest extends TestCase
             'aaguid'          => '00000000-0000-0000-0000-000000000001',
             'transports'      => '["usb"]',
             'discoverable'    => null,
+            'user_verified'   => null,
             'label'           => 'Test Key',
             'created_at'      => 1700000000,
             'last_used_at'    => 1700001000,
@@ -560,5 +563,25 @@ final class CredentialTest extends TestCase
                 ->toAdminCredentialInfo()
                 ->jsonSerialize()['backupEligible']);
         }
+    }
+
+    #[Test]
+    public function userVerificationRoundTripsTheStoredFlagAndTreatsUnknownAsAbleToPass(): void
+    {
+        foreach ([
+            [1, 1, true, true],
+            ['1', 1, true, true],
+            [0, 0, false, false],
+            ['0', 0, false, false],
+            [null, null, null, true],
+            ['invalid', null, null, true],
+        ] as [$raw, $stored, $flag, $canPass]) {
+            $credential = Credential::fromArray(['user_verified' => $raw]);
+            self::assertSame($stored, $credential->toArray()['user_verified']);
+            self::assertSame($flag, $credential->getUserVerified());
+            self::assertSame($canPass, $credential->canPassUserVerification());
+        }
+
+        self::assertNull((new Credential())->getUserVerified());
     }
 }

@@ -14,6 +14,12 @@ CREATE TABLE tx_nrpasskeysbe_credential (
     -- (registered before this was recorded, or authenticator stayed silent).
     -- A non-discoverable passkey cannot appear in the browser's autofill menu.
     discoverable tinyint(1) DEFAULT NULL,
+    -- User verification (UV bit of the authenticator data): 1 at a registration
+    -- or an assertion that carried it, 0 for a registration that did not,
+    -- NULL unknown (registered before this was recorded). The MFA provider
+    -- "Passkey" always asks for user verification, so a passkey with 0 cannot
+    -- pass its challenge; NULL counts as able to pass.
+    user_verified tinyint(1) DEFAULT NULL,
     label varchar(128) NOT NULL DEFAULT '',
     created_at int(11) unsigned NOT NULL DEFAULT 0,
     last_used_at int(11) unsigned NOT NULL DEFAULT 0,

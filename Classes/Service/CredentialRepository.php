@@ -134,6 +134,15 @@ final readonly class CredentialRepository
         $this->logger->debug('Credential sign count updated', ['credentialUid' => $uid, 'newSignCount' => $newCount]);
     }
 
+    /**
+     * Stores that the authenticator did user verification at an assertion.
+     */
+    public function markUserVerified(int $uid): void
+    {
+        $connection = $this->connectionPool->getConnectionForTable(self::TABLE);
+        $connection->update(self::TABLE, ['user_verified' => 1, 'tstamp' => time()], ['uid' => $uid]);
+    }
+
     public function updateLabel(int $uid, string $label): void
     {
         $connection = $this->connectionPool->getConnectionForTable(self::TABLE);
