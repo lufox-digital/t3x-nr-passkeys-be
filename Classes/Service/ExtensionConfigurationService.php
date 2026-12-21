@@ -17,6 +17,8 @@ use TYPO3\CMS\Core\Http\NormalizedParams;
 
 use function array_unique;
 use function array_values;
+use function hash_hkdf;
+use function hash_hmac;
 use function is_array;
 use function is_string;
 use function strlen;
@@ -194,5 +196,22 @@ final readonly class ExtensionConfigurationService
         }
 
         return $key;
+    }
+
+    /**
+     * Keyed digest of a username, for log entries and rate-limiter keys.
+     *
+     * HMAC-SHA256 over the username, keyed with a key HKDF-derived from the TYPO3
+     * encryption key for this purpose only. A plain hash of a username is reversed
+     * with a list of candidate names; this digest needs the encryption key as well.
+     * The digest changes when the encryption key changes.
+     *
+     * @throws RuntimeException if the encryption key is missing or shorter than 32 characters
+     */
+    public function hashUsername(string $username): string
+    {
+        $key = hash_hkdf('sha256', $this->getEncryptionKey(), 32, 'nr_passkeys_be_username_hash');
+
+        return hash_hmac('sha256', $username, $key);
     }
 }

@@ -76,6 +76,11 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         $this->configService
             ->method('getConfiguration')
             ->willReturn($extensionConfig);
+        $this->configService
+            ->method('hashUsername')
+            ->willReturnCallback(
+                static fn (string $username): string => self::keyedHash($username),
+            );
 
         // Default enforcement: Off level with no passkeys (non-blocking)
         $this->enforcementService
@@ -117,6 +122,15 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         GeneralUtility::purgeInstances();
         unset($GLOBALS['TYPO3_REQUEST'], $GLOBALS['BE_USER']);
         parent::tearDown();
+    }
+
+    /**
+     * Stand-in for ExtensionConfigurationService::hashUsername(): a digest that is
+     * not the plain SHA-256 of the username.
+     */
+    private static function keyedHash(string $username): string
+    {
+        return hash('sha256', 'test-key|' . $username);
     }
 
     // --- Passkey payload encoding helper ---
@@ -876,7 +890,8 @@ final class PasskeyAuthenticationServiceTest extends TestCase
             ->willReturn(['uid' => 42, 'username' => 'kim.wolters']);
         $service->getUser();
         $context = $logger->contextOf('Passkey login attempt');
-        self::assertSame(hash('sha256', 'kim.wolters'), $context['username_hash'] ?? null);
+        self::assertSame(self::keyedHash('kim.wolters'), $context['username_hash'] ?? null);
+        self::assertNotSame(hash('sha256', 'kim.wolters'), $context['username_hash'] ?? null);
         RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
     }
 
@@ -941,7 +956,7 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         self::assertSame(200, $this->subject->authUser(['uid' => 42, 'username' => 'kim.wolters']));
         $context = $logger->contextOf('Passkey authentication successful');
         self::assertSame(
-            ['be_user_uid' => 42, 'username_hash' => hash('sha256', 'kim.wolters'), 'credential_uid' => 10],
+            ['be_user_uid' => 42, 'username_hash' => self::keyedHash('kim.wolters'), 'credential_uid' => 10],
             $context,
         );
         RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
@@ -961,7 +976,8 @@ final class PasskeyAuthenticationServiceTest extends TestCase
         self::assertSame(0, $this->subject->authUser(['uid' => 5, 'username' => 'kim.wolters']));
         $context = $logger->contextOf('Passkey authentication failed');
         self::assertSame(5, $context['be_user_uid'] ?? null);
-        self::assertSame(hash('sha256', 'kim.wolters'), $context['username_hash'] ?? null);
+        self::assertSame(self::keyedHash('kim.wolters'), $context['username_hash'] ?? null);
+        self::assertNotSame(hash('sha256', 'kim.wolters'), $context['username_hash'] ?? null);
         RecordingLogger::assertNoPlaintextUsername($context, 'kim.wolters');
     }
 

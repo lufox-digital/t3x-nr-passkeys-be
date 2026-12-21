@@ -383,6 +383,34 @@ final class LoginControllerTest extends TestCase
         self::assertSame('Authentication failed', $body['error']);
     }
 
+    #[Test]
+    public function verificationFailureLogCarriesTheKeyedUsernameHash(): void
+    {
+        $this->configService
+            ->method('hashUsername')
+            ->with('admin')
+            ->willReturn('keyed-digest-of-admin');
+        $request = $this->createJsonRequest(
+            ['username' => 'admin', 'assertion' => ['bad' => 'data'], 'challengeToken' => 'ct_abc123'],
+        );
+        $this->setUpFindBeUser('admin', ['uid' => 42, 'username' => 'admin']);
+        $this->webAuthnService
+            ->method('verifyAssertionResponse')
+            ->willThrowException(
+                new RuntimeException('Verification failed', 1700000035),
+            );
+        $this->logger
+            ->expects(self::once())
+            ->method('warning')
+            ->with(
+                'Passkey assertion verification failed',
+                self::callback(
+                    static fn (array $context): bool => ($context['username_hash'] ?? null) === 'keyed-digest-of-admin',
+                ),
+            );
+        $this->subject->verifyAction($request);
+    }
+
     /**
      * webauthn-lib's deserializer throws Webauthn\Exception\InvalidDataException,
      * which extends \Exception and not \RuntimeException: it used to escape the

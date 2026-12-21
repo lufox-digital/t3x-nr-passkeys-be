@@ -11,12 +11,14 @@ namespace Netresearch\NrPasskeysBe\Tests\Unit\Service;
 
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function hash;
 use function str_repeat;
 
 #[CoversClass(ExtensionConfigurationService::class)]
@@ -401,6 +403,73 @@ final class ExtensionConfigurationServiceTest extends TestCase
         } finally {
             unset($GLOBALS['TYPO3_CONF_VARS']);
         }
+    }
+
+    #[Test]
+    public function hashUsernameReturnsTheKeyedDigestOfTheUsername(): void
+    {
+        // Known-answer vector: HMAC-SHA256 over the username, keyed with an HKDF-derived
+        // key that is bound to this purpose (info "nr_passkeys_be_username_hash").
+        $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = str_repeat('k', 32);
+
+        try {
+            self::assertSame(
+                '541c01cdc9d6ef917027f2da69dbc62f5ab163ccde5a0cad14fe940f8fdb16ac',
+                $this
+                    ->createService()
+                    ->hashUsername('kim.wolters'),
+            );
+        } finally {
+            unset($GLOBALS['TYPO3_CONF_VARS']);
+        }
+    }
+
+    #[Test]
+    public function hashUsernameDiffersFromThePlainDigestAndFollowsTheEncryptionKey(): void
+    {
+        $service = $this->createService();
+
+        try {
+            $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = str_repeat('k', 32);
+            $first                                              = $service->hashUsername('kim.wolters');
+            $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = str_repeat('j', 32);
+            $second                                             = $service->hashUsername('kim.wolters');
+        } finally {
+            unset($GLOBALS['TYPO3_CONF_VARS']);
+        }
+
+        self::assertNotSame(hash('sha256', 'kim.wolters'), $first);
+        self::assertNotSame($first, $second);
+        self::assertSame('ff6a46c1bbe96f265c992a4f526848632f9e6c9284af5279868abf2a5612c317', $second);
+    }
+
+    #[Test]
+    #[DataProvider('unusableEncryptionKeys')]
+    public function hashUsernameRefusesToHashWithoutAUsableEncryptionKey(?string $key): void
+    {
+        if ($key === null) {
+            unset($GLOBALS['TYPO3_CONF_VARS']);
+        } else {
+            $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = $key;
+        }
+
+        $service = $this->createService();
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(1700000050);
+
+        try {
+            $service->hashUsername('kim.wolters');
+        } finally {
+            unset($GLOBALS['TYPO3_CONF_VARS']);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string|null}>
+     */
+    public static function unusableEncryptionKeys(): array
+    {
+        return ['missing' => [null], 'empty' => [''], 'too short' => ['short-key-under-32']];
     }
 
     #[Test]

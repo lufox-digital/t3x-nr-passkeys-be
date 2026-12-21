@@ -126,7 +126,7 @@ final class RateLimiterService
     public function checkLockout(string $username, string $ip): void
     {
         $config       = $this->configService->getConfiguration();
-        $usernameHash = hash('sha256', $username);
+        $usernameHash = $this->configService->hashUsername($username);
 
         // Check per-IP+username lockout
         $ipKey     = $this->buildLockoutKey($username, $ip);
@@ -254,7 +254,7 @@ final class RateLimiterService
 
         $this->logger->debug(
             'Lockout counters reset after successful authentication',
-            ['usernameHash' => hash('sha256', $username)],
+            ['usernameHash' => $this->configService->hashUsername($username)],
         );
     }
 
@@ -351,16 +351,16 @@ final class RateLimiterService
 
     private function buildLockoutKey(string $username, string $ip): string
     {
-        return 'lo_' . hash('sha256', $username . '|' . $ip);
+        return 'lo_' . hash('sha256', $this->configService->hashUsername($username) . '|' . $ip);
     }
 
     private function buildUserLockoutKey(string $username): string
     {
-        return 'lou_' . hash('sha256', $username);
+        return 'lou_' . $this->configService->hashUsername($username);
     }
 
     private function sanitize(string $value): string
     {
-        return hash('sha256', $value);
+        return $this->configService->hashUsername($value);
     }
 }

@@ -859,10 +859,13 @@ final class PasskeyLoginCompletionTest extends FunctionalTestCase
             ->method('get')
             ->with('nr_passkeys_be')
             ->willReturn(['skipMfaOnPasskeyAuth' => $skipMfa ? 1 : 0]);
-        GeneralUtility::addInstance(
-            ExtensionConfigurationService::class,
-            new ExtensionConfigurationService($typo3ExtConfig),
-        );
+
+        // The core authentication chain creates one PasskeyAuthenticationService for
+        // getUser() and another for authUser(), and each resolves its own
+        // ExtensionConfigurationService through makeInstance(): queue one per service.
+        $extensionConfiguration = new ExtensionConfigurationService($typo3ExtConfig);
+        GeneralUtility::addInstance(ExtensionConfigurationService::class, $extensionConfiguration);
+        GeneralUtility::addInstance(ExtensionConfigurationService::class, $extensionConfiguration);
 
         $webAuthnService = $this->createMock(WebAuthnService::class);
 
