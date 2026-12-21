@@ -43,6 +43,10 @@ use function preg_match;
  *   from the body; actions "setup" with an identifier and "activate";
  * - the registration of a passkey in the user settings (AJAX).
  *
+ * On "mfa" the action "save" with regenerateCodes is gated too: it replaces the
+ * recovery codes, so it adds codes that pass the second factor. "unlock" only
+ * resets the attempt counter of a provider, "edit" only renders the form.
+ *
  * The AJAX route ajax_mfa only deactivates and is not gated. The middleware
  * runs before the core's Sudo Mode check, which the dispatcher makes after the
  * middleware stack, so the code is asked for before the password.
@@ -120,7 +124,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
         $step = $request->getMethod() === 'POST' ? self::text($body[self::STEP_FIELD] ?? null) : '';
 
         if ($step === '' && $gate['action'] === 'activate') {
-            return new RedirectResponse($this->setupUrl($request, $route, $gate['provider']), 303);
+            return new RedirectResponse($this->setupUrl($request, $route, $gate['provider'], $gate['action']), 303);
         }
 
         $failure = null;
@@ -139,7 +143,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
             try {
                 $this->confirmation->verifyCode($user, self::text($body[self::CODE_FIELD] ?? null));
 
-                return new RedirectResponse($this->setupUrl($request, $route, $gate['provider']), 303);
+                return new RedirectResponse($this->setupUrl($request, $route, $gate['provider'], $gate['action']), 303);
             } catch (EmailConfirmationException $error) {
                 $failure = $error;
             }
@@ -181,7 +185,13 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
             return null;
         }
 
-        if ($action === 'activate' || ($action === 'setup' && $provider !== '')) {
+        // The recovery codes provider replaces its codes on "save" with
+        // regenerateCodes, which creates new ways to pass the second factor
+        // (RecoveryCodesProvider::update(), the same in 12.4, 13.4 and 14.3).
+        // The forms of the confirmation page post to the same URL without it.
+        $regenerates = $route === 'mfa' && $action === 'save' && $provider !== '' && ((bool) ($body['regenerateCodes'] ?? false) || self::text($body[self::STEP_FIELD] ?? null) !== '');
+
+        if ($action === 'activate' || $regenerates || ($action === 'setup' && $provider !== '')) {
             return ['action' => $action, 'provider' => $provider];
         }
 
@@ -193,9 +203,9 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
      * identifier and never from a URL in the request. A forced setup keeps the
      * redirect the core passes along, which the core checks itself.
      */
-    private function setupUrl(ServerRequestInterface $request, string $route, string $provider): string
+    private function setupUrl(ServerRequestInterface $request, string $route, string $provider, string $action): string
     {
-        $parameters = $route === 'mfa' ? ['action' => 'setup'] : [];
+        $parameters = $route === 'mfa' ? ['action' => $action === 'save' ? 'edit' : 'setup'] : [];
 
         if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/', $provider) === 1) {
             $parameters['identifier'] = $provider;

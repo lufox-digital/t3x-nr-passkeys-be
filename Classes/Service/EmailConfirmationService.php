@@ -60,13 +60,13 @@ final readonly class EmailConfirmationService
     /** Seconds a confirmed session may set up second factors. */
     private const CONFIRMATION_LIFETIME = 900;
 
-    private const WRONG_ENTRIES_PER_CODE = 5;
+    private const ENTRIES_PER_CODE = 5;
 
     private const MAIL_INTERVAL = 60;
 
     private const MAILS_PER_HOUR = 5;
 
-    private const WRONG_ENTRIES_PER_HOUR = 10;
+    private const ENTRIES_PER_HOUR = 10;
 
     private const HOUR = 3600;
 
@@ -165,7 +165,6 @@ final readonly class EmailConfirmationService
             'uid'      => $uid,
             'hmac'     => $this->digest($uid, $expires, $code),
             'expires'  => $expires,
-            'failures' => 0,
         ]);
         $this->logger->info('Email confirmation code sent', ['be_user_uid' => $uid]);
     }
@@ -192,34 +191,38 @@ final readonly class EmailConfirmationService
             throw new EmailConfirmationException(EmailConfirmationFailure::CodeExpired);
         }
 
-        $key = $this->key('wrong-entries', $uid);
+        // Every entry is charged before the code is compared, atomically in the
+        // database, so parallel requests cannot try more codes than the limits
+        // allow. The count per code lives there too, not in the session, where
+        // parallel requests would each read the same old value.
+        $this->charge('entries', $uid, self::HOUR, self::ENTRIES_PER_HOUR, EmailConfirmationFailure::TooManyAttempts);
 
-        if ($this->limits->count($key) >= self::WRONG_ENTRIES_PER_HOUR) {
-            $this->logger->warning('Email confirmation entries are rate limited', ['be_user_uid' => $uid]);
+        $codeKey = $this->key('code-entries|' . $state['hmac'], $uid);
 
-            throw new EmailConfirmationException(EmailConfirmationFailure::TooManyAttempts, $this->limits->secondsUntilExpiry($key));
+        if (!$this->limits->increment($codeKey, $this->group($uid), self::CODE_LIFETIME, self::ENTRIES_PER_CODE)) {
+            $this->save($user, $this->withoutCode($state));
+            $this->logger->warning('Email confirmation code was void after too many entries', ['be_user_uid' => $uid]);
+
+            throw new EmailConfirmationException(EmailConfirmationFailure::CodeVoided);
         }
 
         $code = preg_replace('/\s+/', '', $entered) ?? '';
 
         if (preg_match('/^\d{6}$/', $code) === 1 && hash_equals($state['hmac'], $this->digest($uid, $expires, $code))) {
+            $this->limits->forget($codeKey);
             $this->save($user, [...$this->withoutCode($state), 'confirmedUid' => $uid, 'confirmedUntil' => time() + self::CONFIRMATION_LIFETIME]);
             $this->logger->info('Email confirmation succeeded', ['be_user_uid' => $uid]);
 
             return;
         }
 
-        $this->charge('wrong-entries', $uid, self::HOUR, self::WRONG_ENTRIES_PER_HOUR, EmailConfirmationFailure::TooManyAttempts);
-        $failures = is_int($state['failures'] ?? null) ? $state['failures'] + 1 : 1;
         $this->logger->warning('Email confirmation code was wrong', ['be_user_uid' => $uid]);
 
-        if ($failures >= self::WRONG_ENTRIES_PER_CODE) {
+        if ($this->limits->count($codeKey) >= self::ENTRIES_PER_CODE) {
             $this->save($user, $this->withoutCode($state));
 
             throw new EmailConfirmationException(EmailConfirmationFailure::CodeVoided);
         }
-
-        $this->save($user, [...$state, 'failures' => $failures]);
 
         throw new EmailConfirmationException(EmailConfirmationFailure::WrongCode);
     }
@@ -233,11 +236,16 @@ final readonly class EmailConfirmationService
     {
         $key = $this->key($kind, $uid);
 
-        if (!$this->limits->increment($key, hash('sha256', 'nr_passkeys_be_email_confirmation|' . $uid), $window, $limit)) {
+        if (!$this->limits->increment($key, $this->group($uid), $window, $limit)) {
             $this->logger->warning('Email confirmation is rate limited', ['be_user_uid' => $uid, 'limit' => $kind]);
 
             throw new EmailConfirmationException($failure, $this->limits->secondsUntilExpiry($key));
         }
+    }
+
+    private function group(int $uid): string
+    {
+        return hash('sha256', 'nr_passkeys_be_email_confirmation|' . $uid);
     }
 
     private function key(string $kind, int $uid): string
@@ -288,7 +296,7 @@ final readonly class EmailConfirmationService
      */
     private function withoutCode(array $state): array
     {
-        unset($state['hmac'], $state['failures']);
+        unset($state['hmac']);
 
         return $state;
     }
