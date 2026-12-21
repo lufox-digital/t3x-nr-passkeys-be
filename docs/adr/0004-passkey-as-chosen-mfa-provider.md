@@ -72,7 +72,8 @@ The extension registers the MFA provider `passkey`
   requires user verification, so a passkey whose stored flag `user_verified`
   is 0 cannot pass it. While the provider is active,
   `CredentialRepository::removeOwnedWithResult()` refuses to remove a passkey
-  when no other active passkey of the user has the flag 1 or NULL, inside the
+  with the flag 1 or NULL when no other active passkey of the user has the
+  flag 1 or NULL, inside the
   locked transaction that counts the remaining passkeys. The refusal tells the
   user to register a passkey with PIN or biometric first, or to deactivate the
   provider; it also holds when a policy protects passkeys, because the policy

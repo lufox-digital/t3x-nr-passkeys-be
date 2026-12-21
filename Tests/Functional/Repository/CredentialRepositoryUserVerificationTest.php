@@ -71,6 +71,19 @@ final class CredentialRepositoryUserVerificationTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aPasskeyThatCannotPassTheChallengeCanBeRemovedWhenNoOtherCanEither(): void
+    {
+        $first = $this->store(1, 'first-not-verifying', false);
+        $this->store(1, 'second-not-verifying', false);
+
+        self::assertSame(
+            CredentialRemovalResult::Removed,
+            $this->repository->removeOwnedWithResult($first, 1, true, true),
+        );
+        self::assertSame(1, $this->repository->countByBeUser(1));
+    }
+
+    #[Test]
     public function aPasskeyWithAnUnknownFlagCountsAsAbleToPass(): void
     {
         $verifying = $this->store(1, 'verifying', true);

@@ -11,6 +11,7 @@ namespace Netresearch\NrPasskeysBe\Service;
 
 use Doctrine\DBAL\ParameterType;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialRemovalResult;
+use Netresearch\NrPasskeysBe\Domain\Enum\UserVerificationState;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Core\Database\ConnectionPool;
@@ -155,8 +156,9 @@ final readonly class CredentialRepository
     }
 
     /**
-     * @param bool $keepUserVerifyingKey Refuse the removal while no other active passkey of the owner can pass a
-     *                                   challenge that requires user verification (flag 1 or unknown)
+     * @param bool $keepUserVerifyingKey Refuse the removal of a passkey that can pass a challenge requiring user
+     *                                   verification (flag 1 or unknown) while no other active passkey of the
+     *                                   owner can pass it
      */
     public function removeOwnedWithResult(
         int $uid,
@@ -188,10 +190,19 @@ final readonly class CredentialRepository
                         ->fetchOne() === false ? CredentialRemovalResult::NotFound : CredentialRemovalResult::LastKey;
                 }
 
-                if ($keepUserVerifyingKey && $this->countUserVerifyingByBeUserExcept($ownerUid, $uid) === 0) {
-                    return $db
-                        ->select(['uid'], self::TABLE, $target)
-                        ->fetchOne() === false ? CredentialRemovalResult::NotFound : CredentialRemovalResult::NoUserVerifyingKeyLeft;
+                if ($keepUserVerifyingKey) {
+                    $flag = $db
+                        ->select(['user_verified'], self::TABLE, $target)
+                        ->fetchAssociative();
+
+                    if ($flag === false) {
+                        return CredentialRemovalResult::NotFound;
+                    }
+
+                    // A passkey that cannot pass the challenge takes no ability away.
+                    if (UserVerificationState::fromValue($flag['user_verified'] ?? null) !== UserVerificationState::Unverified && $this->countUserVerifyingByBeUserExcept($ownerUid, $uid) === 0) {
+                        return CredentialRemovalResult::NoUserVerifyingKeyLeft;
+                    }
                 }
 
                 return $db->update(self::TABLE, ['deleted' => 1, 'tstamp' => time()], $target) === 1 ? CredentialRemovalResult::Removed : CredentialRemovalResult::NotFound;
