@@ -126,7 +126,8 @@ failures across all IPs. This prevents distributed brute
 force attacks where requests come from many different IP
 addresses.
 
-Lockout entries are tagged with the username, enabling
+Lockout entries are tagged with the keyed hash of the
+username (see :ref:`security` for the hash), enabling
 administrators to unlock specific users via the admin API
 without affecting other users.
 
@@ -160,11 +161,37 @@ a mask.
 The extension's log entries never contain a plaintext
 username; TYPO3's own login log entries still do. An
 extension entry about a known backend user names it by
-``be_user_uid``. An
-entry about a submitted login name carries its SHA-256 hash
-(``hash('sha256', $username)``), which correlates it with
-the lockout entries. The hash is a pseudonym, not an
-anonymisation: whoever can guess a username can compute it.
+``be_user_uid``. An entry about a submitted login name
+carries a keyed hash of it in the context key
+``username_hash`` (``usernameHash`` in lockout entries),
+which correlates the login and lockout entries of one name.
+The rate-limit and lockout counters are keyed by the same
+hash.
+
+The hash is an HMAC-SHA256 of the username. Its key is
+derived with HKDF from the TYPO3 encryption key
+(``$GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey']``)
+for this purpose only. A list of candidate usernames does not
+reverse it without the encryption key. The hash is still a
+pseudonym, not an anonymisation: whoever holds the encryption
+key and a candidate name can compute it. A changed encryption
+key changes every hash: log entries written under the
+previous key do not match a hash computed with the new one.
+The extension refuses to hash when the encryption key is
+missing or shorter than 32 characters.
+
+To find the log entries of one username, compute its hash on
+the TYPO3 server and search the log for it. The command reads
+the encryption key from ``config/system/settings.php``; use
+the effective value if ``additional.php`` or the environment
+overrides the key:
+
+..  code-block:: bash
+    :caption: Compute the hash of a username
+
+    php -r '$c = require "config/system/settings.php";
+    $k = hash_hkdf("sha256", $c["SYS"]["encryptionKey"], 32, "nr_passkeys_be_username_hash");
+    echo hash_hmac("sha256", $argv[1], $k), PHP_EOL;' kim.wolters
 
 Credential ownership verification
 ==================================

@@ -121,8 +121,9 @@ logging interface:
 
 -  Successful passkey registrations
 -  Successful passkey logins
--  Failed authentication attempts (with hashed username
-   and IP)
+-  Failed authentication attempts (with the keyed username
+   hash and IP; the Security chapter explains how to compute
+   the hash of a username)
 -  Admin credential revocations
 -  Admin account unlocks
 -  Rate limit and lockout triggers

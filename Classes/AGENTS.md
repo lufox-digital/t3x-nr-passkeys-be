@@ -78,7 +78,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 - User enumeration prevention: dummy responses with randomized timing for unknown users
 - Label sanitization: trimmed, max 128 chars
 - All security-sensitive services inject `LoggerInterface` for audit logging
-- Never log plaintext usernames -- use `hash('sha256', $username)`
+- Never log plaintext usernames -- use `ExtensionConfigurationService::hashUsername($username)` (HMAC-SHA256, key derived from the TYPO3 encryption key); the same method keys the rate-limit and lockout counters. A plain `hash('sha256', $username)` is reversed by a list of candidate names
 
 ## Security & safety
 - Use QueryBuilder with explicit restriction removal for credential queries
