@@ -56,6 +56,17 @@ final readonly class MfaAffectedUser
     }
 
     /**
+     * The provider the core MFA step asks for is not offered to the user. The
+     * core then refuses the MFA request before it renders any alternative
+     * (MfaController, exception 1611879242), so the MFA step cannot be
+     * completed whichever other providers are active.
+     */
+    public function isFirstProviderNotOffered(): bool
+    {
+        return $this->user->firstProvider !== '' && !in_array($this->user->firstProvider, $this->allowedProviders, true);
+    }
+
+    /**
      * The active providers of the user that the core does not offer the user.
      *
      * @return list<string>

@@ -170,8 +170,8 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('callout-info', $html);
         self::assertStringContainsString('The passkey is not allowed where MFA needs it', $html);
         self::assertStringContainsString('Users without an email address cannot confirm the MFA setup', $html);
-        self::assertStringContainsString('Users whose active MFA providers are not offered', $html);
-        self::assertStringContainsString('Not offered: ', $html);
+        self::assertStringContainsString('Users whose MFA step asks for a provider that is not offered', $html);
+        self::assertStringContainsString('Asked first, not offered: ', $html);
         self::assertStringContainsString('A passkey login counts as second factor only with user verification', $html);
 
         // A value set in a condition block is marked, in the origins of a conflict and in the table of groups.

@@ -698,6 +698,27 @@ final class MfaConflictDetectorTest extends TestCase
     }
 
     #[Test]
+    public function activeProviderNotOfferedListsAUserWhoseFirstProviderIsNotOfferedWhileAnotherIsOffered(): void
+    {
+        $user = self::user(groupProviders: 'recovery-codes', active: ['totp', 'recovery-codes'], first: 'totp');
+
+        $finding = self::findingFor(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$user]));
+
+        self::assertSame(['totp'], $finding->users[0]->unofferedActiveProviders());
+        self::assertTrue($finding->users[0]->isFirstProviderNotOffered());
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedIsNoConflictWhenTheFirstProviderIsOfferedAndAnotherIsNot(): void
+    {
+        $user = self::user(groupProviders: 'recovery-codes', active: ['totp', 'recovery-codes'], first: 'recovery-codes');
+
+        self::assertNull(
+            self::findingOrNull(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$user])),
+        );
+    }
+
+    #[Test]
     public function activeProviderNotOfferedIsNoConflictWhenAnActiveProviderIsOffered(): void
     {
         $user = self::user(

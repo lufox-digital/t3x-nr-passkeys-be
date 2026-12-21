@@ -195,28 +195,48 @@ final readonly class MfaDiagnosisViewBuilder
     }
 
     /**
-     * Each active provider the core does not offer, with the reason: the
-     * groups of the user do not allow it, TSconfig disables it, or both.
+     * The provider the MFA step asks for first, with the reason the core does
+     * not offer it, and the other active providers that are not offered.
      */
     private function notOfferedNote(MfaAffectedUser $affected, MfaSystemPolicy $policy): string
     {
-        $entries = [];
+        $first  = $affected->user->firstProvider;
+        $others = [];
 
         foreach ($affected->unofferedActiveProviders() as $identifier) {
-            $reasons = [];
-
-            if ($affected->isMissingFromGroups($identifier)) {
-                $reasons[] = $this->translate('mfaDiagnosis.note.notOffered.groups', "not in the MFA providers of the user's groups");
+            if ($identifier !== $first) {
+                $others[] = $this->notOfferedEntry($affected, $identifier, $policy);
             }
-
-            if ($affected->isDisabledByTsConfig($identifier)) {
-                $reasons[] = $this->translate('mfaDiagnosis.note.notOffered.tsConfig', 'disabled in auth.mfa.disableProviders');
-            }
-
-            $entries[] = $this->providerTitle($identifier, $policy) . ' (' . implode('; ', $reasons) . ')';
         }
 
-        return sprintf($this->translate('mfaDiagnosis.note.notOffered', 'Not offered: %s'), implode(', ', $entries));
+        $note = sprintf(
+            $this->translate('mfaDiagnosis.note.notOffered', 'Asked first, not offered: %s'),
+            $this->notOfferedEntry($affected, $first, $policy),
+        );
+
+        if ($others !== []) {
+            $note .= ' ' . sprintf(
+                $this->translate('mfaDiagnosis.note.notOffered.others', 'Also not offered: %s'),
+                implode(', ', $others),
+            );
+        }
+
+        return $note;
+    }
+
+    private function notOfferedEntry(MfaAffectedUser $affected, string $identifier, MfaSystemPolicy $policy): string
+    {
+        $reasons = [];
+
+        if ($affected->isMissingFromGroups($identifier)) {
+            $reasons[] = $this->translate('mfaDiagnosis.note.notOffered.groups', "not in the MFA providers of the user's groups");
+        }
+
+        if ($affected->isDisabledByTsConfig($identifier)) {
+            $reasons[] = $this->translate('mfaDiagnosis.note.notOffered.tsConfig', 'disabled in auth.mfa.disableProviders');
+        }
+
+        return $this->providerTitle($identifier, $policy) . ' (' . implode('; ', $reasons) . ')';
     }
 
     /**

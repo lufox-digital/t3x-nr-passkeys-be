@@ -289,10 +289,11 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     }
 
     #[Test]
-    public function activeProviderNotOfferedIsAnErrorAndNamesEachProviderWithItsReasons(): void
+    public function activeProviderNotOfferedIsAnErrorAndNamesTheFirstProviderAndTheOthersWithTheirReasons(): void
     {
         $user = self::user(
             active: ['totp', 'passkey'],
+            first: 'totp',
             groupMfaProviders: 'recovery-codes',
             merged: new MfaTsConfig(['disableProviders' => 'passkey,recovery-codes']),
         );
@@ -307,8 +308,8 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         self::assertSame(ContextualFeedbackSeverity::ERROR->value, $conflict['state']);
         self::assertSame('', $conflict['fixUrl']);
         self::assertSame(
-            "Not offered: Time-based one-time password (not in the MFA providers of the user's groups), "
-            . "Passkey (not in the MFA providers of the user's groups; disabled in auth.mfa.disableProviders)",
+            "Asked first, not offered: Time-based one-time password (not in the MFA providers of the user's groups) "
+            . "Also not offered: Passkey (not in the MFA providers of the user's groups; disabled in auth.mfa.disableProviders)",
             $conflict['users'][0]['note'],
         );
     }
@@ -318,6 +319,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     {
         $admin = self::user(
             active: ['totp'],
+            first: 'totp',
             groupMfaProviders: '',
             merged: new MfaTsConfig(['disableProviders' => 'totp']),
             isAdmin: true,
@@ -326,7 +328,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
 
         $note = $this->subject->build(self::diagnosis([$finding]))['conflicts'][0]['users'][0]['note'];
 
-        self::assertSame('Not offered: Time-based one-time password (disabled in auth.mfa.disableProviders)', $note);
+        self::assertSame('Asked first, not offered: Time-based one-time password (disabled in auth.mfa.disableProviders)', $note);
     }
 
     #[Test]
