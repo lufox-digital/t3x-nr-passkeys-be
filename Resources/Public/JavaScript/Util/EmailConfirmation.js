@@ -22,7 +22,7 @@ export async function isEmailConfirmationRequired(error) {
     // A clone: the caller reads the body of a failure that is not ours again.
     const body = await error.response.clone().json();
     return body?.emailConfirmationRequired === true;
-  } catch (e) {
+  } catch {
     // The body is not JSON, so it is not the 403 of the email confirmation.
     return false;
   }
