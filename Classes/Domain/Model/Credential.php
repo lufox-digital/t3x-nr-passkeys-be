@@ -13,6 +13,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\AdminCredentialInfo;
 use Netresearch\NrPasskeysBe\Domain\Dto\CredentialInfo;
 use Netresearch\NrPasskeysBe\Domain\Enum\BackupEligibility;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialDiscoverability;
+use Netresearch\NrPasskeysBe\Domain\Enum\UserVerificationState;
 use Netresearch\NrPasskeysBe\Utility\TypeCastTrait;
 
 use function array_filter;
@@ -46,6 +47,7 @@ final class Credential
         private int $revokedAt = 0,
         private int $revokedBy = 0,
         private readonly BackupEligibility $backupEligibility = BackupEligibility::Unknown,
+        private readonly UserVerificationState $userVerification = UserVerificationState::Unknown,
     ) {}
 
     public function getUid(): int
@@ -243,6 +245,7 @@ final class Credential
             'aaguid'          => $this->aaguid,
             'transports'      => $this->transports,
             'discoverable'    => $this->discoverable->toDatabaseValue(),
+            'user_verified'   => $this->userVerification->toDatabaseValue(),
             'label'           => $this->label,
             'created_at'      => $this->createdAt,
             'last_used_at'    => $this->lastUsedAt,
@@ -273,6 +276,7 @@ final class Credential
             revokedAt: self::intVal($data['revoked_at'] ?? null),
             revokedBy: self::intVal($data['revoked_by'] ?? null),
             backupEligibility: BackupEligibility::fromValue($data['backup_eligible'] ?? null),
+            userVerification: UserVerificationState::fromValue($data['user_verified'] ?? null),
         );
     }
 
@@ -305,5 +309,24 @@ final class Credential
     public function getBackupEligibility(): ?bool
     {
         return $this->backupEligibility->toFlag();
+    }
+
+    /**
+     * Whether the authenticator did user verification at the registration or
+     * at an assertion. Null covers passkeys stored before this was recorded.
+     */
+    public function getUserVerified(): ?bool
+    {
+        return $this->userVerification->toFlag();
+    }
+
+    /**
+     * Whether the passkey can pass a challenge that requires user
+     * verification. An unknown flag counts as able, so a passkey stored before
+     * the flag existed keeps counting until its flag is known.
+     */
+    public function canPassUserVerification(): bool
+    {
+        return $this->userVerification !== UserVerificationState::Unverified;
     }
 }

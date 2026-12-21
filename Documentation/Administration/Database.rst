@@ -89,6 +89,18 @@ The extension uses a single table
           registered before 1.0.0 and authenticators that report nothing. Only
           a discoverable passkey can appear in the browser's autofill menu.
 
+    *   - ``user_verified``
+        - tinyint(1), nullable
+        - Whether the authenticator did user verification (PIN or biometric):
+          1 at a registration or at any use that carried the user verification
+          bit of the authenticator data, 0 for a registration that did not,
+          NULL unknown. NULL covers passkeys stored before the extension
+          recorded this, and it becomes 1 at the first use with the bit. A use
+          without the bit changes nothing. The MFA provider "Passkey" always
+          asks for user verification, so a passkey with 0 cannot pass its
+          challenge; NULL counts as able to pass. Apply the database schema
+          update when upgrading the extension.
+
     *   - ``label``
         - varchar(128)
         - User-assigned label

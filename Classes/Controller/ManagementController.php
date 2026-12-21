@@ -361,9 +361,19 @@ final readonly class ManagementController
         // so removing the last one would block the user's own password login.
         // Other active MFA providers do not lift this: the core may not offer
         // them at the challenge, and recovery codes run out.
-        $protectForMfa = !$protect && $this->passkeyMfaChoice->isChosen($backend->user);
+        $mfaChosen     = $this->passkeyMfaChoice->isChosen($backend->user);
+        $protectForMfa = !$protect && $mfaChosen;
 
-        $removal = $this->credentialRepository->removeOwnedWithResult($credentialUid, $user->uid, $protect || $protectForMfa);
+        // The MFA challenge always requires user verification, so a passkey
+        // that cannot give it does not keep the second factor usable. The
+        // rule applies on top of the policy: two passkeys satisfy the policy
+        // while only one of them passes the challenge.
+        $removal = $this->credentialRepository->removeOwnedWithResult(
+            $credentialUid,
+            $user->uid,
+            $protect || $protectForMfa,
+            $mfaChosen,
+        );
 
         if ($removal === CredentialRemovalResult::NotFound) {
             return new JsonResponse(['error' => 'Credential not found'], 404);
@@ -373,6 +383,15 @@ final readonly class ManagementController
             return new JsonResponse(
                 [
                     'error' => 'Cannot remove your last passkey while the MFA provider "Passkey" is active. Deactivate the MFA provider "Passkey" in the user settings (multi-factor authentication) first, or add a replacement passkey.',
+                ],
+                409,
+            );
+        }
+
+        if ($removal === CredentialRemovalResult::NoUserVerifyingKeyLeft) {
+            return new JsonResponse(
+                [
+                    'error' => 'Cannot remove this passkey while the MFA provider "Passkey" is active: no other passkey of yours is known to confirm you with a PIN or biometric, which the MFA challenge always requires. Register a passkey that does so first, or deactivate the MFA provider "Passkey" in the user settings (multi-factor authentication).',
                 ],
                 409,
             );

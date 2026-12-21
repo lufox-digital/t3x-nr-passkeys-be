@@ -18,6 +18,7 @@ use Netresearch\NrPasskeysBe\Domain\Dto\EnforcementStatus;
 use Netresearch\NrPasskeysBe\Domain\Dto\RegistrationOptions;
 use Netresearch\NrPasskeysBe\Domain\Enum\CredentialRemovalResult;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
+use Netresearch\NrPasskeysBe\Domain\Enum\UserVerificationState;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\EnforcementService;
@@ -277,10 +278,13 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, $protect)
-            ->willReturn(
-                $protect ? CredentialRemovalResult::LastKey : CredentialRemovalResult::Removed,
-            );
+            ->with(
+                10,
+                42,
+                $protect,
+                false,
+            )
+            ->willReturn($protect ? CredentialRemovalResult::LastKey : CredentialRemovalResult::Removed);
 
         $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
         self::assertSame($status, $response->getStatusCode());
@@ -309,10 +313,13 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, $protect)
-            ->willReturn(
-                $protect ? CredentialRemovalResult::LastKey : CredentialRemovalResult::Removed,
-            );
+            ->with(
+                10,
+                42,
+                $protect,
+                $protect,
+            )
+            ->willReturn($protect ? CredentialRemovalResult::LastKey : CredentialRemovalResult::Removed);
 
         $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
         self::assertSame($status, $response->getStatusCode());
@@ -348,7 +355,7 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, true)
+            ->with(10, 42, true, true)
             ->willReturn(
                 CredentialRemovalResult::LastKey,
             );
@@ -359,6 +366,91 @@ final class ManagementControllerTest extends TestCase
         $error = (string) $this->decodeResponse($response)['error'];
         self::assertStringContainsString('under the current policy', $error);
         self::assertStringNotContainsString('MFA provider', $error);
+    }
+
+    #[Test]
+    public function removeActionNamesTheUserVerifyingPasskeyWhenOnlyPasskeysWithoutItWouldRemain(): void
+    {
+        $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"passkey":{"active":true}}');
+        $this->credentialRepository
+            ->method('findByUidAndBeUser')
+            ->willReturn(
+                new Credential(
+                    uid: 10,
+                    beUser: 42,
+                    label: 'Key with PIN',
+                    userVerification: UserVerificationState::Verified,
+                ),
+            );
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('removeOwnedWithResult')
+            ->with(10, 42, true, true)
+            ->willReturn(
+                CredentialRemovalResult::NoUserVerifyingKeyLeft,
+            );
+
+        $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
+
+        self::assertSame(409, $response->getStatusCode());
+        $error = (string) $this->decodeResponse($response)['error'];
+        self::assertStringContainsString('MFA provider "Passkey" is active', $error);
+        self::assertStringContainsString('PIN or biometric', $error);
+        self::assertStringContainsString('Register a passkey that does so first', $error);
+        self::assertStringContainsString('deactivate the MFA provider "Passkey" in the user settings', $error);
+    }
+
+    #[Test]
+    public function removeActionAsksForTheUserVerificationRuleOnlyWhilePasskeyIsTheChosenSecondFactor(): void
+    {
+        $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"totp":{"active":true,"secret":"x"}}');
+        $this->credentialRepository
+            ->method('findByUidAndBeUser')
+            ->willReturn(new Credential(uid: 10, beUser: 42));
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('removeOwnedWithResult')
+            ->with(10, 42, false, false)
+            ->willReturn(
+                CredentialRemovalResult::Removed,
+            );
+
+        self::assertSame(200, $this->subject
+            ->removeAction($this->createJsonRequest(['uid' => 10]))
+            ->getStatusCode());
+    }
+
+    #[Test]
+    public function removeActionKeepsTheUserVerificationRuleWhenThePolicyAlsoProtectsAPasskey(): void
+    {
+        $configService = $this->createStub(ExtensionConfigurationService::class);
+        $configService
+            ->method('getConfiguration')
+            ->willReturn(new ExtensionConfiguration(disablePasswordLogin: true));
+        $this->subject = new ManagementController(
+            $this->webAuthnService,
+            $this->credentialRepository,
+            $configService,
+            $this->enforcementService,
+            $this->logger,
+            new PasskeyMfaChoice(),
+        );
+        $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"passkey":{"active":true}}');
+        $this->credentialRepository
+            ->method('findByUidAndBeUser')
+            ->willReturn(new Credential(uid: 10, beUser: 42));
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('removeOwnedWithResult')
+            ->with(10, 42, true, true)
+            ->willReturn(
+                CredentialRemovalResult::NoUserVerifyingKeyLeft,
+            );
+
+        $response = $this->subject->removeAction($this->createJsonRequest(['uid' => 10]));
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertStringContainsString('PIN or biometric', (string) $this->decodeResponse($response)['error']);
     }
 
     #[Test]
@@ -392,7 +484,7 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, false)
+            ->with(10, 42, false, false)
             ->willReturn(
                 CredentialRemovalResult::Removed,
             );
@@ -451,7 +543,7 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, true)
+            ->with(10, 42, true, false)
             ->willReturn(
                 CredentialRemovalResult::LastKey,
             );
@@ -664,7 +756,7 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, false)
+            ->with(10, 42, false, false)
             ->willReturn(
                 CredentialRemovalResult::Removed,
             );
@@ -902,7 +994,7 @@ final class ManagementControllerTest extends TestCase
         $this->credentialRepository
             ->expects(self::once())
             ->method('removeOwnedWithResult')
-            ->with(10, 42, true)
+            ->with(10, 42, true, false)
             ->willReturn(
                 CredentialRemovalResult::Removed,
             );

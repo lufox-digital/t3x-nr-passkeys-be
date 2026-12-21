@@ -339,16 +339,20 @@ final readonly class AssertionService
         $this->credentialRepository->updateSignCount($credential->getUid(), $updatedSource->counter);
         $this->credentialRepository->updateLastUsed($credential->getUid());
 
+        // Only the user verification bit of this assertion counts: without it
+        // the assertion says nothing about what the authenticator can do.
+        $userVerified = $response->authenticatorData->isUserVerified();
+
+        if ($userVerified && $credential->getUserVerified() !== true) {
+            $this->credentialRepository->markUserVerified($credential->getUid());
+        }
+
         $this->logger->info(
             $purpose->successMessage(),
             ['be_user_uid' => $beUserUid, 'credential_uid' => $credential->getUid()],
         );
 
-        return new VerifiedAssertion(
-            credential: $credential,
-            source: $updatedSource,
-            userVerified: $response->authenticatorData->isUserVerified(),
-        );
+        return new VerifiedAssertion(credential: $credential, source: $updatedSource, userVerified: $userVerified);
     }
 
     private function userVerification(AssertionPurpose $purpose): string

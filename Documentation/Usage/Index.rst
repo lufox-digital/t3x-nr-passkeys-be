@@ -158,9 +158,18 @@ unless the configuration blocks password login for users with a passkey:
 The second factor always needs user verification (PIN or biometric). A
 security key that only confirms presence by touch cannot be used for it,
 and the setup refuses to create one. A passkey registered in the user
-settings can be such a key, and the protection of the last passkey counts
-it like any other passkey: keep at least one passkey with PIN or biometric
-while the passkey is your second factor.
+settings can be such a key. The extension stores for each passkey whether
+the authenticator did user verification: at the registration, and at every
+use that carried it. A use without it changes nothing. While the passkey is
+your second factor, you cannot remove a passkey that can confirm you with
+PIN or biometric when no other passkey of yours is known to do so. The
+refusal tells you to register a passkey that does so first, or to
+deactivate the passkey as your second factor. This rule does not apply to
+a passkey known to confirm presence only; the protection of your last
+passkey, described below, still does. A passkey stored before the extension recorded this has
+an unknown flag and counts as able to pass. The flag becomes known at the
+first use with PIN or biometric, so the rule cannot recognise a touch-only
+key among these.
 After three failed attempts, the passkey second factor is locked until it
 is unlocked in the MFA module.
 

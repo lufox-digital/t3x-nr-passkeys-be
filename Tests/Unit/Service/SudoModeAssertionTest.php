@@ -15,6 +15,7 @@ use CBOR\NegativeIntegerObject;
 use CBOR\UnsignedIntegerObject;
 use Netresearch\NrPasskeysBe\Domain\Dto\AssertionOptions;
 use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
+use Netresearch\NrPasskeysBe\Domain\Enum\UserVerificationState;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\AssertionService;
 use Netresearch\NrPasskeysBe\Service\AttestationService;
@@ -28,6 +29,8 @@ use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Psr\Log\NullLogger;
@@ -237,6 +240,75 @@ final class SudoModeAssertionTest extends TestCase
         self::assertSame([$message], $this->infoMessages);
     }
 
+    /**
+     * @return iterable<string, array{AssertionPurpose, ?bool}>
+     */
+    public static function purposesAndStoredFlags(): iterable
+    {
+        foreach ([AssertionPurpose::Login, AssertionPurpose::SudoMode, AssertionPurpose::Mfa] as $purpose) {
+            yield $purpose->value . ', flag unknown' => [$purpose, null];
+
+            yield $purpose->value . ', flag 0' => [$purpose, false];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('purposesAndStoredFlags')]
+    public function anAssertionWithUserVerificationStoresTheFlagOnThePasskey(
+        AssertionPurpose $purpose,
+        ?bool $stored,
+    ): void {
+        $repository = $this->repositoryStoring($stored);
+        $repository
+            ->expects(self::once())
+            ->method('markUserVerified')
+            ->with(10);
+        $subject = $this->subject([], $repository);
+        $options = $subject->createAssertionOptions('editor', self::USER_UID, $purpose);
+
+        $subject->verifyAssertionResponse(
+            $this->assertion($options),
+            $options->challengeToken,
+            self::USER_UID,
+            $purpose,
+        );
+    }
+
+    #[Test]
+    public function anAssertionWithUserVerificationWritesNothingWhenTheFlagIsAlreadySet(): void
+    {
+        $repository = $this->repositoryStoring(true);
+        $repository
+            ->expects(self::never())
+            ->method('markUserVerified');
+        $subject = $this->subject([], $repository);
+        $options = $subject->createAssertionOptions('editor', self::USER_UID);
+
+        $subject->verifyAssertionResponse($this->assertion($options), $options->challengeToken, self::USER_UID);
+    }
+
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function anAssertionWithoutUserVerificationChangesNoStoredFlag(?bool $stored): void
+    {
+        $repository = $this->repositoryStoring($stored);
+        $repository
+            ->expects(self::never())
+            ->method('markUserVerified');
+        $subject = $this->subject(['userVerification' => 'discouraged'], $repository);
+        $options = $subject->createAssertionOptions('editor', self::USER_UID);
+
+        $result = $subject->verifyAssertionResponse(
+            $this->assertion($options, flags: self::USER_PRESENT),
+            $options->challengeToken,
+            self::USER_UID,
+        );
+
+        self::assertFalse($result->userVerified);
+    }
+
     #[Test]
     public function sudoModeAcceptsAConfiguredRelatedOrigin(): void
     {
@@ -272,7 +344,7 @@ final class SudoModeAssertionTest extends TestCase
     /**
      * @param array<string, string> $settings
      */
-    private function subject(array $settings = []): WebAuthnService
+    private function subject(array $settings = [], ?CredentialRepository $repository = null): WebAuthnService
     {
         $typo3ExtConfig = $this->createStub(ExtensionConfiguration::class);
         $typo3ExtConfig
@@ -301,21 +373,19 @@ final class SudoModeAssertionTest extends TestCase
             ->method('createLocker')
             ->willReturn($locker);
 
-        $credential = new Credential(
-            uid: 10,
-            beUser: self::USER_UID,
-            credentialId: self::CREDENTIAL_ID,
-            publicKeyCose: $this->cosePublicKey(),
-            userHandle: 'handle-of-the-editor',
-            transports: '[]',
-        );
-        $repository = $this->createStub(CredentialRepository::class);
-        $repository
-            ->method('findByBeUser')
-            ->willReturn([$credential]);
-        $repository
-            ->method('findByCredentialId')
-            ->willReturn($credential);
+        $credential = $this->credential();
+
+        // A repository passed in is configured by its caller. The check is on null:
+        // PHPUnit before version 12 returns a MockObject from createStub() too.
+        if (!$repository instanceof CredentialRepository) {
+            $repository = $this->createStub(CredentialRepository::class);
+            $repository
+                ->method('findByBeUser')
+                ->willReturn([$credential]);
+            $repository
+                ->method('findByCredentialId')
+                ->willReturn($credential);
+        }
 
         $logger = new class ($this->infoMessages) extends AbstractLogger {
             /**
@@ -341,6 +411,33 @@ final class SudoModeAssertionTest extends TestCase
                 new WebAuthnCeremonyFactory($configService, new NullLogger()),
             ),
         );
+    }
+
+    private function credential(?bool $userVerified = null): Credential
+    {
+        return new Credential(
+            uid: 10,
+            beUser: self::USER_UID,
+            credentialId: self::CREDENTIAL_ID,
+            publicKeyCose: $this->cosePublicKey(),
+            userHandle: 'handle-of-the-editor',
+            transports: '[]',
+            userVerification: UserVerificationState::fromValue($userVerified),
+        );
+    }
+
+    private function repositoryStoring(?bool $userVerified): CredentialRepository&MockObject
+    {
+        $credential = $this->credential($userVerified);
+        $repository = $this->createMock(CredentialRepository::class);
+        $repository
+            ->method('findByBeUser')
+            ->willReturn([$credential]);
+        $repository
+            ->method('findByCredentialId')
+            ->willReturn($credential);
+
+        return $repository;
     }
 
     private function assertion(

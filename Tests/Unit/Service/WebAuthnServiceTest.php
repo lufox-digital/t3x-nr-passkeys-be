@@ -35,6 +35,7 @@ use OpenSSLAsymmetricKey;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -288,6 +289,39 @@ final class WebAuthnServiceTest extends TestCase
         self::assertSame('required', $options->userVerification);
         self::assertSame(60000, $options->timeout);
         self::assertCount(0, $options->allowCredentials, 'Discoverable login must have empty allowCredentials');
+    }
+
+    #[Test]
+    #[TestWith([true, true])]
+    #[TestWith([false, false])]
+    #[TestWith([null, null])]
+    public function storeCredentialRecordsTheUserVerificationOfTheRegistration(
+        ?bool $uvInitialized,
+        ?bool $stored,
+    ): void {
+        $source = CredentialRecord::create(
+            publicKeyCredentialId: 'credential-id-uv',
+            type: 'public-key',
+            transports: [],
+            attestationType: 'none',
+            trustPath: new EmptyTrustPath(),
+            aaguid: Uuid::v4(),
+            credentialPublicKey: 'cose-public-key-data',
+            userHandle: 'user-handle-hash',
+            counter: 0,
+            uvInitialized: $uvInitialized,
+        );
+        $this->credentialRepositoryMock
+            ->expects(self::once())
+            ->method('save')
+            ->with(
+                self::callback(static fn (Credential $cred): bool => $cred->getUserVerified() === $stored),
+            )
+            ->willReturn(7);
+
+        $result = $this->subject->storeCredential($source, 789, 'Key');
+
+        self::assertSame($stored, $result->getUserVerified());
     }
 
     #[Test]
