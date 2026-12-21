@@ -195,8 +195,8 @@ Password login control
 
    -  the MFA setup that TYPO3 forces after login (``requireMfa``),
    -  the setup of every MFA provider in the MFA module, including the
-      provider "Passkey" and the recovery codes, whose regeneration is
-      covered too, and
+      provider "Passkey" and the recovery codes, whose regeneration and
+      unlocking are covered too, and
    -  the registration of a passkey in the user settings, where a dialog
       asks for the code.
 

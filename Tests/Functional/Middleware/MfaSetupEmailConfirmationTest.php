@@ -185,6 +185,76 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function unlockingAnyProviderIsGated(): void
+    {
+        // RecoveryCodesProvider::unlock() generates and shows new codes when its codes are used up.
+        foreach (['recovery-codes', 'totp', 'passkey', 'vendor-provider'] as $provider) {
+            foreach (['GET', 'POST'] as $method) {
+                $this->reachedCore = false;
+                $page              = $this->handle($method, 'mfa', 'action=unlock&identifier=' . $provider);
+
+                self::assertFalse($this->reachedCore, $method . ' ' . $provider);
+                self::assertStringContainsString(
+                    'name="nr_passkeys_be_email_step" value="send"',
+                    (string) $page->getBody(),
+                );
+            }
+        }
+
+        $this->reachedCore = false;
+        $this->handle('POST', 'mfa', '', ['action' => 'unlock', 'identifier' => 'recovery-codes']);
+        self::assertFalse($this->reachedCore, 'action and identifier from the body');
+    }
+
+    #[Test]
+    public function aConfirmedUnlockLeadsBackToTheEditFormOfTheProvider(): void
+    {
+        $this->sendCodeThroughThePage('mfa', 'action=unlock&identifier=recovery-codes');
+        $nonce    = $this->nonce();
+        $response = $this->handle(
+            'POST',
+            'mfa',
+            'action=unlock&identifier=recovery-codes',
+            [
+                'nr_passkeys_be_email_step'  => 'verify',
+                'nr_passkeys_be_email_nonce' => $nonce,
+                'nr_passkeys_be_email_code'  => $this->mailedCode(),
+            ],
+        );
+
+        self::assertSame(303, $response->getStatusCode());
+        self::assertStringContainsString('action=edit', $response->getHeaderLine('Location'));
+        self::assertStringContainsString('identifier=recovery-codes', $response->getHeaderLine('Location'));
+    }
+
+    #[Test]
+    public function savingAProviderOtherThanTheKnownSafeOnesIsGated(): void
+    {
+        // A provider of another extension may create a credential in update(); an unknown identifier counts as one.
+        foreach (['vendor-provider', ''] as $provider) {
+            $this->reachedCore = false;
+            $page              = $this->handle('POST', 'mfa', 'action=save&identifier=' . $provider, ['name' => 'x']);
+
+            self::assertFalse($this->reachedCore, 'identifier "' . $provider . '"');
+            self::assertStringContainsString('name="nr_passkeys_be_email_step" value="send"', (string) $page->getBody());
+        }
+    }
+
+    #[Test]
+    public function savingTotpOrPasskeyPassesUntouched(): void
+    {
+        // TotpProvider::update() writes only the name of an active provider, PasskeyMfaProvider::update() nothing.
+        foreach (['totp', 'passkey'] as $provider) {
+            foreach ([[], ['name' => 'Renamed']] as $body) {
+                $this->reachedCore = false;
+                $this->handle('POST', 'mfa', 'action=save&identifier=' . $provider, $body);
+
+                self::assertTrue($this->reachedCore, $provider . ' ' . json_encode($body));
+            }
+        }
+    }
+
+    #[Test]
     public function requestsThatAddNoFactorPassUntouched(): void
     {
         $cases = [

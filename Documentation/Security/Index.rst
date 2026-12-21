@@ -262,8 +262,11 @@ up. The check runs in the backend middleware
 ``netresearch/nr-passkeys-be/mfa-setup-email-confirmation``, after the core
 authentication and before the dispatcher asks for Sudo Mode. It covers the
 actions that add a way to pass the second factor: setup and activation on the
-MFA routes, the regeneration of recovery codes, and the registration routes of
-the passkey management.
+MFA routes, unlocking any provider (the recovery codes create a new set when
+their codes are used up), saving a provider that may create a credential
+(every provider except the authenticator app, the passkey and the recovery
+codes without regeneration), and the registration routes of the passkey
+management.
 
 -  The code comes from :php:`random_int()`. The session keeps only an HMAC of
    the code, keyed from the encryption key, and the user and the expiry.

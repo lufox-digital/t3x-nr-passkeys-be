@@ -44,9 +44,20 @@ use function preg_match;
  *   from the body; actions "setup" with an identifier and "activate";
  * - the registration of a passkey in the user settings (AJAX).
  *
- * On "mfa" the action "save" with regenerateCodes is gated too: it replaces the
- * recovery codes, so it adds codes that pass the second factor. "unlock" only
- * resets the attempt counter of a provider, "edit" only renders the form.
+ * On "mfa" two more actions are gated, because a provider may create a
+ * credential in them:
+ *
+ * - "unlock" for every provider: RecoveryCodesProvider::unlock() generates and
+ *   shows a new set of codes when the provider is locked and its codes are
+ *   used up (the same in 12.4, 13.4 and 14.3);
+ * - "save" for every provider except the ones that create nothing there:
+ *   "totp" (TotpProvider::update() writes at most the name of an active
+ *   provider), "passkey" (PasskeyMfaProvider::update() writes nothing) and
+ *   "recovery-codes" without regenerateCodes (with it, RecoveryCodesProvider::update()
+ *   replaces the codes). An identifier that is not known counts as a provider
+ *   that may create a credential.
+ *
+ * "edit" only renders the form and is not gated.
  *
  * The AJAX route ajax_mfa only deactivates and is not gated. The middleware
  * runs before the core's Sudo Mode check, which the dispatcher makes after the
@@ -61,6 +72,9 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
     private const NONCE_FIELD = 'nr_passkeys_be_email_nonce';
 
     private const CODE_FIELD = 'nr_passkeys_be_email_code';
+
+    /** @var list<string> Providers whose "save" in the MFA module creates no credential */
+    private const SAVE_WITHOUT_CREDENTIAL = ['totp', 'passkey'];
 
     /** @var list<string> */
     private const REGISTRATION_ROUTES = ['ajax_passkeys_manage_registration_options', 'ajax_passkeys_manage_registration_verify'];
@@ -195,9 +209,11 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
         // regenerateCodes, which creates new ways to pass the second factor
         // (RecoveryCodesProvider::update(), the same in 12.4, 13.4 and 14.3).
         // The forms of the confirmation page post to the same URL without it.
-        $regenerates = $route === 'mfa' && $action === 'save' && $provider !== '' && ((bool) ($body['regenerateCodes'] ?? false) || self::text($body[self::STEP_FIELD] ?? null) !== '');
+        $regeneratesCodes = (bool) ($body['regenerateCodes'] ?? false) || self::text($body[self::STEP_FIELD] ?? null) !== '';
+        $saveCreatesNone  = in_array($provider, self::SAVE_WITHOUT_CREDENTIAL, true) || $provider === 'recovery-codes' && !$regeneratesCodes;
+        $addsCredential   = $route === 'mfa' && ($action === 'unlock' || $action === 'save' && !$saveCreatesNone);
 
-        if ($action === 'activate' || $regenerates || $action === 'setup' && $provider !== '') {
+        if ($action === 'activate' || $addsCredential || $action === 'setup' && $provider !== '') {
             return ['action' => $action, 'provider' => $provider];
         }
 
@@ -211,7 +227,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
      */
     private function setupUrl(ServerRequestInterface $request, string $route, string $provider, string $action): string
     {
-        $parameters = $route === 'mfa' ? ['action' => $action === 'save' ? 'edit' : 'setup'] : [];
+        $parameters = $route === 'mfa' ? ['action' => $action === 'save' || $action === 'unlock' ? 'edit' : 'setup'] : [];
 
         if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/', $provider) === 1) {
             $parameters['identifier'] = $provider;
