@@ -68,7 +68,7 @@ export function creationOptions(options) {
     // The MFA challenge always requires user verification, and the server
     // refuses a new passkey without it, so ask for it whatever the site
     // setting is.
-    authenticatorSelection: { ...(options.authenticatorSelection || {}), userVerification: 'required' },
+    authenticatorSelection: { ...options.authenticatorSelection, userVerification: 'required' },
     extensions: { credProps: true },
   };
   if (options.excludeCredentials?.length) {
@@ -174,7 +174,7 @@ export class MfaPasskey {
 
   onSubmit(event) {
     const credential = this.field(FIELD_CREDENTIAL);
-    if (!credential || credential.value !== '') {
+    if (credential?.value !== '') {
       // The ceremony has filled the field: let the core form post it.
       return;
     }
