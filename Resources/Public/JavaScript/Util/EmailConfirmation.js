@@ -19,7 +19,8 @@ export async function isEmailConfirmationRequired(error) {
     return false;
   }
   try {
-    const body = await error.response.json();
+    // A clone: the caller reads the body of a failure that is not ours again.
+    const body = await error.response.clone().json();
     return Boolean(body && body.emailConfirmationRequired === true);
   } catch (e) {
     return false;

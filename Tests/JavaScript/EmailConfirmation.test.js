@@ -11,21 +11,22 @@ import { requests, respondWith, resetRequests } from './Stubs/ajax-request.js';
 import { modals, press } from './Stubs/modal.js';
 
 const { default: management } = await import('@netresearch/nr-passkeys-be/PasskeyManagement.js');
+const { isEmailConfirmationRequired } = await import('@netresearch/nr-passkeys-be/Util/EmailConfirmation.js');
 
 const OPTIONS_URL = '/typo3/ajax/passkeys/manage/registration/options';
 const CODE_URL = '/typo3/ajax/passkeys/manage/email-code';
 
 function forbidden() {
     return {
-        response: {
-            status: 403,
-            json: async () => ({ error: 'Confirm your email address first.', emailConfirmationRequired: true }),
-        },
+        response: new Response(
+            JSON.stringify({ error: 'Confirm your email address first.', emailConfirmationRequired: true }),
+            { status: 403 },
+        ),
     };
 }
 
 function failure(status, error) {
-    return { response: { status, json: async () => ({ error }) } };
+    return { response: new Response(JSON.stringify({ error }), { status }) };
 }
 
 async function nextModal() {
@@ -120,11 +121,19 @@ describe('PasskeyManagement email confirmation', () => {
     });
 
     it('does not intercept a 403 that is not the email confirmation', async () => {
-        const error = { response: { status: 403, json: async () => ({ error: 'Forbidden' }) } };
+        const error = failure(403, 'Forbidden');
         respondWith(() => {
             throw error;
         });
         await expect(management.postRegistration(OPTIONS_URL, {})).rejects.toBe(error);
         expect(modals).toHaveLength(0);
+    });
+
+    it('leaves the body of a 403 that is not the email confirmation readable for the caller', async () => {
+        // A fetch Response body can be read once; the caller shows the server message afterwards.
+        const response = new Response(JSON.stringify({ error: 'X' }), { status: 403 });
+
+        expect(await isEmailConfirmationRequired({ response })).toBe(false);
+        expect(await response.json()).toEqual({ error: 'X' });
     });
 });
