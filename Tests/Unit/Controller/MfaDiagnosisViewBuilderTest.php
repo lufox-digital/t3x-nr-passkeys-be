@@ -308,8 +308,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         self::assertSame(ContextualFeedbackSeverity::ERROR->value, $conflict['state']);
         self::assertSame('', $conflict['fixUrl']);
         self::assertSame(
-            "Asked first, not offered: Time-based one-time password (not in the MFA providers of the user's groups) "
-            . "Also not offered: Passkey (not in the MFA providers of the user's groups; disabled in auth.mfa.disableProviders)",
+            "Asked first, not offered: Time-based one-time password (not in the MFA providers of the user's groups) Also not offered: Passkey (not in the MFA providers of the user's groups; disabled in auth.mfa.disableProviders)",
             $conflict['users'][0]['note'],
         );
     }
@@ -328,7 +327,10 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
 
         $note = $this->subject->build(self::diagnosis([$finding]))['conflicts'][0]['users'][0]['note'];
 
-        self::assertSame('Asked first, not offered: Time-based one-time password (disabled in auth.mfa.disableProviders)', $note);
+        self::assertSame(
+            'Asked first, not offered: Time-based one-time password (disabled in auth.mfa.disableProviders)',
+            $note,
+        );
     }
 
     #[Test]

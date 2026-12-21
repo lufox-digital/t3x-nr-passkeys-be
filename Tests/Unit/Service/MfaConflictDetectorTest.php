@@ -33,6 +33,7 @@ use function array_map;
 #[CoversClass(MfaConflictDetector::class)]
 #[CoversClass(MfaSettingOrigin::class)]
 #[CoversClass(MfaSystemPolicy::class)]
+#[CoversClass(MfaAffectedUser::class)]
 final class MfaConflictDetectorTest extends TestCase
 {
     private MfaConflictDetector $subject;
@@ -714,21 +715,23 @@ final class MfaConflictDetectorTest extends TestCase
         $user = self::user(groupProviders: 'recovery-codes', active: ['totp', 'recovery-codes'], first: 'recovery-codes');
 
         self::assertNull(
-            self::findingOrNull(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$user])),
+            self::findingOrNull(
+                MfaConflict::ActiveProviderNotOffered,
+                $this->subject->detect(self::policy(), [], [$user]),
+            ),
         );
     }
 
     #[Test]
     public function activeProviderNotOfferedIsNoConflictWhenAnActiveProviderIsOffered(): void
     {
-        $user = self::user(
-            groupProviders: 'totp',
-            active: ['totp', 'recovery-codes'],
-            first: 'totp',
-        );
+        $user = self::user(groupProviders: 'totp', active: ['totp', 'recovery-codes'], first: 'totp');
 
         self::assertNull(
-            self::findingOrNull(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$user])),
+            self::findingOrNull(
+                MfaConflict::ActiveProviderNotOffered,
+                $this->subject->detect(self::policy(), [], [$user]),
+            ),
         );
     }
 
@@ -738,7 +741,10 @@ final class MfaConflictDetectorTest extends TestCase
         $admin = self::user(isAdmin: true, groupProviders: '', active: ['totp'], first: 'totp');
 
         self::assertNull(
-            self::findingOrNull(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$admin])),
+            self::findingOrNull(
+                MfaConflict::ActiveProviderNotOffered,
+                $this->subject->detect(self::policy(), [], [$admin]),
+            ),
         );
     }
 
