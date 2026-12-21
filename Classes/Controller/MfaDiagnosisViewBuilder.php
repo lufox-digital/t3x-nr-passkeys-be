@@ -172,7 +172,7 @@ final readonly class MfaDiagnosisViewBuilder
     private function fixUrl(MfaConflict $conflict): string
     {
         return match ($conflict) {
-            MfaConflict::PasskeyNotAllowed, MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited                                        => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix', ['goal' => MfaFixGoal::SecondFactor->value]),
+            MfaConflict::PasskeyNotAllowed, MfaConflict::RecommendedProviderNotPasskey, MfaConflict::PasskeyLoginNotCredited                                                                               => (string) $this->uriBuilder->buildUriFromRoute('admin_passkeys.mfaFix', ['goal' => MfaFixGoal::SecondFactor->value]),
             MfaConflict::LockedProvider, MfaConflict::RuntimeOverride, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::EmailConfirmationWithoutAddress, MfaConflict::ActiveProviderNotOffered => '',
         };
     }
@@ -189,7 +189,7 @@ final readonly class MfaDiagnosisViewBuilder
                 $this->translate('mfaDiagnosis.note.locked', 'Locked: %s'),
                 $this->providerTitles($affected->offeredLockedProviders(), $policy),
             ),
-            MfaConflict::ActiveProviderNotOffered => $this->notOfferedNote($affected, $policy),
+            MfaConflict::ActiveProviderNotOffered                                                                                                                            => $this->notOfferedNote($affected, $policy),
             MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::RuntimeOverride, MfaConflict::EmailConfirmationWithoutAddress => '',
         };
     }
@@ -206,7 +206,7 @@ final readonly class MfaDiagnosisViewBuilder
             $reasons = [];
 
             if ($affected->isMissingFromGroups($identifier)) {
-                $reasons[] = $this->translate('mfaDiagnosis.note.notOffered.groups', 'not in the MFA providers of the user\'s groups');
+                $reasons[] = $this->translate('mfaDiagnosis.note.notOffered.groups', "not in the MFA providers of the user's groups");
             }
 
             if ($affected->isDisabledByTsConfig($identifier)) {
