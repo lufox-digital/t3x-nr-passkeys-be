@@ -86,6 +86,7 @@ final class PasskeySettingsPanel
             'registerVerify'  => (string) $uriBuilder->buildUriFromRoute('ajax_passkeys_manage_registration_verify'),
             'rename'          => (string) $uriBuilder->buildUriFromRoute('ajax_passkeys_manage_rename'),
             'remove'          => (string) $uriBuilder->buildUriFromRoute('ajax_passkeys_manage_remove'),
+            'emailCode'       => (string) $uriBuilder->buildUriFromRoute('ajax_passkeys_manage_email_code'),
         ];
 
         return $this->buildHtml($passkeyCount, $urls);
@@ -126,6 +127,7 @@ final class PasskeySettingsPanel
         $registerVerifyUrl  = htmlspecialchars($urls['registerVerify'], ENT_QUOTES, 'UTF-8');
         $renameUrl          = htmlspecialchars($urls['rename'], ENT_QUOTES, 'UTF-8');
         $removeUrl          = htmlspecialchars($urls['remove'], ENT_QUOTES, 'UTF-8');
+        $emailCodeUrl       = htmlspecialchars($urls['emailCode'] ?? '', ENT_QUOTES, 'UTF-8');
         $title              = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
         $description        = htmlspecialchars($description, ENT_QUOTES, 'UTF-8');
         $addLabel           = htmlspecialchars($addLabel, ENT_QUOTES, 'UTF-8');
@@ -147,7 +149,8 @@ final class PasskeySettingsPanel
                  data-register-options-url="{$registerOptionsUrl}"
                  data-register-verify-url="{$registerVerifyUrl}"
                  data-rename-url="{$renameUrl}"
-                 data-remove-url="{$removeUrl}">
+                 data-remove-url="{$removeUrl}"
+                 data-email-code-url="{$emailCodeUrl}">
                 <{$heading}>{$title} <span class="badge {$countBadgeClass}" id="passkey-count">{$passkeyCount}</span></{$heading}>
                 <p class="text-muted">{$description}</p>
                 <div id="passkey-single-warning" class="callout callout-warning d-none" role="status" aria-live="polite"><div class="callout-content"><div class="callout-body">{$singleKeyWarning}</div></div></div>

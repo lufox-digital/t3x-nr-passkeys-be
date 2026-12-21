@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 use Netresearch\NrPasskeysBe\Controller\AdminController;
+use Netresearch\NrPasskeysBe\Controller\EmailConfirmationController;
 use Netresearch\NrPasskeysBe\Controller\ManagementController;
 use Netresearch\NrPasskeysBe\Controller\SudoModeController;
 use TYPO3\CMS\Backend\Security\SudoMode\Access\AccessLifetime;
@@ -47,6 +48,13 @@ return [
         'target'   => ManagementController::class . '::removeAction',
         'methods'  => ['POST'],
         'sudoMode' => $sudoMode,
+    ],
+    // Emailed code that confirms the setup of a second factor. No sudoMode: it
+    // is asked for before the registration routes, whose sudo mode follows it.
+    'passkeys_manage_email_code' => [
+        'path'    => '/passkeys/manage/email-code',
+        'target'  => EmailConfirmationController::class . '::codeAction',
+        'methods' => ['POST'],
     ],
     // Management read
     'passkeys_manage_list' => ['path' => '/passkeys/manage/list', 'target' => ManagementController::class . '::listAction', 'methods' => ['GET']],

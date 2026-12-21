@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Netresearch\NrPasskeysBe\Middleware;
 
 use Netresearch\NrPasskeysBe\Domain\Enum\EmailConfirmationFailure;
+use Netresearch\NrPasskeysBe\Service\EmailConfirmationMessages;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Http\HtmlResponse;
@@ -18,9 +19,6 @@ use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Localization\Locale;
 
 use function htmlspecialchars;
-use function intdiv;
-use function max;
-use function sprintf;
 
 /**
  * The page that asks for the emailed code in place of a second factor setup.
@@ -35,8 +33,9 @@ final readonly class EmailConfirmationPage
 {
     use TranslationTrait;
 
-    /** A wait up to this many seconds is shown in seconds, a longer one in minutes. */
-    private const SECONDS_LIMIT = 90;
+    public function __construct(
+        private EmailConfirmationMessages $messages,
+    ) {}
 
     public function render(
         BackendUserAuthentication $user,
@@ -55,9 +54,7 @@ final readonly class EmailConfirmationPage
         $notice  = '';
 
         if ($failure instanceof EmailConfirmationFailure) {
-            $text   = $this->translate($failure->labelKey(), $failure->fallback());
-            $text   = $failure->hasWait() ? sprintf($text, $this->waitText($waitSeconds)) : $text;
-            $notice = '<p class="notice error" role="alert">' . $e($text) . '</p>';
+            $notice = '<p class="notice error" role="alert">' . $e($this->messages->forFailure($failure, $waitSeconds)) . '</p>';
         } elseif ($sent) {
             $notice = '<p class="notice" role="status">' . $e($this->translate('emailConfirmation.sent', 'A code was sent to the email address of your account. It is valid for 10 minutes.')) . '</p>';
         }
@@ -119,18 +116,6 @@ final readonly class EmailConfirmationPage
             </body>
             </html>
             HTML);
-    }
-
-    /**
-     * The message for a wait, in seconds up to a minute and a half, else in minutes.
-     */
-    private function waitText(int $seconds): string
-    {
-        if ($seconds <= self::SECONDS_LIMIT) {
-            return sprintf($this->translate('emailConfirmation.wait.seconds', '%d seconds'), max(1, $seconds));
-        }
-
-        return sprintf($this->translate('emailConfirmation.wait.minutes', '%d minutes'), intdiv($seconds + 59, 60));
     }
 
     private function languageCode(): string

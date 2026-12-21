@@ -15,6 +15,7 @@ import Notification from '@typo3/backend/notification.js';
 import Modal from '@typo3/backend/modal.js';
 import { SeverityEnum } from '@typo3/backend/enum/severity.js';
 import { sudoModeInterceptor } from '@typo3/backend/security/sudo-mode-interceptor.js';
+import { confirmEmailAddress, isEmailConfirmationRequired } from '@netresearch/nr-passkeys-be/Util/EmailConfirmation.js';
 import { base64urlToBuffer, bufferToBase64url, bufferToBase64 } from '@netresearch/nr-passkeys-be/Util/Base64.js';
 
 class PasskeyManagement {
@@ -33,6 +34,7 @@ class PasskeyManagement {
     this.registerVerifyUrl = this.container.dataset.registerVerifyUrl;
     this.renameUrl = this.container.dataset.renameUrl;
     this.removeUrl = this.container.dataset.removeUrl;
+    this.emailCodeUrl = this.container.dataset.emailCodeUrl;
 
     this.listBody = document.getElementById('passkey-list-body');
     this.addBtn = document.getElementById('passkey-add-btn');
@@ -203,9 +205,7 @@ class PasskeyManagement {
 
     try {
       // Step 1: Get registration options (sudo mode protected)
-      const optionsResponse = await new AjaxRequest(this.registerOptionsUrl)
-        .addMiddleware(sudoModeInterceptor)
-        .post({});
+      const optionsResponse = await this.postRegistration(this.registerOptionsUrl, {});
       const optionsData = await optionsResponse.resolve();
       const options = optionsData.options;
       const challengeToken = optionsData.challengeToken;
@@ -275,9 +275,7 @@ class PasskeyManagement {
         verifyPayload.discoverable = discoverable;
       }
 
-      const verifyResponse = await new AjaxRequest(this.registerVerifyUrl)
-        .addMiddleware(sudoModeInterceptor)
-        .post(verifyPayload);
+      const verifyResponse = await this.postRegistration(this.registerVerifyUrl, verifyPayload);
       const verifyData = await verifyResponse.resolve();
       if (verifyData.status === 'ok') {
         Notification.success(
@@ -310,6 +308,30 @@ class PasskeyManagement {
     }
 
     this.setAddLoading(false);
+  }
+
+  /**
+   * Posts a registration step. While the option "Confirm MFA setup by email" is
+   * on and the session has not entered the emailed code, the server answers 403
+   * with emailConfirmationRequired; the code is asked for in a dialog and the
+   * step is sent again. A dialog closed without the code ends the registration
+   * like a cancelled browser prompt.
+   */
+  async postRegistration(url, payload) {
+    try {
+      return await new AjaxRequest(url).addMiddleware(sudoModeInterceptor).post(payload);
+    } catch (error) {
+      if (!this.emailCodeUrl || !(await isEmailConfirmationRequired(error))) {
+        throw error;
+      }
+      const confirmed = await confirmEmailAddress(this.emailCodeUrl, (key, fallback) => this.translate(key, fallback));
+      if (!confirmed) {
+        const cancelled = new Error('Email confirmation cancelled');
+        cancelled.name = 'AbortError';
+        throw cancelled;
+      }
+      return new AjaxRequest(url).addMiddleware(sudoModeInterceptor).post(payload);
+    }
   }
 
   startRename(labelSpan, uid) {

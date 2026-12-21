@@ -957,6 +957,33 @@
             <trans-unit id="emailConfirmation.error.noCode" resname="emailConfirmation.error.noCode">
                 <source>Request a code first.</source>
             </trans-unit>
+            <trans-unit id="js.emailConfirmation.title" resname="js.emailConfirmation.title">
+                <source>Confirm your email address</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.intro" resname="js.emailConfirmation.intro">
+                <source>Before a second factor is set up, a code is sent to the email address of your account. Enter the code to continue.</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.sent" resname="js.emailConfirmation.sent">
+                <source>A code was sent to the email address of your account. It is valid for 10 minutes.</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.code" resname="js.emailConfirmation.code">
+                <source>Code</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.send" resname="js.emailConfirmation.send">
+                <source>Send code</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.confirm" resname="js.emailConfirmation.confirm">
+                <source>Confirm</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.failed" resname="js.emailConfirmation.failed">
+                <source>The code could not be sent.</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.wrong" resname="js.emailConfirmation.wrong">
+                <source>The code is not correct.</source>
+            </trans-unit>
+            <trans-unit id="js.emailConfirmation.requestFirst" resname="js.emailConfirmation.requestFirst">
+                <source>Request a code first.</source>
+            </trans-unit>
             <trans-unit id="mfa.title" resname="mfa.title">
                 <source>Passkey</source>
             </trans-unit>

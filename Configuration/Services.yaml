@@ -116,6 +116,9 @@ services:
   Netresearch\NrPasskeysBe\Controller\ManagementController:
     public: true
 
+  Netresearch\NrPasskeysBe\Controller\EmailConfirmationController:
+    public: true
+
   Netresearch\NrPasskeysBe\Controller\AdminController:
     public: true
 

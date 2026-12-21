@@ -36,6 +36,12 @@ final class AjaxRoutesTest extends TestCase
     private const SUDO_MODE_CONFIRMATION_ROUTES = ['passkeys_sudo_mode_options', 'passkeys_sudo_mode_verify'];
 
     /**
+     * The route that sends and checks the emailed code. It runs before the
+     * registration routes, whose sudo mode follows it, and writes no credential.
+     */
+    private const EMAIL_CODE_ROUTE = 'passkeys_manage_email_code';
+
+    /**
      * Route configuration, loaded once per process.
      *
      * The file returns a value, and require_once yields `true` rather than that value
@@ -113,7 +119,7 @@ final class AjaxRoutesTest extends TestCase
                 continue;
             }
 
-            if (in_array($identifier, self::SUDO_MODE_CONFIRMATION_ROUTES, true)) {
+            if (in_array($identifier, [...self::SUDO_MODE_CONFIRMATION_ROUTES, self::EMAIL_CODE_ROUTE], true)) {
                 continue;
             }
 
