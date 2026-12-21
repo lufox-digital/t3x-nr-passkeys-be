@@ -100,7 +100,7 @@ final readonly class MfaFixViewBuilder
                     $outcome->written ? 'mfaFix.status.written' : 'mfaFix.status.notWritten',
                     $outcome->written ? 'Written' : 'Not written',
                 ),
-                'badgeClass' => $outcome->written ? 'badge-success' : ($outcome->reason === MfaFixReason::WriteFailed ? 'badge-danger' : 'badge-warning'),
+                'badgeClass' => self::badgeClass($outcome),
                 'reason'     => $this->reasonText($outcome->reason),
                 'message'    => $outcome->message,
             ] + $this->changeRow($outcome->change, $returnUrl),
@@ -206,6 +206,15 @@ final readonly class MfaFixViewBuilder
                 MfaFixTarget::GroupRecord                                   => '',
             },
         ];
+    }
+
+    private static function badgeClass(MfaFixOutcome $outcome): string
+    {
+        return match (true) {
+            $outcome->written                              => 'badge-success',
+            $outcome->reason === MfaFixReason::WriteFailed => 'badge-danger',
+            default                                        => 'badge-warning',
+        };
     }
 
     private function reasonText(MfaFixReason $reason): string

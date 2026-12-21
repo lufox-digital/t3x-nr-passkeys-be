@@ -11,6 +11,8 @@ namespace Netresearch\NrPasskeysBe\Tests\Unit\Authentication\Mfa;
 
 use Exception;
 use Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaProvider;
+use Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaRenderer;
+use Netresearch\NrPasskeysBe\Authentication\Mfa\PasskeyMfaUserReader;
 use Netresearch\NrPasskeysBe\Configuration\ExtensionConfiguration;
 use Netresearch\NrPasskeysBe\Domain\Dto\AssertionOptions;
 use Netresearch\NrPasskeysBe\Domain\Dto\RegistrationOptions;
@@ -46,6 +48,8 @@ use function enum_exists;
 use function random_bytes;
 
 #[CoversClass(PasskeyMfaProvider::class)]
+#[CoversClass(PasskeyMfaRenderer::class)]
+#[CoversClass(PasskeyMfaUserReader::class)]
 final class PasskeyMfaProviderTest extends TestCase
 {
     private const USER_UID = 7;
@@ -61,12 +65,20 @@ final class PasskeyMfaProviderTest extends TestCase
             ->method('getConfiguration')
             ->willReturn(new ExtensionConfiguration(challengeTtlSeconds: 90));
 
+        $webAuthnService ??= $this->createStub(WebAuthnService::class);
+        $users = new PasskeyMfaUserReader($credentialRepository ?? $this->createStub(CredentialRepository::class));
+
         return new PasskeyMfaProvider(
-            $webAuthnService ?? $this->createStub(WebAuthnService::class),
-            $credentialRepository ?? $this->createStub(CredentialRepository::class),
-            $configService,
-            $pageRenderer ?? $this->createStub(PageRenderer::class),
-            $uriBuilder ?? $this->createStub(UriBuilder::class),
+            $webAuthnService,
+            $users,
+            new PasskeyMfaRenderer(
+                $webAuthnService,
+                $users,
+                $configService,
+                $pageRenderer ?? $this->createStub(PageRenderer::class),
+                $uriBuilder ?? $this->createStub(UriBuilder::class),
+                new NullLogger(),
+            ),
             new NullLogger(),
         );
     }

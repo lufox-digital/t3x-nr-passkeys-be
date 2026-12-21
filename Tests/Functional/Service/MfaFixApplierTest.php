@@ -20,7 +20,6 @@ use Netresearch\NrPasskeysBe\Service\MfaFixApplier;
 use Netresearch\NrPasskeysBe\Service\MfaFixPlanner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
-use RuntimeException;
 use TYPO3\CMS\Backend\Routing\Router;
 use TYPO3\CMS\Backend\Security\SudoMode\Access\AccessLifetime;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
@@ -89,7 +88,7 @@ final class MfaFixApplierTest extends FunctionalTestCase
 
         // Never touch a settings.php outside the test instance.
         if (!is_string($file) || !str_starts_with($file, realpath($this->instancePath) . '/')) {
-            throw new RuntimeException('settings.php is not inside the test instance: ' . $file, 1766180101);
+            self::fail('settings.php is not inside the test instance: ' . var_export($file, true));
         }
 
         $backup = file_get_contents($file);

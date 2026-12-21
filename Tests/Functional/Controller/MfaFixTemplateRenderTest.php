@@ -61,6 +61,12 @@ use function substr_count;
 #[CoversNothing]
 final class MfaFixTemplateRenderTest extends FunctionalTestCase
 {
+    private const PREVIEW_TEMPLATE = 'AdminModule/MfaFix';
+
+    private const UNRESOLVED_FLUID = '/\{[a-zA-Z_.]+\}|<f:/';
+
+    private const RECOMMENDED_PROVIDER_PATH = 'BE/recommendedMfaProvider';
+
     protected array $coreExtensionsToLoad = ['setup'];
 
     protected array $testExtensionsToLoad = ['netresearch/nr-passkeys-be'];
@@ -87,7 +93,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
                 new MfaFixContext(isAdmin: true, isSystemMaintainer: true, settingsWritable: true),
             );
         $html = $this->render(
-            'AdminModule/MfaFix',
+            self::PREVIEW_TEMPLATE,
             $this
                 ->get(MfaFixViewBuilder::class)
                 ->preview($diagnosis, $plan, 'test-form-token', false) + ['invalidToken' => false],
@@ -129,7 +135,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
         // Form fields: the hidden group is marked, the level of the request is not preselected without one.
         self::assertStringContainsString('<option value="12">Parent [12] (hidden)</option>', $html);
         self::assertStringContainsString('data-grace-days-min="1" data-grace-days-max="365"', $html);
-        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
+        self::assertDoesNotMatchRegularExpression(self::UNRESOLVED_FLUID, $html);
     }
 
     #[Test]
@@ -144,7 +150,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
                 new MfaFixContext(isAdmin: true, isSystemMaintainer: true, settingsWritable: true),
             );
         $html = $this->render(
-            'AdminModule/MfaFix',
+            self::PREVIEW_TEMPLATE,
             $this
                 ->get(MfaFixViewBuilder::class)
                 ->preview($diagnosis, $plan, 'test-form-token', false) + ['invalidToken' => false],
@@ -200,7 +206,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
                 new MfaFixContext(isAdmin: true, isSystemMaintainer: true, settingsWritable: true),
             );
         $html = $this->render(
-            'AdminModule/MfaFix',
+            self::PREVIEW_TEMPLATE,
             $this
                 ->get(MfaFixViewBuilder::class)
                 ->preview($diagnosis, $plan, 'test-form-token', true) + ['invalidToken' => false],
@@ -211,7 +217,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('Enter a grace period from 1 to 365 days.', $html);
         self::assertStringNotContainsString('id="passkey-mfa-fix-confirm"', $html);
         self::assertStringContainsString('<option value="required" selected="selected">', $html);
-        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
+        self::assertDoesNotMatchRegularExpression(self::UNRESOLVED_FLUID, $html);
     }
 
     #[Test]
@@ -229,7 +235,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
         );
         $failed = new MfaFixChange(
             MfaFixTarget::SystemSetting,
-            'BE/recommendedMfaProvider',
+            self::RECOMMENDED_PROVIDER_PATH,
             'totp',
             'passkey',
             MfaFixDisposition::Write,
@@ -263,7 +269,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('The value could not be written.', $html);
         self::assertStringContainsString('config/system/settings.php is not writable.', $html);
         self::assertStringNotContainsString('Will be written', $html);
-        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
+        self::assertDoesNotMatchRegularExpression(self::UNRESOLVED_FLUID, $html);
     }
 
     #[Test]
@@ -271,7 +277,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
     {
         $change = new MfaFixChange(
             MfaFixTarget::SystemSetting,
-            'BE/recommendedMfaProvider',
+            self::RECOMMENDED_PROVIDER_PATH,
             'totp',
             'passkey',
             MfaFixDisposition::Write,
@@ -302,7 +308,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
             htmlspecialchars("\$GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = 'passkey';"),
             $html,
         );
-        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);
+        self::assertDoesNotMatchRegularExpression(self::UNRESOLVED_FLUID, $html);
     }
 
     #[Test]
@@ -407,7 +413,7 @@ final class MfaFixTemplateRenderTest extends FunctionalTestCase
         return new MfaSystemPolicy(
             requireMfa: MfaSetting::fromValues('BE/requireMfa', '1', '0', ['stored' => '1']),
             recommendedMfaProvider: MfaSetting::fromValues(
-                'BE/recommendedMfaProvider',
+                self::RECOMMENDED_PROVIDER_PATH,
                 'totp',
                 'totp',
                 ['runtime' => 'totp', 'stored' => 'passkey'],

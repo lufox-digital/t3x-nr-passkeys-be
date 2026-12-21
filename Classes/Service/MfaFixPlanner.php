@@ -30,6 +30,7 @@ use Netresearch\NrPasskeysBe\Domain\Enum\MfaFixTarget;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaSettingSource;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_intersect;
 use function array_key_exists;
 use function array_unique;
 use function explode;
@@ -132,30 +133,14 @@ final readonly class MfaFixPlanner
         MfaFixRequest $request,
         MfaFixContext $context,
     ): MfaFixPlan {
-        $errors = [];
-        $group  = null;
-
-        foreach ($diagnosis->groups as $candidate) {
-            if ($candidate->uid === $request->groupUid) {
-                $group = $candidate;
-            }
-        }
-
-        if (!$group instanceof MfaGroupSettings) {
-            $errors[] = 'mfaFix.error.groupNotFound';
-        }
-
-        $level = EnforcementLevel::tryFrom($request->level);
-
-        if (!$level instanceof EnforcementLevel) {
-            $errors[] = 'mfaFix.error.invalidLevel';
-        }
-
+        $group         = $this->findGroup($diagnosis, $request->groupUid);
+        $level         = EnforcementLevel::tryFrom($request->level);
         $usesGraceDays = $level === EnforcementLevel::Required;
-
-        if ($usesGraceDays && ($request->graceDays < self::GRACE_DAYS_MIN || $request->graceDays > self::GRACE_DAYS_MAX)) {
-            $errors[] = 'mfaFix.error.invalidGraceDays';
-        }
+        $errors        = $this->enforcementErrors(
+            $group instanceof MfaGroupSettings,
+            $level instanceof EnforcementLevel,
+            $usesGraceDays && ($request->graceDays < self::GRACE_DAYS_MIN || $request->graceDays > self::GRACE_DAYS_MAX),
+        );
 
         // The grace period applies only to the level "required"; for other levels it is neither validated nor written.
         $request = new MfaFixRequest(
@@ -189,6 +174,39 @@ final readonly class MfaFixPlanner
         }
 
         return new MfaFixPlan($request, $changes);
+    }
+
+    private function findGroup(MfaDiagnosis $diagnosis, int $uid): ?MfaGroupSettings
+    {
+        foreach ($diagnosis->groups as $candidate) {
+            if ($candidate->uid === $uid) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function enforcementErrors(bool $groupFound, bool $levelValid, bool $graceDaysInvalid): array
+    {
+        $errors = [];
+
+        if (!$groupFound) {
+            $errors[] = 'mfaFix.error.groupNotFound';
+        }
+
+        if (!$levelValid) {
+            $errors[] = 'mfaFix.error.invalidLevel';
+        }
+
+        if ($graceDaysInvalid) {
+            $errors[] = 'mfaFix.error.invalidGraceDays';
+        }
+
+        return $errors;
     }
 
     private function settingChange(
@@ -344,14 +362,25 @@ final readonly class MfaFixPlanner
         MfaConflictFinding $finding,
         MfaDiagnosis $diagnosis,
     ): string {
-        if ($origin->source === MfaSettingSource::GroupTsConfig) {
-            foreach ($diagnosis->groups as $group) {
-                if ($group->uid === $origin->recordUid) {
-                    return self::option($group->tsConfig, $option);
-                }
-            }
-        }
+        return match ($origin->source) {
+            MfaSettingSource::GroupTsConfig                                  => $this->groupTsConfigValue($origin, $option, $diagnosis),
+            MfaSettingSource::UserTsConfig, MfaSettingSource::GlobalTsConfig => $this->affectedUserTsConfigValue($origin, $option, $finding),
+            default                                                          => '',
+        };
+    }
 
+    private function groupTsConfigValue(MfaSettingOrigin $origin, string $option, MfaDiagnosis $diagnosis): string
+    {
+        $group = $this->findGroup($diagnosis, $origin->recordUid);
+
+        return $group instanceof MfaGroupSettings ? self::option($group->tsConfig, $option) : '';
+    }
+
+    private function affectedUserTsConfigValue(
+        MfaSettingOrigin $origin,
+        string $option,
+        MfaConflictFinding $finding,
+    ): string {
         foreach ($finding->users as $affected) {
             $user = $affected->user;
 
@@ -405,17 +434,9 @@ final readonly class MfaFixPlanner
             return MfaFixReason::TsConfigNotEdited;
         }
 
-        if ($user->isAdmin || GeneralUtility::inList($user->groupMfaProviders, MfaConflict::PASSKEY_PROVIDER)) {
-            return MfaFixReason::None;
-        }
+        $covered = $user->isAdmin || GeneralUtility::inList($user->groupMfaProviders, MfaConflict::PASSKEY_PROVIDER) || array_intersect($user->groupUids, $writtenGroups) !== [];
 
-        foreach ($user->groupUids as $groupUid) {
-            if (in_array($groupUid, $writtenGroups, true)) {
-                return MfaFixReason::None;
-            }
-        }
-
-        return MfaFixReason::EmptyProviderList;
+        return $covered ? MfaFixReason::None : MfaFixReason::EmptyProviderList;
     }
 
     private static function option(MfaTsConfig $tsConfig, string $option): string

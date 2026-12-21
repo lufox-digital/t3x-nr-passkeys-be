@@ -31,25 +31,27 @@ final readonly class PasskeyMfaChoice
      */
     public function isChosen(array $userRecord): bool
     {
-        $mfa = $userRecord['mfa'] ?? null;
+        $entry = $this->providers($userRecord['mfa'] ?? null)[PasskeyMfaProvider::IDENTIFIER] ?? null;
 
+        // The same reading as PasskeyMfaProvider::isActive(), which the core calls.
+        return is_array($entry) && (bool) ($entry['active'] ?? false);
+    }
+
+    /**
+     * @return array<array-key, mixed> The decoded column, empty when it holds no JSON object or array
+     */
+    private function providers(mixed $mfa): array
+    {
         if (!is_string($mfa) || $mfa === '') {
-            return false;
+            return [];
         }
 
         try {
             $providers = json_decode($mfa, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            return false;
+            return [];
         }
 
-        if (!is_array($providers)) {
-            return false;
-        }
-
-        $entry = $providers[PasskeyMfaProvider::IDENTIFIER] ?? null;
-
-        // The same reading as PasskeyMfaProvider::isActive(), which the core calls.
-        return is_array($entry) && (bool) ($entry['active'] ?? false);
+        return is_array($providers) ? $providers : [];
     }
 }
