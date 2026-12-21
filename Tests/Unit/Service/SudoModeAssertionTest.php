@@ -374,9 +374,11 @@ final class SudoModeAssertionTest extends TestCase
             ->willReturn($locker);
 
         $credential = $this->credential();
-        $repository ??= $this->createStub(CredentialRepository::class);
 
-        if (!$repository instanceof MockObject) {
+        // A repository passed in is configured by its caller. The check is on null:
+        // PHPUnit before version 12 returns a MockObject from createStub() too.
+        if (!$repository instanceof CredentialRepository) {
+            $repository = $this->createStub(CredentialRepository::class);
             $repository
                 ->method('findByBeUser')
                 ->willReturn([$credential]);
