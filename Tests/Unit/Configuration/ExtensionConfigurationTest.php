@@ -63,6 +63,13 @@ final class ExtensionConfigurationTest extends TestCase
         self::assertSame(15, $config->getLockoutUserThreshold());
         self::assertSame(900, $config->getLockoutDurationSeconds());
         self::assertSame('ES256', $config->getAllowedAlgorithms());
+        self::assertFalse($config->isMfaSetupEmailConfirmation());
+    }
+
+    #[Test]
+    public function theEmailConfirmationOfTheMfaSetupCanBeSwitchedOn(): void
+    {
+        self::assertTrue((new ExtensionConfiguration(mfaSetupEmailConfirmation: true))->isMfaSetupEmailConfirmation());
     }
 
     #[Test]
