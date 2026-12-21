@@ -56,9 +56,9 @@ use function trim;
  *
  * While MFA is pending the core answers AJAX routes with 401. The ceremony
  * therefore travels in the core form: handleRequest() has PasskeyMfaRenderer
- * render the options and a signed challenge token, MfaPasskey.js fills hidden fields with the
- * browser's answer, and the core controller posts them to activate() or
- * verify().
+ * render the options and a signed challenge token, MfaPasskey.js fills
+ * hidden fields with the browser's answer, and the core controller posts
+ * them to activate() or verify().
  *
  * isActive() reads the provider entry only. The core asks it before the group
  * data of the user is loaded, so group permissions and TSconfig are unknown at
