@@ -79,7 +79,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 - User enumeration prevention: dummy responses with randomized timing for unknown users
 - Label sanitization: trimmed, max 128 chars
 - All security-sensitive services inject `LoggerInterface` for audit logging
-- Never log plaintext usernames -- use `ExtensionConfigurationService::hashUsername($username)` (HMAC-SHA256, key derived from the TYPO3 encryption key); the same method keys the lockout counters and tag. An IP address or a user uid in a log entry gets `hashClientIdentifier()`. The per-endpoint rate-limit counter key (`rl_`, an IP or uid) stays a plain SHA-256 because it never reaches a log as it is. A plain `hash('sha256', $username)` is reversed by a list of candidate names
+- Never log plaintext usernames -- use `ExtensionConfigurationService::hashUsername($username)` (HMAC-SHA256, key derived from the TYPO3 encryption key); the same method keys the lockout counters and tag. `RateLimiterService` writes the `identifier` of an exceeded limit (an IP address or a user uid) and the key of a failed `consumeRateLimit` lock to the log only through `hashClientIdentifier()`. Other log fields keep their value: `be_user_uid` holds the uid, `ip` the client address, and the `key` of a failed lockout lock (`lo_` or `lou_`) a value derived from `hashUsername()`. The per-endpoint rate-limit counter key (`rl_`, an IP or uid) stays a plain SHA-256 because it never reaches a log as it is. A plain `hash('sha256', $username)` is reversed by a list of candidate names
 
 ## Security & safety
 - Use QueryBuilder with explicit restriction removal for credential queries
