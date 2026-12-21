@@ -322,7 +322,9 @@ passkey enforcement feature works alongside MFA:
 - Keep Core MFA enabled where the policy requires it. A passkey assertion
   satisfies that step only if the authenticator confirmed user verification,
   the passkey MFA setting permits it and the user already has an active,
-  unlocked MFA provider. Touch alone confirms presence. With ``requireMfa``,
+  unlocked MFA provider that the Core offers the user (group field
+  :guilabel:`Allowed MFA providers`, TSconfig ``auth.mfa.disableProviders``).
+  Touch alone confirms presence. With ``requireMfa``,
   users without a provider are sent to the MFA setup once, also after a
   passkey login.
 - The MFA setup offers the provider "Passkey". It uses the passkeys of the
@@ -332,7 +334,8 @@ passkey enforcement feature works alongside MFA:
   ``$GLOBALS['TYPO3_CONF_VARS']['BE']['recommendedMfaProvider'] = 'passkey'``
   to show it first. Do not disable it with TSconfig
   ``auth.mfa.disableProviders`` for users who chose it: if it is their only
-  active provider, the Core MFA challenge refuses the login.
+  active provider, the Core MFA challenge refuses the login and a passkey
+  login does not skip that challenge.
 - A user who chose the passkey keeps it as second factor until it is
   deactivated, also when the last passkey is revoked. After revoking the
   last passkey of such a user, deactivate the provider in the user record

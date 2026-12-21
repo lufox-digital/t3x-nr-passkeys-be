@@ -84,7 +84,9 @@ The passkey is not allowed where MFA needs it
     step; the view shows this conflict as an error then. Such a user can sign
     in only with a passkey login that counts as second factor
     (``skipMfaOnPasskeyAuth`` on, ``userVerification`` set to ``required``, a
-    registered passkey, no locked provider). With ``userVerification`` set
+    registered passkey, another active provider that the Core offers the
+    user, and no offered provider that is locked). A user whose only active
+    provider is the passkey cannot sign in. With ``userVerification`` set
     to ``preferred`` or ``discouraged``, a passkey login counts only when
     the authenticator verified the user, so the view does not count on it
     and says the user cannot sign in.
@@ -105,8 +107,10 @@ Passkeys are enforced, but another MFA provider is recommended
     set.
 
 Users with a locked MFA provider
-    A provider of the user is locked, for example after three failed attempts.
-    A passkey login of such a user does not count as the second factor; the
+    A provider that the Core offers the user is locked, for example after
+    three failed attempts. A locked provider that the Core does not offer the
+    user is not listed. A passkey login of such a user does not count as the
+    second factor; the
     user answers the challenge of an unlocked provider until the user unlocks
     the locked one in their own MFA settings or an administrator deactivates
     it in the user record, which offers deactivation only.
