@@ -103,6 +103,7 @@ final class PasskeySettingsPanelElement extends AbstractFormElement
             'registerVerify'  => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_registration_verify'),
             'rename'          => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_rename'),
             'remove'          => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_remove'),
+            'emailCode'       => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_email_code'),
         ];
         $resultArray['html'] = $this->panel->buildHtml($passkeyCount, $urls);
 

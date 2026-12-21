@@ -271,3 +271,20 @@ hand. The install tool password mode for system maintainers is not affected.
     fingerprint or face), whatever the ``userVerification`` setting for
     login is. It is bound to your current session and to the one
     operation the dialog asked for; it cannot be reused.
+
+Confirming your email address when you set up a second factor
+=============================================================
+
+When the administrator turned on the confirmation by email, TYPO3 asks for a
+code before you set up a second factor: in the setup after login, in the MFA
+module and when you add a passkey in the user settings.
+
+1. Select :guilabel:`Send code`. The code arrives at the email address of
+   your account and is valid for 10 minutes.
+2. Enter the six digits and select :guilabel:`Confirm`.
+3. Continue with the setup. After the confirmation you may set up factors for
+   15 minutes without a new code.
+
+If your account has no email address, the page says so and no factor can be
+set up. Ask an administrator to add the address to your account. After five
+wrong entries the code is void and you request a new one.

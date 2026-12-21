@@ -104,6 +104,22 @@ final readonly class DatabaseRateLimitStore
         return is_numeric($result) ? (int) $result : 0;
     }
 
+    /** Seconds until the counter of the key expires; 0 when there is none. */
+    public function secondsUntilExpiry(string $key): int
+    {
+        $q      = $this->pool->getQueryBuilderForTable(self::TABLE);
+        $result = $q
+            ->select('expires_at')
+            ->from(self::TABLE)
+            ->where($q
+                ->expr()
+                ->eq('key_hash', $q->createNamedParameter($key)))
+            ->executeQuery()
+            ->fetchOne();
+
+        return is_numeric($result) ? max(0, (int) $result - time()) : 0;
+    }
+
     public function forget(string $key): void
     {
         $this->pool

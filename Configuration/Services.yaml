@@ -116,6 +116,9 @@ services:
   Netresearch\NrPasskeysBe\Controller\ManagementController:
     public: true
 
+  Netresearch\NrPasskeysBe\Controller\EmailConfirmationController:
+    public: true
+
   Netresearch\NrPasskeysBe\Controller\AdminController:
     public: true
 
@@ -153,6 +156,15 @@ services:
         defaultProviderAllowed: true
         after: 'totp'
         before: 'recovery-codes'
+
+  # Public so the functional tests can resolve it.
+  Netresearch\NrPasskeysBe\Service\EmailConfirmationService:
+    public: true
+    arguments:
+      $mailer: !service_closure '@TYPO3\CMS\Core\Mail\MailerInterface'
+
+  Netresearch\NrPasskeysBe\Middleware\MfaSetupEmailConfirmation:
+    public: true
 
   Netresearch\NrPasskeysBe\Service\EnrollmentNotification:
     arguments:

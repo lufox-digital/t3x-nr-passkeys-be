@@ -39,8 +39,8 @@ System settings
     :guilabel:`Overridden at runtime`.
 
 Extension settings
-    ``skipMfaOnPasskeyAuth``, ``disablePasswordLogin`` and ``userVerification``,
-    shown the same way.
+    ``skipMfaOnPasskeyAuth``, ``disablePasswordLogin``, ``userVerification`` and
+    ``mfaSetupEmailConfirmation``, shown the same way.
 
 Backend groups
     Per group: the allowed MFA providers (field :guilabel:`MFA providers`),
@@ -127,8 +127,18 @@ A passkey login counts as second factor only with user verification
     a passkey login without user verification, these users answer the MFA
     challenge.
 
+Users without an email address cannot confirm the MFA setup
+    The extension setting ``mfaSetupEmailConfirmation`` is on, and the user
+    has no active MFA provider and no valid address in the field
+    :guilabel:`Email` of the user record. The code of the confirmation goes to
+    that address, so the user cannot set up a second factor. The view reports
+    an error when MFA is required for the user, because the user then cannot
+    sign in, and a warning otherwise. An administrator enters an address in the
+    user record; the :ref:`MFA fix <mfa-fix>` does not change it. Users who
+    already have an active provider are not listed.
+
 A setting is overridden at runtime
-    ``recommendedMfaProvider`` or one of the three extension settings has a
+    ``recommendedMfaProvider`` or one of the four extension settings has a
     runtime value other than the stored one. A change in
     :file:`settings.php` or in the extension configuration has no effect until
     the overriding file is changed.

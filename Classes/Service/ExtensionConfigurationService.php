@@ -58,6 +58,7 @@ final readonly class ExtensionConfigurationService
             lockoutDurationSeconds: $lockoutDuration > 0 ? $lockoutDuration : 900,
             allowedAlgorithms: self::stringVal($settings['allowedAlgorithms'] ?? null, 'ES256'),
             relatedOrigins: self::stringVal($settings['relatedOrigins'] ?? null),
+            mfaSetupEmailConfirmation: !empty($settings['mfaSetupEmailConfirmation'] ?? false),
         );
     }
 

@@ -14,6 +14,14 @@
                 <source>A new passkey was registered for your backend account on %s. If you added it, no action is needed. If you did not add it, contact your administrator immediately to revoke the passkey and review your account.</source>
                 <target>Une nouvelle clé d’accès a été enregistrée pour votre compte d’administration sur %s. Si vous l’avez ajoutée, vous n’avez rien à faire. Dans le cas contraire, contactez immédiatement votre administrateur pour révoquer la clé et vérifier votre compte.</target>
             </trans-unit>
+            <trans-unit id="emailConfirmation.email.subject" resname="emailConfirmation.email.subject">
+                <source>Your confirmation code</source>
+                <target>Votre code de confirmation</target>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.email.body" resname="emailConfirmation.email.body">
+                <source>Your confirmation code for the backend of %1$s is %2$s. It is valid for %3$d minutes and sets up a second factor. If you did not ask for it, do not enter the code and tell your administrator: someone may know your password.</source>
+                <target>Votre code de confirmation pour le backend de %1$s est %2$s. Il est valable %3$d minutes et sert à configurer un second facteur. Si vous ne l'avez pas demandé, ne saisissez pas le code et prévenez votre administrateur : quelqu'un connaît peut-être votre mot de passe.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

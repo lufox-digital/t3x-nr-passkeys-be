@@ -28,6 +28,9 @@ disablePasswordLogin = 0
 # cat=security/200/140; type=boolean; label=Skip MFA after Passkey Login:When enabled, a passkey login skips the TYPO3 MFA challenge if the signed assertion confirms user verification (PIN or biometric) and the user already has an active, unlocked MFA provider, which can be the provider Passkey once the user chose it. Users without a provider are still sent to the MFA setup when requireMfa is on, where they can choose Passkey. Password logins follow the TYPO3 MFA configuration.
 skipMfaOnPasskeyAuth = 1
 
+# cat=security/200/150; type=boolean; label=Confirm MFA setup by email:When enabled, a code sent to the email address of the backend user account must be entered before a second factor (passkey, TOTP or any other provider) is set up, in the forced MFA setup after login, in the MFA module and when registering a passkey in the user settings. Users without a valid email address cannot set up a second factor. A person who holds the password can still change the address in the user settings first.
+mfaSetupEmailConfirmation = 0
+
 # cat=ratelimit/300/100; type=int+; label=Rate Limit Max Attempts:Maximum requests per window per IP+user.
 rateLimitMaxAttempts = 10
 

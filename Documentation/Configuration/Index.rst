@@ -183,6 +183,57 @@ Password login control
       For more granular per-group enforcement with grace periods, see
       :ref:`enforcement`.
 
+..  confval:: mfaSetupEmailConfirmation
+
+   :type: bool
+   :Default: ``false``
+
+   When enabled, a user must enter a six-digit code before a second factor
+   is set up. The code goes to the email address in the field
+   :guilabel:`Email` of the backend user, read when the code is sent. The
+   option applies to:
+
+   -  the MFA setup that TYPO3 forces after login (``requireMfa``),
+   -  the setup of every MFA provider in the MFA module, including the
+      provider "Passkey" and the recovery codes, whose regeneration and
+      unlocking are covered too, and
+   -  the registration of a passkey in the user settings, where a dialog
+      asks for the code.
+
+   Once the code is confirmed, the backend session may set up factors for
+   15 minutes. A code is valid for 10 minutes and can be entered five times.
+   Per user, one code can be requested per minute and five per hour, and ten
+   entries are allowed per hour. The counters are kept in
+   :sql:`tx_nrpasskeysbe_rate_limit`, so a new session does not reset them.
+
+   The setup fails closed. A user without a valid email address, or a mail
+   transport that cannot send the mail, gets a message and cannot set up a
+   factor. The option does not affect users who are switched to by an
+   administrator, because the passkey and the MFA setup refuse them anyway.
+
+   ..  warning::
+
+      Someone who knows the password of an account can sign in, change the email
+      address of the account in the user settings and receive the code at the new
+      address. The option therefore protects against a borrowed session only as far
+      as the address of the account is trusted. TYPO3 core has a change in review
+      that makes an address change in the user settings take effect only after the
+      user confirms it with a code sent to the old address. A companion extension
+      for TYPO3 13.4 and 14.3 is planned that provides the same confirmation and an
+      option that forbids users to change their own address. Until one of them is in
+      place, disable the field in the user settings with the user TSconfig for the
+      users the option protects, and let only administrators change the field
+      :guilabel:`Email` in the record form:
+
+      ..  code-block:: typoscript
+          :caption: User TSconfig
+
+          setup.fields.email.disabled = 1
+
+   ..  seealso::
+
+      :ref:`The security notes <security-email-confirmation>`.
+
 ..  confval:: skipMfaOnPasskeyAuth
 
    :type: bool

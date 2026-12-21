@@ -132,6 +132,11 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
                         [new MfaSettingOrigin(MfaSettingSource::Runtime, 'BE/requireMfa')],
                         [],
                     ),
+                    new MfaConflictFinding(
+                        MfaConflict::EmailConfirmationWithoutAddress,
+                        [],
+                        [new MfaAffectedUser($admin, ['totp'], '', true)],
+                    ),
                 ],
                 4,
                 [
@@ -159,6 +164,7 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         self::assertStringContainsString('callout-warning', $html);
         self::assertStringContainsString('callout-info', $html);
         self::assertStringContainsString('The passkey is not allowed where MFA needs it', $html);
+        self::assertStringContainsString('Users without an email address cannot confirm the MFA setup', $html);
         self::assertStringContainsString('A passkey login counts as second factor only with user verification', $html);
 
         // A value set in a condition block is marked, in the origins of a conflict and in the table of groups.
@@ -193,8 +199,8 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
             $html,
         );
 
-        // The hidden group and the five affected-user rows of the admin name their included files.
-        self::assertSame(6, substr_count($html, 'class="text-muted passkey-mfa-tsconfig-includes"'));
+        // The hidden group and the six affected-user rows of the admin name their included files.
+        self::assertSame(7, substr_count($html, 'class="text-muted passkey-mfa-tsconfig-includes"'));
         self::assertStringContainsString(
             'Included TSconfig files: <code>EXT:site/Configuration/editors.tsconfig</code>',
             $html,
@@ -205,8 +211,8 @@ final class MfaTemplateRenderTest extends FunctionalTestCase
         );
         self::assertStringContainsString('<span class="badge badge-warning">Overridden at runtime</span>', $html);
 
-        // One admin badge per affected-user row (five conflicts list the admin) and one for the hidden group.
-        self::assertSame(6, substr_count($html, '<span class="badge badge-default">'));
+        // One admin badge per affected-user row (six conflicts list the admin) and one for the hidden group.
+        self::assertSame(7, substr_count($html, '<span class="badge badge-default">'));
         self::assertStringContainsString('Evaluated: 4 active backend users.', $html);
         self::assertStringNotContainsString('The MFA provider &quot;passkey&quot; is ', $html);
         self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z_.]+\}|<f:/', $html);

@@ -42,6 +42,7 @@ final readonly class ExtensionConfiguration
         private int $lockoutDurationSeconds = 900,
         private string $allowedAlgorithms = 'ES256',
         private string $relatedOrigins = '',
+        private bool $mfaSetupEmailConfirmation = false,
     ) {
         $this->userVerification = in_array($userVerification, self::VALID_USER_VERIFICATION, true) ? $userVerification : 'required';
     }
@@ -87,6 +88,14 @@ final readonly class ExtensionConfiguration
     public function isSkipMfaOnPasskeyAuth(): bool
     {
         return $this->skipMfaOnPasskeyAuth;
+    }
+
+    /**
+     * Whether a code sent by email must confirm the setup of a second factor.
+     */
+    public function isMfaSetupEmailConfirmation(): bool
+    {
+        return $this->mfaSetupEmailConfirmation;
     }
 
     public function getRateLimitMaxAttempts(): int

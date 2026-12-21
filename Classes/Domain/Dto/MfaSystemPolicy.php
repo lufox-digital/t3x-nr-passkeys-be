@@ -15,7 +15,7 @@ namespace Netresearch\NrPasskeysBe\Domain\Dto;
 final readonly class MfaSystemPolicy
 {
     /**
-     * @param list<MfaSetting>               $extensionSettings skipMfaOnPasskeyAuth, disablePasswordLogin, userVerification
+     * @param list<MfaSetting>               $extensionSettings skipMfaOnPasskeyAuth, disablePasswordLogin, userVerification, mfaSetupEmailConfirmation
      * @param array<string, MfaProviderInfo> $providers         Registered providers in the core's order, keyed by identifier
      */
     public function __construct(
@@ -29,6 +29,11 @@ final readonly class MfaSystemPolicy
     public function requireMfaLevel(): int
     {
         return (int) $this->requireMfa->effectiveValue;
+    }
+
+    public function isMfaSetupEmailConfirmation(): bool
+    {
+        return $this->extensionSetting('EXTENSIONS/nr_passkeys_be/mfaSetupEmailConfirmation')?->effectiveValue === '1';
     }
 
     public function extensionSetting(string $path): ?MfaSetting

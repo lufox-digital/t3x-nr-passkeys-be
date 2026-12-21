@@ -57,6 +57,13 @@ enum MfaConflict: string
      */
     case RuntimeOverride = 'runtimeOverride';
 
+    /**
+     * The email confirmation of the MFA setup is on, but the user has no active
+     * MFA provider and no valid email address, so the code cannot be sent and
+     * the setup cannot be completed.
+     */
+    case EmailConfirmationWithoutAddress = 'emailConfirmationWithoutAddress';
+
     public function titleLabelKey(): string
     {
         return 'mfaDiagnosis.conflict.' . $this->value . '.title';

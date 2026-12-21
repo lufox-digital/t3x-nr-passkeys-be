@@ -23,11 +23,13 @@ final readonly class MfaAffectedUser
     /**
      * @param list<string> $allowedProviders
      * @param string       $recommendedProvider The provider the core recommends to the user; empty when it recommends none
+     * @param bool         $mfaRequired         Whether MFA is required for the user (BackendUserAuthentication::isMfaSetupRequired())
      */
     public function __construct(
         public MfaUserFacts $user,
         public array $allowedProviders,
         public string $recommendedProvider,
+        public bool $mfaRequired = false,
     ) {}
 
     /**
