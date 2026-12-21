@@ -613,6 +613,29 @@ final class MfaConflictDetectorTest extends TestCase
         self::assertSame([], $finding->origins);
     }
 
+    /**
+     * @return iterable<string, array{string, ?MfaTsConfig}>
+     */
+    public static function lockedProviderNotOfferedProvider(): iterable
+    {
+        yield 'not in the groups mfa_providers' => ['recovery-codes,passkey', null];
+
+        yield 'disabled by TSconfig' => ['totp,recovery-codes,passkey', new MfaTsConfig(['disableProviders' => 'totp'])];
+    }
+
+    #[Test]
+    #[DataProvider('lockedProviderNotOfferedProvider')]
+    public function lockedProviderTheCoreDoesNotOfferIsNoConflict(
+        string $groupProviders,
+        ?MfaTsConfig $merged,
+    ): void {
+        $user = self::user(groupProviders: $groupProviders, merged: $merged, active: ['totp', 'passkey'], locked: ['totp']);
+
+        self::assertNull(
+            self::findingOrNull(MfaConflict::LockedProvider, $this->subject->detect(self::policy(), [], [$user])),
+        );
+    }
+
     #[Test]
     public function lockedProviderIsNoConflictWithoutLockedProviders(): void
     {

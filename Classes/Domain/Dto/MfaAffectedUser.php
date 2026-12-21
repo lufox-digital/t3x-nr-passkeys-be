@@ -11,6 +11,8 @@ namespace Netresearch\NrPasskeysBe\Domain\Dto;
 
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaConflict;
 
+use function array_intersect;
+use function array_values;
 use function in_array;
 
 /**
@@ -37,5 +39,26 @@ final readonly class MfaAffectedUser
     public function isPasskeyChallengedButNotAllowed(): bool
     {
         return $this->user->firstProvider === MfaConflict::PASSKEY_PROVIDER && !in_array(MfaConflict::PASSKEY_PROVIDER, $this->allowedProviders, true);
+    }
+
+    /**
+     * Whether the user has an active provider the core allows the user. A
+     * passkey login counts as second factor only then
+     * (PasskeyLoginCompletion::mayCreditMfa()).
+     */
+    public function hasOfferedActiveProvider(): bool
+    {
+        return array_intersect($this->user->activeProviders, $this->allowedProviders) !== [];
+    }
+
+    /**
+     * The locked providers of the user that the core allows the user. Only
+     * these keep a passkey login from counting as second factor.
+     *
+     * @return list<string>
+     */
+    public function offeredLockedProviders(): array
+    {
+        return array_values(array_intersect($this->user->lockedProviders, $this->allowedProviders));
     }
 }

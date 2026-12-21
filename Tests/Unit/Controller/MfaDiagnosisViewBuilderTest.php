@@ -105,13 +105,18 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     #[Test]
     public function aCreditedPasskeyLoginIsTheOnlyWayInWhenTheMfaStepAsksForTheDisallowedPasskey(): void
     {
-        $credited = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey'], first: 'passkey'));
+        $credited = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey', 'totp'], first: 'passkey'));
         $locked   = self::finding(
             MfaConflict::PasskeyNotAllowed,
-            self::user(active: ['passkey'], locked: ['totp'], first: 'passkey'),
+            self::user(active: ['passkey', 'totp'], locked: ['totp'], first: 'passkey'),
         );
+        $notOffered = self::finding(
+            MfaConflict::PasskeyNotAllowed,
+            self::user(active: ['passkey', 'totp'], locked: ['recovery-codes'], first: 'passkey'),
+        );
+        $onlyPasskey = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey'], first: 'passkey'));
 
-        $view = $this->subject->build(self::diagnosis([$credited, $locked]));
+        $view = $this->subject->build(self::diagnosis([$credited, $locked, $notOffered, $onlyPasskey]));
 
         self::assertSame(ContextualFeedbackSeverity::ERROR->value, $view['conflicts'][0]['state']);
         self::assertSame(
@@ -121,6 +126,18 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         self::assertSame(
             'The MFA step asks first for the passkey, which this user may not use: this user cannot sign in.',
             $view['conflicts'][1]['users'][0]['note'],
+        );
+
+        // A locked provider the core does not offer keeps no passkey login from counting.
+        self::assertSame(
+            'The MFA step asks first for the passkey, which this user may not use: the user can sign in only with a passkey login that counts as second factor.',
+            $view['conflicts'][2]['users'][0]['note'],
+        );
+
+        // The only active provider is the passkey, which the core does not offer: nothing stands in for it.
+        self::assertSame(
+            'The MFA step asks first for the passkey, which this user may not use: this user cannot sign in.',
+            $view['conflicts'][3]['users'][0]['note'],
         );
     }
 
@@ -148,7 +165,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         string $userVerification,
         string $note,
     ): void {
-        $finding = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey'], first: 'passkey'));
+        $finding = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey', 'totp'], first: 'passkey'));
 
         $view = $this->subject->build(new MfaDiagnosis(self::policy(userVerification: $userVerification), [], [$finding], 1));
 
@@ -159,7 +176,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     #[Test]
     public function withoutAUserVerificationSettingThePasskeyLoginIsNotCountedOn(): void
     {
-        $finding = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey'], first: 'passkey'));
+        $finding = self::finding(MfaConflict::PasskeyNotAllowed, self::user(active: ['passkey', 'totp'], first: 'passkey'));
 
         $view = $this->subject->build(new MfaDiagnosis(self::policy(userVerification: null), [], [$finding], 1));
 
@@ -244,7 +261,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     #[Test]
     public function eachConflictHasItsSeverity(): void
     {
-        $user = self::user(active: ['totp'], locked: ['passkey']);
+        $user = self::user(active: ['totp'], locked: ['totp']);
         $view = $this->subject->build(
             self::diagnosis(
                 [
@@ -266,7 +283,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
             array_column($view['conflicts'], 'state'),
         );
         self::assertSame('Recommended: Time-based one-time password', $view['conflicts'][0]['users'][0]['note']);
-        self::assertSame('Locked: Passkey', $view['conflicts'][1]['users'][0]['note']);
+        self::assertSame('Locked: Time-based one-time password', $view['conflicts'][1]['users'][0]['note']);
     }
 
     #[Test]

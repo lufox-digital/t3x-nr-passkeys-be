@@ -182,7 +182,7 @@ final readonly class MfaDiagnosisViewBuilder
             ),
             MfaConflict::LockedProvider => sprintf(
                 $this->translate('mfaDiagnosis.note.locked', 'Locked: %s'),
-                $this->providerTitles($affected->user->lockedProviders, $policy),
+                $this->providerTitles($affected->offeredLockedProviders(), $policy),
             ),
             MfaConflict::PasskeyLoginNotCredited, MfaConflict::PasskeyLoginNeedsUserVerification, MfaConflict::RuntimeOverride => '',
         };
@@ -192,7 +192,8 @@ final readonly class MfaDiagnosisViewBuilder
      * The MFA step asks first for the passkey the user may not use, so it
      * cannot be completed. A passkey login that PasskeyLoginCompletion credits
      * as second factor skips the step: skipMfaOnPasskeyAuth on, a passkey of
-     * the user, no locked provider, and a user-verified assertion
+     * the user, an active provider the core allows the user and no locked one,
+     * and a user-verified assertion
      * (PasskeyAuthenticationService::shouldCreditMfa()). Only userVerification
      * "required" guarantees that: the login asks with the configured value,
      * and the WebAuthn library refuses an assertion without user verification
@@ -205,7 +206,7 @@ final readonly class MfaDiagnosisViewBuilder
             return '';
         }
 
-        if ($policy->skipMfaOnPasskeyAuth && self::requiresUserVerification($policy) && $affected->user->hasPasskeys && $affected->user->lockedProviders === []) {
+        if ($policy->skipMfaOnPasskeyAuth && self::requiresUserVerification($policy) && $affected->user->hasPasskeys && $affected->hasOfferedActiveProvider() && $affected->offeredLockedProviders() === []) {
             return $this->translate(
                 'mfaDiagnosis.note.passkeyChallengedPasskeyLoginOnly',
                 'The MFA step asks first for the passkey, which this user may not use: the user can sign in only with a passkey login that counts as second factor.',
