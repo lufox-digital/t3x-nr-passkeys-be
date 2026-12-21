@@ -891,6 +891,72 @@
             <trans-unit id="enrollment.email.body" resname="enrollment.email.body">
                 <source>A new passkey was registered for your backend account on %s. If you added it, no action is needed. If you did not add it, contact your administrator immediately to revoke the passkey and review your account.</source>
             </trans-unit>
+            <trans-unit id="emailConfirmation.email.subject" resname="emailConfirmation.email.subject">
+                <source>Your confirmation code</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.email.body" resname="emailConfirmation.email.body">
+                <source>Your confirmation code for the backend of %1$s is %2$s. It is valid for %3$d minutes and sets up a second factor. If you did not ask for it, do not enter the code and tell your administrator: someone may know your password.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.title" resname="emailConfirmation.title">
+                <source>Confirm your email address</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.intro" resname="emailConfirmation.intro">
+                <source>Before a second factor is set up, a code is sent to the email address of your account. Enter the code to continue.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.sent" resname="emailConfirmation.sent">
+                <source>A code was sent to the email address of your account. It is valid for 10 minutes.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.button.send" resname="emailConfirmation.button.send">
+                <source>Send code</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.button.resend" resname="emailConfirmation.button.resend">
+                <source>Send a new code</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.button.confirm" resname="emailConfirmation.button.confirm">
+                <source>Confirm</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.code.label" resname="emailConfirmation.code.label">
+                <source>Code</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.cancel.module" resname="emailConfirmation.cancel.module">
+                <source>Back to the overview</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.cancel.setup" resname="emailConfirmation.cancel.setup">
+                <source>Cancel and sign out</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.wait.seconds" resname="emailConfirmation.wait.seconds">
+                <source>%d seconds</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.wait.minutes" resname="emailConfirmation.wait.minutes">
+                <source>%d minutes</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.required" resname="emailConfirmation.error.required">
+                <source>Confirm your email address first.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.noAddress" resname="emailConfirmation.error.noAddress">
+                <source>Your account has no valid email address, so no code can be sent. Ask an administrator to add one. Until then, no second factor can be set up.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.mailNotSent" resname="emailConfirmation.error.mailNotSent">
+                <source>The email with the code could not be sent. Try again later or ask an administrator.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.tooManyMails" resname="emailConfirmation.error.tooManyMails">
+                <source>Too many codes were requested. Wait %s before requesting another one.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.tooManyAttempts" resname="emailConfirmation.error.tooManyAttempts">
+                <source>Too many wrong entries. Wait %s before trying again.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.codeVoided" resname="emailConfirmation.error.codeVoided">
+                <source>Too many wrong entries. This code is void. Request a new one.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.wrongCode" resname="emailConfirmation.error.wrongCode">
+                <source>The code is not correct.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.codeExpired" resname="emailConfirmation.error.codeExpired">
+                <source>The code has expired. Request a new one.</source>
+            </trans-unit>
+            <trans-unit id="emailConfirmation.error.noCode" resname="emailConfirmation.error.noCode">
+                <source>Request a code first.</source>
+            </trans-unit>
             <trans-unit id="mfa.title" resname="mfa.title">
                 <source>Passkey</source>
             </trans-unit>

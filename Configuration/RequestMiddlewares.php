@@ -6,6 +6,7 @@
  */
 
 declare(strict_types=1);
+use Netresearch\NrPasskeysBe\Middleware\MfaSetupEmailConfirmation;
 use Netresearch\NrPasskeysBe\Middleware\PasskeyLoginCompletion;
 use Netresearch\NrPasskeysBe\Middleware\PasskeySetupInterstitial;
 use Netresearch\NrPasskeysBe\Middleware\PublicRouteResolver;
@@ -35,6 +36,13 @@ return [
             'target' => PasskeyLoginCompletion::class,
             'after'  => ['typo3/cms-backend/backend-routing', 'netresearch/nr-passkeys-be/public-route-resolver'],
             'before' => [$coreAuthentication],
+        ],
+        // Holds back every request that adds a second factor until the emailed
+        // code of the account has been entered (option mfaSetupEmailConfirmation).
+        'netresearch/nr-passkeys-be/mfa-setup-email-confirmation' => [
+            'target' => MfaSetupEmailConfirmation::class,
+            'after'  => [$coreAuthentication],
+            'before' => ['typo3/cms-backend/site-resolver'],
         ],
         'netresearch/nr-passkeys-be/passkey-setup-interstitial' => [
             'target' => PasskeySetupInterstitial::class,
