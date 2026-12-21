@@ -39,6 +39,12 @@ INSERT INTO be_groups (title, mfa_providers, TSconfig, passkey_enforcement)
 VALUES ('E2E MFA recommended', 'totp,passkey', 'auth.mfa.required = 1', 'required');
 INSERT INTO be_users (username, password, usergroup)
 VALUES ('e2e_mfa_recommended', '!', LAST_INSERT_ID());
+-- A group that allows only the passkey, with a non-admin whose only active
+-- provider is TOTP (conflict "active providers not offered").
+INSERT INTO be_groups (title, mfa_providers)
+VALUES ('E2E MFA not offered', 'passkey');
+INSERT INTO be_users (username, password, usergroup, mfa)
+VALUES ('e2e_mfa_not_offered', '!', LAST_INSERT_ID(), '{"totp":{"secret":"JBSWY3DPEHPK3PXP","active":true,"attempts":0}}');
 -- Email confirmation of the MFA setup (Tests/E2E/email-confirmation.spec.ts):
 -- two admins who must set up MFA, one with an email address and one without.
 INSERT INTO be_users (username, password, admin, TSconfig, email)

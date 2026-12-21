@@ -29,5 +29,9 @@ final class MfaConflictTest extends TestCase
     {
         self::assertSame('mfaDiagnosis.conflict.lockedProvider.title', MfaConflict::LockedProvider->titleLabelKey());
         self::assertSame('mfaDiagnosis.conflict.lockedProvider.effect', MfaConflict::LockedProvider->effectLabelKey());
+        self::assertSame(
+            'mfaDiagnosis.conflict.activeProviderNotOffered.title',
+            MfaConflict::ActiveProviderNotOffered->titleLabelKey(),
+        );
     }
 }

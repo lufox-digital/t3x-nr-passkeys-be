@@ -33,6 +33,7 @@ use function array_map;
 #[CoversClass(MfaConflictDetector::class)]
 #[CoversClass(MfaSettingOrigin::class)]
 #[CoversClass(MfaSystemPolicy::class)]
+#[CoversClass(MfaAffectedUser::class)]
 final class MfaConflictDetectorTest extends TestCase
 {
     private MfaConflictDetector $subject;
@@ -645,6 +646,133 @@ final class MfaConflictDetectorTest extends TestCase
                 $this->subject->detect(self::policy(), [], [self::user(active: ['totp'])]),
             ),
         );
+    }
+
+    /**
+     * @return iterable<string, array{string, ?MfaTsConfig}>
+     */
+    public static function activeProviderNotOfferedProvider(): iterable
+    {
+        yield 'not in the groups mfa_providers' => ['recovery-codes,passkey', null];
+
+        yield 'disabled by TSconfig' => ['totp,recovery-codes,passkey', new MfaTsConfig(['disableProviders' => 'totp'])];
+    }
+
+    #[Test]
+    #[DataProvider('activeProviderNotOfferedProvider')]
+    public function activeProviderNotOfferedListsAUserWhoseOnlyActiveProviderIsNotOffered(
+        string $groupProviders,
+        ?MfaTsConfig $merged,
+    ): void {
+        $user  = self::user(uid: 3, groupProviders: $groupProviders, merged: $merged, active: ['totp'], first: 'totp');
+        $fine  = self::user(uid: 4, active: ['totp'], first: 'totp');
+        $plain = self::user(uid: 5);
+
+        $finding = self::findingFor(
+            MfaConflict::ActiveProviderNotOffered,
+            $this->subject->detect(self::policy(), [], [$user, $fine, $plain]),
+        );
+
+        self::assertSame(
+            [3],
+            array_map(static fn (MfaAffectedUser $affected): int => $affected->user->uid, $finding->users),
+        );
+        self::assertSame(['totp'], $finding->users[0]->unofferedActiveProviders());
+        self::assertSame([], $finding->origins);
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedListsEveryActiveProviderTheUserIsNotOffered(): void
+    {
+        $user = self::user(
+            groupProviders: 'recovery-codes',
+            merged: new MfaTsConfig(['disableProviders' => 'passkey']),
+            active: ['totp', 'passkey'],
+            first: 'totp',
+        );
+
+        $finding = self::findingFor(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$user]));
+
+        self::assertSame(['totp', 'passkey'], $finding->users[0]->unofferedActiveProviders());
+        self::assertTrue($finding->users[0]->isMissingFromGroups('totp'));
+        self::assertTrue($finding->users[0]->isDisabledByTsConfig('passkey'));
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedListsAUserWhoseFirstProviderIsNotOfferedWhileAnotherIsOffered(): void
+    {
+        $user = self::user(groupProviders: 'recovery-codes', active: ['totp', 'recovery-codes'], first: 'totp');
+
+        $finding = self::findingFor(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$user]));
+
+        self::assertSame(['totp'], $finding->users[0]->unofferedActiveProviders());
+        self::assertTrue($finding->users[0]->isFirstProviderNotOffered());
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedIsNoConflictWhenTheFirstProviderIsOfferedAndAnotherIsNot(): void
+    {
+        $user = self::user(groupProviders: 'recovery-codes', active: ['totp', 'recovery-codes'], first: 'recovery-codes');
+
+        self::assertNull(
+            self::findingOrNull(
+                MfaConflict::ActiveProviderNotOffered,
+                $this->subject->detect(self::policy(), [], [$user]),
+            ),
+        );
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedIsNoConflictWhenAnActiveProviderIsOffered(): void
+    {
+        $user = self::user(groupProviders: 'totp', active: ['totp', 'recovery-codes'], first: 'totp');
+
+        self::assertNull(
+            self::findingOrNull(
+                MfaConflict::ActiveProviderNotOffered,
+                $this->subject->detect(self::policy(), [], [$user]),
+            ),
+        );
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedIgnoresTheGroupFieldForAnAdministrator(): void
+    {
+        $admin = self::user(isAdmin: true, groupProviders: '', active: ['totp'], first: 'totp');
+
+        self::assertNull(
+            self::findingOrNull(
+                MfaConflict::ActiveProviderNotOffered,
+                $this->subject->detect(self::policy(), [], [$admin]),
+            ),
+        );
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedAppliesTsConfigToAnAdministrator(): void
+    {
+        $admin = self::user(
+            isAdmin: true,
+            groupProviders: '',
+            merged: new MfaTsConfig(['disableProviders' => 'totp']),
+            active: ['totp'],
+            first: 'totp',
+        );
+
+        $finding = self::findingFor(MfaConflict::ActiveProviderNotOffered, $this->subject->detect(self::policy(), [], [$admin]));
+
+        self::assertFalse($finding->users[0]->isMissingFromGroups('totp'));
+        self::assertTrue($finding->users[0]->isDisabledByTsConfig('totp'));
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedLeavesAUserWhoseMfaStepAsksForTheDisallowedPasskeyToPasskeyNotAllowed(): void
+    {
+        $user     = self::user(groupProviders: 'totp', active: ['passkey'], first: 'passkey');
+        $findings = $this->subject->detect(self::policy(), [], [$user]);
+
+        self::assertNull(self::findingOrNull(MfaConflict::ActiveProviderNotOffered, $findings));
+        self::assertNotNull(self::findingOrNull(MfaConflict::PasskeyNotAllowed, $findings));
     }
 
     #[Test]

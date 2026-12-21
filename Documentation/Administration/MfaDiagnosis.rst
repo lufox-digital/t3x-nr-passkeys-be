@@ -9,6 +9,8 @@
 MFA diagnosis
 =============
 
+..  versionadded:: 1.2.0
+
 The :guilabel:`MFA` view of the Passkey Management module shows how the TYPO3
 multi-factor authentication (MFA) settings and the passkey enforcement work
 together. It lists where each value is set and reports the combinations that
@@ -90,8 +92,10 @@ The passkey is not allowed where MFA needs it
     to ``preferred`` or ``discouraged``, a passkey login counts only when
     the authenticator verified the user, so the view does not count on it
     and says the user cannot sign in.
-    Only the passkey is checked: when the MFA step asks first for another
-    provider that the user may not use, the view does not report it.
+    Only the passkey is checked here: when the MFA step asks first for
+    another provider that the user may not use, :ref:`Users whose MFA step
+    asks for a provider that is not offered <mfa-diagnosis-not-offered>`
+    lists the user.
     Administrators are not limited by the :guilabel:`MFA providers` field,
     only by TSconfig.
 
@@ -105,6 +109,33 @@ Passkeys are enforced, but another MFA provider is recommended
     user record, without subgroups, hidden groups and suspended groups, as at
     login; the conflict names only these groups as where the enforcement is
     set.
+
+..  _mfa-diagnosis-not-offered:
+
+Users whose MFA step asks for a provider that is not offered
+    The MFA step asks for the user's default provider if it is active,
+    otherwise for the first active provider, and the core does not offer the
+    user that provider. A provider is offered when the :guilabel:`MFA providers`
+    of one of the user's groups allow it (administrators pass) and
+    :typoscript:`auth.mfa.disableProviders` does not list it, for
+    administrators too. TYPO3 refuses a provider it does not offer before it
+    shows any other provider, so the user cannot complete the MFA step after a
+    password login. A passkey login skips the MFA step only where it counts as
+    the second factor, which needs another active provider that is offered.
+    The view reports an error. The note of each
+    user names the provider the MFA step asks for first with the reason it is
+    not offered: not in the :guilabel:`MFA providers` of the user's groups,
+    disabled in :typoscript:`auth.mfa.disableProviders`, or both. It names
+    the user's other active providers that are not offered as well. A user
+    whose MFA step asks first for the passkey while the passkey is not allowed
+    is listed under "The passkey is not allowed where MFA needs it" instead.
+    The :ref:`MFA fix <mfa-fix>` does not resolve this conflict. Allow the
+    provider in the :guilabel:`MFA providers` of one of the user's groups,
+    remove it from :typoscript:`auth.mfa.disableProviders` in the TSconfig
+    that sets it, or deactivate it for the user in the backend user record.
+    A user can also choose another default provider in the MFA module, but
+    only while signed in; for a user who cannot sign in, an administrator has
+    to deactivate the provider in the backend user record.
 
 Users with a locked MFA provider
     A provider that the Core offers the user is locked, for example after

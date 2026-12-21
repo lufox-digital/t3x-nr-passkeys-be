@@ -46,8 +46,10 @@ use function in_array;
  * - MFA step: AbstractUserAuthentication::evaluateMfaRequirements() asks for
  *   the provider of MfaProviderRegistry::getFirstAuthenticationAwareProvider()
  *   whenever the user has an active provider, required or not, and
- *   MfaController refuses a provider the user is not allowed to use. The
- *   detector checks this for the passkey only.
+ *   MfaController refuses a provider the user is not allowed to use, before
+ *   it renders any alternative provider. The detector reports a user whose
+ *   first provider is not allowed: the passkey as PasskeyNotAllowed, any other
+ *   provider as ActiveProviderNotOffered.
  * - Locked provider: PasskeyLoginCompletion::mayCreditMfa() counts only the
  *   providers the core offers the user, so a locked provider that is not
  *   allowed is no conflict.
@@ -74,6 +76,7 @@ final readonly class MfaConflictDetector
             $findings[] = $this->findRecommendedProviderNotPasskey($policy, $groups, $users);
         }
 
+        $findings[] = $this->findFirstProviderNotOffered($policy, $users);
         $findings[] = $this->findLockedProviders($policy, $users);
         $findings[] = $this->findPasskeyLoginNotCredited($policy, $users);
         $findings[] = $this->findPasskeyLoginNeedsUserVerification($policy, $users);
@@ -355,6 +358,36 @@ final readonly class MfaConflictDetector
         }
 
         return $affected === [] ? null : new MfaConflictFinding(MfaConflict::EmailConfirmationWithoutAddress, [], $affected);
+    }
+
+    /**
+     * The MFA step asks for the first provider of the user
+     * (MfaProviderRegistry::getFirstAuthenticationAwareProvider(): the default
+     * provider if active, else the first active one). When the core does not
+     * offer that provider, MfaController refuses it and the user cannot pass
+     * the step, even with another active provider that is offered. The passkey
+     * is left to PasskeyNotAllowed.
+     *
+     * @param list<MfaUserFacts> $users
+     */
+    private function findFirstProviderNotOffered(MfaSystemPolicy $policy, array $users): ?MfaConflictFinding
+    {
+        $affected = [];
+
+        foreach ($users as $user) {
+            if ($user->firstProvider === MfaConflict::PASSKEY_PROVIDER) {
+                continue;
+            }
+
+            $allowed   = $this->allowedProviders($user, $policy);
+            $candidate = new MfaAffectedUser($user, $allowed, $this->recommendedProvider($user, $policy, $allowed) ?? '');
+
+            if ($candidate->isFirstProviderNotOffered()) {
+                $affected[] = $candidate;
+            }
+        }
+
+        return $affected === [] ? null : new MfaConflictFinding(MfaConflict::ActiveProviderNotOffered, [], $affected);
     }
 
     /**

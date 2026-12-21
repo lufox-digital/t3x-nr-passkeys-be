@@ -1060,7 +1060,7 @@
                 <source>The passkey is not allowed where MFA needs it</source>
             </trans-unit>
             <trans-unit id="mfaDiagnosis.conflict.passkeyNotAllowed.effect" resname="mfaDiagnosis.conflict.passkeyNotAllowed.effect">
-                <source>MFA is required for these users and the MFA pages do not offer them the passkey, or the MFA step asks them first for the passkey, required or not. The core refuses a provider the user may not use, so that MFA step cannot be completed. Only the passkey is checked: a user whose MFA step asks first for another provider that is not allowed is not listed.</source>
+                <source>MFA is required for these users and the MFA pages do not offer them the passkey, or the MFA step asks them first for the passkey, required or not. The core refuses a provider the user may not use, so that MFA step cannot be completed. Only the passkey is checked here: a user whose MFA step asks first for another provider that is not allowed is listed under the conflict about the MFA step asking for a provider that is not offered.</source>
             </trans-unit>
             <trans-unit id="mfaDiagnosis.conflict.recommendedProviderNotPasskey.title" resname="mfaDiagnosis.conflict.recommendedProviderNotPasskey.title">
                 <source>Passkeys are enforced, but another MFA provider is recommended</source>
@@ -1098,6 +1098,12 @@
             <trans-unit id="mfaDiagnosis.conflict.emailConfirmationWithoutAddress.effect" resname="mfaDiagnosis.conflict.emailConfirmationWithoutAddress.effect">
                 <source>The setting &quot;Confirm MFA setup by email&quot; is on, and these users have no active MFA provider and no valid email address in their user record, so no code can be sent to them. They cannot set up a second factor. Where MFA is required for them, they cannot sign in until an administrator enters an address in the user record.</source>
             </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.activeProviderNotOffered.title" resname="mfaDiagnosis.conflict.activeProviderNotOffered.title">
+                <source>Users whose MFA step asks for a provider that is not offered</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.conflict.activeProviderNotOffered.effect" resname="mfaDiagnosis.conflict.activeProviderNotOffered.effect">
+                <source>The MFA step asks these users for their default provider if it is active, otherwise for their first active provider, and the core does not offer them that provider: a provider is offered only if the MFA providers of one of the user&apos;s groups allow it (administrators pass) and auth.mfa.disableProviders does not list it. The core refuses a provider it does not offer before it shows any other provider, so these users cannot complete the MFA step after a password login. A passkey login skips the MFA step only where it counts as the second factor, which needs another active provider that is offered. Allow the provider in the MFA providers of one of the user&apos;s groups, remove it from auth.mfa.disableProviders in the TSconfig that sets it, or deactivate it for the user in the backend user record. A user can also choose another default provider in the MFA module, but only while signed in; for a user who cannot sign in, an administrator has to deactivate the provider in the backend user record.</source>
+            </trans-unit>
             <trans-unit id="mfaDiagnosis.note.passkeyChallenged" resname="mfaDiagnosis.note.passkeyChallenged">
                 <source>The MFA step asks first for the passkey, which this user may not use: this user cannot sign in.</source>
             </trans-unit>
@@ -1109,6 +1115,18 @@
             </trans-unit>
             <trans-unit id="mfaDiagnosis.note.locked" resname="mfaDiagnosis.note.locked">
                 <source>Locked: %s</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.notOffered" resname="mfaDiagnosis.note.notOffered">
+                <source>Asked first, not offered: %s</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.notOffered.others" resname="mfaDiagnosis.note.notOffered.others">
+                <source>Also not offered: %s</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.notOffered.groups" resname="mfaDiagnosis.note.notOffered.groups">
+                <source>not in the MFA providers of the user&apos;s groups</source>
+            </trans-unit>
+            <trans-unit id="mfaDiagnosis.note.notOffered.tsConfig" resname="mfaDiagnosis.note.notOffered.tsConfig">
+                <source>disabled in auth.mfa.disableProviders</source>
             </trans-unit>
             <trans-unit id="mfaDiagnosis.source.default" resname="mfaDiagnosis.source.default">
                 <source>Default</source>

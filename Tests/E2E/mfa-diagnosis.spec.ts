@@ -30,6 +30,11 @@ test.describe('MFA diagnosis', () => {
         await expect(view.locator('[data-conflict="lockedProvider"]', { hasText: 'e2e_mfa_diagnosis' })).toHaveCount(0);
         await expect(view.locator('[data-conflict="recommendedProviderNotPasskey"]')).toContainText('e2e_mfa_recommended');
 
+        const notOffered = view.locator('[data-conflict="activeProviderNotOffered"]');
+        await expect(notOffered).toContainText('e2e_mfa_not_offered');
+        await expect(notOffered).toContainText('Asked first, not offered: Time-based one-time password (not in the MFA providers of the user\'s groups)');
+        await expect(notOffered).not.toContainText('e2e_mfa_diagnosis');
+
         await expect(view.locator('#passkey-mfa-system-settings')).toContainText('BE/requireMfa');
         await expect(view.locator('#passkey-mfa-extension-settings')).toContainText('skipMfaOnPasskeyAuth');
         await expect(view.locator('#passkey-mfa-groups').getByRole('row').filter({ hasText: 'E2E MFA recommended' })).toBeVisible();
