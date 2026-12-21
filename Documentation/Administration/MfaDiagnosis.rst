@@ -118,8 +118,9 @@ Users whose MFA step asks for a provider that is not offered
     :typoscript:`auth.mfa.disableProviders` does not list it, for
     administrators too. TYPO3 refuses a provider it does not offer before it
     shows any other provider, so the user cannot complete the MFA step after a
-    password login, and a passkey login does not skip it, even when another
-    active provider is offered. The view reports an error. The note of each
+    password login. A passkey login skips the MFA step only where it counts as
+    the second factor, which needs another active provider that is offered.
+    The view reports an error. The note of each
     user names the provider the MFA step asks for first with the reason it is
     not offered: not in the :guilabel:`MFA providers` of the user's groups,
     disabled in :typoscript:`auth.mfa.disableProviders`, or both. It names

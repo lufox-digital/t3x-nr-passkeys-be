@@ -68,7 +68,8 @@ enum MfaConflict: string
      * The provider the MFA step asks the user for first is not offered to the
      * user (not in the mfa_providers of the user's groups, or disabled by
      * TSconfig auth.mfa.disableProviders). The core refuses it before it
-     * renders any alternative, so the user cannot sign in. The passkey is
+     * renders any alternative, so the user cannot complete the MFA step after a
+     * password login. The passkey is
      * left to PasskeyNotAllowed.
      */
     case ActiveProviderNotOffered = 'activeProviderNotOffered';
