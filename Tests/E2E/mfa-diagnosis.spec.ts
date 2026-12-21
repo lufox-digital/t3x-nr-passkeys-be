@@ -32,7 +32,7 @@ test.describe('MFA diagnosis', () => {
 
         const notOffered = view.locator('[data-conflict="activeProviderNotOffered"]');
         await expect(notOffered).toContainText('e2e_mfa_not_offered');
-        await expect(notOffered).toContainText('Not offered: Time-based one-time password (not in the MFA providers of the user\'s groups)');
+        await expect(notOffered).toContainText('Asked first, not offered: Time-based one-time password (not in the MFA providers of the user\'s groups)');
         await expect(notOffered).not.toContainText('e2e_mfa_diagnosis');
 
         await expect(view.locator('#passkey-mfa-system-settings')).toContainText('BE/requireMfa');
