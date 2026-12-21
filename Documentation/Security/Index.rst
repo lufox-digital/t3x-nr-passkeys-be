@@ -290,8 +290,17 @@ that makes an address change in the user settings take effect only after the
 user confirms it with a code sent to the old address. A companion extension
 for TYPO3 13.4 and 14.3 is planned that provides the same confirmation and an
 option that forbids users to change their own address. Until one of them is in
-place, set the field :guilabel:`Email` of the backend users in the record
-form only through administrators.
+place, disable the field in the user settings with the user TSconfig for the
+users the option protects, and let only administrators change the field
+:guilabel:`Email` in the record form:
+
+..  code-block:: typoscript
+    :caption: User TSconfig
+
+    setup.fields.email.disabled = 1
+
+The user settings save only the fields they show, so a disabled field cannot
+be changed there.
 
 ..  seealso::
 
