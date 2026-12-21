@@ -292,11 +292,17 @@ test.describe('Passkey login — MFA bypass', () => {
 
         await passwordLogin(page, TOTP_USER);
         await expect(page).toHaveURL(/\/typo3\/auth\/mfa/);
-        // A code computed just before the 30 s window ends can arrive late.
-        const leftInWindow = 30000 - (Date.now() % 30000);
-        if (leftInWindow < 3000) {
-            await page.waitForTimeout(leftInWindow + 500);
-        }
+        // A code computed just before the 30 s window ends can arrive late: wait for the clock to leave
+        // the last 3 s of the window, and for the first 0.5 s of the next one to pass.
+        await page.waitForFunction(
+            () => {
+                const intoWindow = Date.now() % 30000;
+
+                return intoWindow >= 500 && intoWindow < 27000;
+            },
+            undefined,
+            { polling: 100, timeout: 5000 },
+        );
         await page.locator('input[name="totp"]').fill(totp(TOTP_SECRET));
         await page.locator('button[type="submit"]').first().click();
         await expect(page.locator('#typo3-contentIframe')).toBeAttached();
