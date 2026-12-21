@@ -688,6 +688,36 @@ final class RateLimiterServiceTest extends TestCase
     }
 
     #[Test]
+    public function lockFailureLogEntryCarriesTheKeyedDigestOfTheRateLimitKey(): void
+    {
+        // The rate-limit key is a plain SHA-256 of endpoint and client IP: logged as it
+        // is, a list of IP addresses reverses it.
+        $rawKey = 'rl_' . hash('sha256', 'login_options|10.0.0.1');
+        $this->loggerMock
+            ->expects(self::once())
+            ->method('error')
+            ->with(
+                'Failed to acquire rate limit lock',
+                ['operation' => 'consumeRateLimit', 'key' => $this->configService->hashClientIdentifier($rawKey)],
+            );
+        $subject = new RateLimiterService(
+            $this->rateLimitCacheMock,
+            $this->configService,
+            $this->createFailingLockFactory(),
+            $this->loggerMock,
+        );
+
+        try {
+            $subject->consumeRateLimit('login_options', '10.0.0.1');
+            self::fail('Expected the lock failure');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        self::assertNotSame($rawKey, $this->configService->hashClientIdentifier($rawKey));
+    }
+
+    #[Test]
     public function checkLockoutThrowsWhenLockCannotBeAcquired(): void
     {
         // The lockout check reads its counter under the same lock discipline as

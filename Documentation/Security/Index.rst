@@ -167,8 +167,10 @@ carries a keyed hash of it in the context key
 which correlates the login and lockout entries of one name.
 The rate-limit and lockout counters are keyed by the same
 hash. A rate-limit entry names the client by a keyed hash of
-the IP address or user uid in the context key ``identifier``;
-it is derived with its own key, so it never equals the
+the IP address or user uid in the context key ``identifier``,
+and a failed rate-limit lock names the counter by a keyed
+hash of its key in the context key ``key``. These digests
+are derived with their own key, so they never equal the
 username hash of the same text.
 
 The hash is an HMAC-SHA256 of the username. Its key is

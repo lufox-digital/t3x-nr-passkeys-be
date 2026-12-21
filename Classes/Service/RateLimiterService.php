@@ -90,7 +90,7 @@ final class RateLimiterService
         if (!$locker->acquire(LockingStrategyInterface::LOCK_CAPABILITY_EXCLUSIVE)) {
             $this->logger->error(
                 'Failed to acquire rate limit lock',
-                ['operation' => 'consumeRateLimit', 'key' => $key],
+                ['operation' => 'consumeRateLimit', 'key' => $this->configService->hashClientIdentifier($key)],
             );
 
             throw new RuntimeException('Failed to acquire rate limit lock', 1700000012);
