@@ -29,6 +29,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Domain/Dto/UserPasskeyStatus.php` | Backend user's passkey registration status |
 | `Domain/Enum/EnforcementLevel.php` | Off, Encourage, Required, Enforced (backed string enum) |
 | `Domain/Enum/CredentialDiscoverability.php` | Discoverability classification of a stored credential (backed enum) |
+| `Domain/Enum/UserVerificationState.php` | Whether a stored passkey did user verification: Verified, Unverified, Unknown (database NULL, counts as able to pass the MFA challenge) |
 | `Domain/Enum/AssertionPurpose.php` | Login or Sudo Mode: challenge context, user verification (always required for Sudo Mode) and log message of an assertion |
 | `Domain/Model/Credential.php` | Plain PHP entity with `fromArray()`/`toArray()`, soft delete + revocation |
 | `EventListener/InjectPasskeyLoginFields.php` | PSR-14: injects passkey fields into standard login form |

@@ -154,12 +154,20 @@ final readonly class CredentialRepository
         return $this->removeOwnedWithResult($uid, $ownerUid, $protectLast) === CredentialRemovalResult::Removed;
     }
 
-    public function removeOwnedWithResult(int $uid, int $ownerUid, bool $protectLast): CredentialRemovalResult
-    {
+    /**
+     * @param bool $keepUserVerifyingKey Refuse the removal while no other active passkey of the owner can pass a
+     *                                   challenge that requires user verification (flag 1 or unknown)
+     */
+    public function removeOwnedWithResult(
+        int $uid,
+        int $ownerUid,
+        bool $protectLast,
+        bool $keepUserVerifyingKey = false,
+    ): CredentialRemovalResult {
         $db = $this->connectionPool->getConnectionForTable(self::TABLE);
 
         return $db->transactional(
-            function () use ($db, $uid, $ownerUid, $protectLast): CredentialRemovalResult {
+            function () use ($db, $uid, $ownerUid, $protectLast, $keepUserVerifyingKey): CredentialRemovalResult {
                 // Serialize removals before counting the remaining active credentials.
                 $lock = $db->createQueryBuilder();
                 $lock
@@ -178,6 +186,12 @@ final readonly class CredentialRepository
                     return $db
                         ->select(['uid'], self::TABLE, $target)
                         ->fetchOne() === false ? CredentialRemovalResult::NotFound : CredentialRemovalResult::LastKey;
+                }
+
+                if ($keepUserVerifyingKey && $this->countUserVerifyingByBeUserExcept($ownerUid, $uid) === 0) {
+                    return $db
+                        ->select(['uid'], self::TABLE, $target)
+                        ->fetchOne() === false ? CredentialRemovalResult::NotFound : CredentialRemovalResult::NoUserVerifyingKeyLeft;
                 }
 
                 return $db->update(self::TABLE, ['deleted' => 1, 'tstamp' => time()], $target) === 1 ? CredentialRemovalResult::Removed : CredentialRemovalResult::NotFound;
@@ -227,6 +241,49 @@ final readonly class CredentialRepository
                 $queryBuilder
                     ->expr()
                     ->eq('revoked_at', 0),
+            )
+            ->executeQuery()
+            ->fetchOne();
+
+        return is_numeric($result) ? (int) $result : 0;
+    }
+
+    /**
+     * Active passkeys of the user other than $exceptUid that can pass a
+     * challenge requiring user verification: the flag is 1 or unknown.
+     */
+    public function countUserVerifyingByBeUserExcept(int $beUserUid, int $exceptUid): int
+    {
+        $queryBuilder = $this->getQueryBuilder();
+        $result       = $queryBuilder
+            ->count('uid')
+            ->from(self::TABLE)
+            ->where(
+                $queryBuilder
+                    ->expr()
+                    ->eq(
+                        'be_user',
+                        $queryBuilder->createNamedParameter($beUserUid, ParameterType::INTEGER),
+                    ),
+                $queryBuilder
+                    ->expr()
+                    ->neq('uid', $queryBuilder->createNamedParameter($exceptUid, ParameterType::INTEGER)),
+                $queryBuilder
+                    ->expr()
+                    ->eq('deleted', 0),
+                $queryBuilder
+                    ->expr()
+                    ->eq('revoked_at', 0),
+                $queryBuilder
+                    ->expr()
+                    ->or(
+                        $queryBuilder
+                            ->expr()
+                            ->isNull('user_verified'),
+                        $queryBuilder
+                            ->expr()
+                            ->eq('user_verified', 1),
+                    ),
             )
             ->executeQuery()
             ->fetchOne();

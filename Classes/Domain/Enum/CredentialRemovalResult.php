@@ -14,4 +14,7 @@ enum CredentialRemovalResult
     case Removed;
     case NotFound;
     case LastKey;
+
+    /** No other passkey of the user is known to pass a challenge that requires user verification. */
+    case NoUserVerifyingKeyLeft;
 }

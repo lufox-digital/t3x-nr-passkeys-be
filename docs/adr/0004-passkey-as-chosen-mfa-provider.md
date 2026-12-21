@@ -68,6 +68,23 @@ The extension registers the MFA provider `passkey`
   or to add a replacement passkey. When `disablePasswordLogin` or a group
   enforcement of Required or Enforced also protects the last passkey, the
   policy message is returned instead.
+- **A passkey that passes the challenge stays.** The MFA challenge always
+  requires user verification, so a passkey whose stored flag `user_verified`
+  is 0 cannot pass it. While the provider is active,
+  `CredentialRepository::removeOwnedWithResult()` refuses to remove a passkey
+  when no other active passkey of the user has the flag 1 or NULL, inside the
+  locked transaction that counts the remaining passkeys. The refusal tells the
+  user to register a passkey with PIN or biometric first, or to deactivate the
+  provider; it also holds when a policy protects passkeys, because the policy
+  counts passkeys without asking whether they pass the challenge.
+- **The flag comes from the authenticator data.** A registration stores the
+  user verification bit (1 or 0). An assertion with the bit stores 1, from
+  any purpose (login, sudo mode, MFA); an assertion without it changes
+  nothing, because it says nothing about what the authenticator can do. NULL
+  means unknown: it covers passkeys stored before the flag existed and counts
+  as able to pass. A touch-only passkey stored before the flag existed
+  therefore stays unknown until it is used with PIN or biometric, and the
+  rule cannot recognise it.
 - **Setup confirms or registers.** A user who has a passkey confirms one of
   them with user verification. A user without one registers the first
   passkey there. The server decides which of the two applies.
@@ -110,12 +127,12 @@ is locked.
 - A passkey without user verification, for example a security key without
   PIN, cannot be the second factor. The setup refuses to register such a
   passkey, whatever the `userVerification` setting says. Passkeys
-  registered in the user settings follow that setting, and the extension
-  does not store whether a passkey did user verification. So the protection
-  of the last passkey counts such a key too: a user who removes every
-  passkey with user verification and keeps one without it fails the MFA
-  challenge, and the provider locks after three attempts until an
-  administrator unlocks or deactivates it.
+  registered in the user settings follow that setting, so one of them can be
+  such a key. The extension stores whether each passkey did user
+  verification, and the removal of the last passkey that passes the
+  challenge is refused. A user who has only passkeys with an unknown flag
+  (stored before the flag existed) is not protected from keeping a
+  touch-only key until that key has been used with PIN or biometric.
 - With `requireMfa`, the Core sends a user without any provider to the MFA
   setup right after the password login, before a second factor exists.
   Someone who knows only the password can register their own passkey there.

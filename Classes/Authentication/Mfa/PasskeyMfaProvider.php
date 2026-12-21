@@ -53,7 +53,10 @@ use function trim;
  * a lost passkey then blocks the password login until the user signs in with
  * another provider or an administrator deactivates this one. Removing the
  * last passkey in the user settings is refused while the provider is active,
- * whatever other MFA providers are active (PasskeyMfaChoice).
+ * whatever other MFA providers are active (PasskeyMfaChoice). So is removing
+ * a passkey when no other passkey is known to pass the challenge, which always
+ * requires user verification: a passkey whose stored user verification flag is
+ * 0 cannot, an unknown flag counts as able.
  *
  * Setting it up confirms one of the user's passkeys, or registers the first
  * one. Verifying it asks one of the user's passkeys with user verification.
