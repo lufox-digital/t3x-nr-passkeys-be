@@ -290,22 +290,19 @@ final readonly class EmailConfirmationService
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function state(BackendUserAuthentication $user): array
     {
         $state = $user->getSessionData(self::SESSION_KEY);
 
-        /** @var array<string, mixed> $result */
-        $result = is_array($state) ? $state : [];
-
-        return $result;
+        return is_array($state) ? $state : [];
     }
 
     /**
-     * @param array<string, mixed> $state
+     * @param array<mixed> $state
      *
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private function withoutCode(array $state): array
     {
@@ -315,7 +312,7 @@ final readonly class EmailConfirmationService
     }
 
     /**
-     * @param array<string, mixed> $state
+     * @param array<mixed> $state
      */
     private function save(BackendUserAuthentication $user, array $state): void
     {

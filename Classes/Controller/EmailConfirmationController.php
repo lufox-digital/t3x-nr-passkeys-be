@@ -54,18 +54,21 @@ final readonly class EmailConfirmationController
         $step = $body['step'] ?? null;
         $code = $body['code'] ?? '';
 
+        return $this->runStep($user, $step, $code);
+    }
+
+    private function runStep(BackendUserAuthentication $user, mixed $step, mixed $code): ResponseInterface
+    {
         try {
             if ($step === 'send') {
                 $this->confirmation->sendCode($user);
-
-                return new JsonResponse(['status' => 'sent']);
-            }
-
-            if ($step === 'verify') {
+            } elseif ($step === 'verify') {
                 $this->confirmation->verifyCode($user, is_string($code) ? $code : '');
-
-                return new JsonResponse(['status' => 'ok']);
+            } else {
+                return new JsonResponse(['error' => 'Invalid request body'], 400);
             }
+
+            return new JsonResponse(['status' => $step === 'send' ? 'sent' : 'ok']);
         } catch (EmailConfirmationException $error) {
             return new JsonResponse(
                 [
@@ -77,7 +80,5 @@ final readonly class EmailConfirmationController
                 $error->failure->hasWait() ? 429 : 422,
             );
         }
-
-        return new JsonResponse(['error' => 'Invalid request body'], 400);
     }
 }
