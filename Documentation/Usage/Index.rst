@@ -162,10 +162,11 @@ settings can be such a key. The extension stores for each passkey whether
 the authenticator did user verification: at the registration, and at every
 use that carried it. A use without it changes nothing. While the passkey is
 your second factor, you cannot remove a passkey that can confirm you with
-PIN or biometric when no other passkey of yours is known to do so. A
-passkey known to confirm presence only can always be removed. The refusal tells you
-to register a passkey that does so first, or to deactivate the passkey as
-your second factor. A passkey stored before the extension recorded this has
+PIN or biometric when no other passkey of yours is known to do so. The
+refusal tells you to register a passkey that does so first, or to
+deactivate the passkey as your second factor. This rule does not apply to
+a passkey known to confirm presence only; the protection of your last
+passkey, described below, still does. A passkey stored before the extension recorded this has
 an unknown flag and counts as able to pass. The flag becomes known at the
 first use with PIN or biometric, so the rule cannot recognise a touch-only
 key among these.
