@@ -82,7 +82,9 @@ final readonly class EmailConfirmationService
 
     public function isRequired(): bool
     {
-        return $this->configService->getConfiguration()->isMfaSetupEmailConfirmation();
+        return $this->configService
+            ->getConfiguration()
+            ->isMfaSetupEmailConfirmation();
     }
 
     public function isConfirmed(BackendUserAuthentication $user): bool
@@ -132,7 +134,11 @@ final readonly class EmailConfirmationService
         $uid = $this->uid($user);
         $row = $this->connections
             ->getConnectionForTable('be_users')
-            ->select(['email', 'lang'], 'be_users', ['uid' => $uid, 'deleted' => 0, 'disable' => 0])
+            ->select(
+                ['email', 'lang'],
+                'be_users',
+                ['uid' => $uid, 'deleted' => 0, 'disable' => 0],
+            )
             ->fetchAssociative();
         $address = is_array($row) ? $row['email'] ?? null : null;
 
@@ -160,12 +166,10 @@ final readonly class EmailConfirmationService
         }
 
         $state = $this->state($user);
-        $this->save($user, [
-            ...$state,
-            'uid'      => $uid,
-            'hmac'     => $this->digest($uid, $expires, $code),
-            'expires'  => $expires,
-        ]);
+        $this->save(
+            $user,
+            [...$state, 'uid' => $uid, 'hmac' => $this->digest($uid, $expires, $code), 'expires' => $expires],
+        );
         $this->logger->info('Email confirmation code sent', ['be_user_uid' => $uid]);
     }
 
@@ -210,7 +214,14 @@ final readonly class EmailConfirmationService
 
         if (preg_match('/^\d{6}$/', $code) === 1 && hash_equals($state['hmac'], $this->digest($uid, $expires, $code))) {
             $this->limits->forget($codeKey);
-            $this->save($user, [...$this->withoutCode($state), 'confirmedUid' => $uid, 'confirmedUntil' => time() + self::CONFIRMATION_LIFETIME]);
+            $this->save(
+                $user,
+                [
+                    ...$this->withoutCode($state),
+                    'confirmedUid'   => $uid,
+                    'confirmedUntil' => time() + self::CONFIRMATION_LIFETIME,
+                ],
+            );
             $this->logger->info('Email confirmation succeeded', ['be_user_uid' => $uid]);
 
             return;
@@ -271,7 +282,9 @@ final readonly class EmailConfirmationService
         $message  = (new Email())
             ->to($address)
             ->subject($language->sL($prefix . 'subject'))
-            ->text(sprintf($language->sL($prefix . 'body'), $siteName, $code, self::CODE_LIFETIME / 60));
+            ->text(
+                sprintf($language->sL($prefix . 'body'), $siteName, $code, self::CODE_LIFETIME / 60),
+            );
 
         ($this->mailer)()->send($message);
     }

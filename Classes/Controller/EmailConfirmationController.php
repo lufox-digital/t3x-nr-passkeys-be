@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Controller;
 
+use Netresearch\NrPasskeysBe\Domain\Dto\AuthenticatedUser;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationException;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationMessages;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationService;
@@ -41,7 +42,7 @@ final readonly class EmailConfirmationController
     {
         $user = $GLOBALS['BE_USER'] ?? null;
 
-        if (!$user instanceof BackendUserAuthentication || $this->getAuthenticatedUser() === null) {
+        if (!$user instanceof BackendUserAuthentication || !$this->getAuthenticatedUser() instanceof AuthenticatedUser) {
             return new JsonResponse(['error' => 'Not authenticated'], 401);
         }
 
@@ -68,10 +69,10 @@ final readonly class EmailConfirmationController
         } catch (EmailConfirmationException $error) {
             return new JsonResponse(
                 [
-                    'error'        => $this->messages->forFailure($error->failure, $error->waitSeconds),
-                    'failure'      => $error->failure->value,
-                    'waitSeconds'  => $error->waitSeconds,
-                    'codePending'  => $this->confirmation->hasPendingCode($user),
+                    'error'       => $this->messages->forFailure($error->failure, $error->waitSeconds),
+                    'failure'     => $error->failure->value,
+                    'waitSeconds' => $error->waitSeconds,
+                    'codePending' => $this->confirmation->hasPendingCode($user),
                 ],
                 $error->failure->hasWait() ? 429 : 422,
             );

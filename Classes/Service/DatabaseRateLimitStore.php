@@ -111,11 +111,9 @@ final readonly class DatabaseRateLimitStore
         $result = $q
             ->select('expires_at')
             ->from(self::TABLE)
-            ->where(
-                $q
-                    ->expr()
-                    ->eq('key_hash', $q->createNamedParameter($key)),
-            )
+            ->where($q
+                ->expr()
+                ->eq('key_hash', $q->createNamedParameter($key)))
             ->executeQuery()
             ->fetchOne();
 

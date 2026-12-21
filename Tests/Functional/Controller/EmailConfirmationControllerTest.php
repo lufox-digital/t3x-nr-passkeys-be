@@ -66,7 +66,14 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
         $GLOBALS['TYPO3_CONF_VARS']['MAIL']['transport']              = 'mbox';
         $GLOBALS['TYPO3_CONF_VARS']['MAIL']['transport_mbox_file']    = stream_get_meta_data($mailbox)['uri'];
         $GLOBALS['TYPO3_CONF_VARS']['MAIL']['defaultMailFromAddress'] = 'no-reply@example.test';
-        $this->getConnectionPool()->getConnectionForTable('be_users')->update('be_users', ['email' => 'owner@example.test'], ['uid' => 1]);
+        $this
+            ->getConnectionPool()
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                ['email' => 'owner@example.test'],
+                ['uid' => 1],
+            );
         $this->setUpBackendUser(1);
     }
 
@@ -80,7 +87,9 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
         $verified = $this->post(['step' => 'verify', 'code' => $this->mailedCode()]);
         self::assertSame(200, $verified->getStatusCode());
         self::assertSame(['status' => 'ok'], $this->json($verified));
-        self::assertTrue($this->get(EmailConfirmationService::class)->isConfirmed($this->user()));
+        self::assertTrue($this
+            ->get(EmailConfirmationService::class)
+            ->isConfirmed($this->user()));
     }
 
     #[Test]
@@ -88,12 +97,14 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
     {
         $this->post(['step' => 'send']);
 
-        $response = $this->post(['step' => 'verify', 'code' => '000000' === $this->mailedCode() ? '000001' : '000000']);
+        $response = $this->post(['step' => 'verify', 'code' => $this->mailedCode() === '000000' ? '000001' : '000000']);
 
         self::assertSame(422, $response->getStatusCode());
         self::assertSame('The code is not correct.', $this->json($response)['error']);
         self::assertSame('wrongCode', $this->json($response)['failure']);
-        self::assertFalse($this->get(EmailConfirmationService::class)->isConfirmed($this->user()));
+        self::assertFalse($this
+            ->get(EmailConfirmationService::class)
+            ->isConfirmed($this->user()));
     }
 
     #[Test]
@@ -104,13 +115,19 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
         $response = $this->post(['step' => 'send']);
 
         self::assertSame(429, $response->getStatusCode());
-        self::assertSame(1, preg_match('/^Too many codes were requested\. Wait \d+ seconds before/', $this->json($response)['error']));
+        self::assertSame(
+            1,
+            preg_match('/^Too many codes were requested\. Wait \d+ seconds before/', $this->json($response)['error']),
+        );
     }
 
     #[Test]
     public function withoutAnAddressTheAnswerNamesTheProblem(): void
     {
-        $this->getConnectionPool()->getConnectionForTable('be_users')->update('be_users', ['email' => ''], ['uid' => 1]);
+        $this
+            ->getConnectionPool()
+            ->getConnectionForTable('be_users')
+            ->update('be_users', ['email' => ''], ['uid' => 1]);
 
         $response = $this->post(['step' => 'send']);
 
@@ -121,7 +138,9 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
     #[Test]
     public function anUnknownStepIsABadRequest(): void
     {
-        self::assertSame(400, $this->post(['step' => 'other'])->getStatusCode());
+        self::assertSame(400, $this
+            ->post(['step' => 'other'])
+            ->getStatusCode());
     }
 
     /**
@@ -130,10 +149,15 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
     private function post(array $body): ResponseInterface
     {
         $request = (new ServerRequest('https://typo3-testing.local/typo3/ajax/passkeys/manage/email-code', 'POST'))
-            ->withHeader('Content-Type', 'application/json')
+            ->withHeader(
+                'Content-Type',
+                'application/json',
+            )
             ->withParsedBody($body);
 
-        return $this->get(EmailConfirmationController::class)->codeAction($request);
+        return $this
+            ->get(EmailConfirmationController::class)
+            ->codeAction($request);
     }
 
     /**

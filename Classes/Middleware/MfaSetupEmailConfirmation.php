@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Middleware;
 
-use Netresearch\NrPasskeysBe\Domain\Enum\EmailConfirmationFailure;
+use Netresearch\NrPasskeysBe\Domain\Dto\EmailConfirmationPageState;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationException;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationService;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
@@ -62,10 +62,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
     private const CODE_FIELD = 'nr_passkeys_be_email_code';
 
     /** @var list<string> */
-    private const REGISTRATION_ROUTES = [
-        'ajax_passkeys_manage_registration_options',
-        'ajax_passkeys_manage_registration_verify',
-    ];
+    private const REGISTRATION_ROUTES = ['ajax_passkeys_manage_registration_options', 'ajax_passkeys_manage_registration_verify'];
 
     public function __construct(
         private EmailConfirmationService $confirmation,
@@ -100,7 +97,10 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
             }
 
             return new JsonResponse(
-                ['error' => $this->translate('emailConfirmation.error.required', 'Confirm your email address first.'), 'emailConfirmationRequired' => true],
+                [
+                    'error'                     => $this->translate('emailConfirmation.error.required', 'Confirm your email address first.'),
+                    'emailConfirmationRequired' => true,
+                ],
                 403,
             );
         }
@@ -117,8 +117,12 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
     /**
      * @param array{action: string, provider: string} $gate
      */
-    private function confirm(ServerRequestInterface $request, BackendUserAuthentication $user, string $route, array $gate): ResponseInterface
-    {
+    private function confirm(
+        ServerRequestInterface $request,
+        BackendUserAuthentication $user,
+        string $route,
+        array $gate,
+    ): ResponseInterface {
         $body = $request->getParsedBody();
         $body = is_array($body) ? $body : [];
         $step = $request->getMethod() === 'POST' ? self::text($body[self::STEP_FIELD] ?? null) : '';
@@ -151,15 +155,15 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
 
         return $this->page->render(
             $user,
-            $this->confirmation->nonce($user),
-            $this->confirmation->hasPendingCode($user),
-            $sent,
-            $failure instanceof EmailConfirmationException ? $failure->failure : null,
-            $failure instanceof EmailConfirmationException ? $failure->waitSeconds : 0,
-            $route === 'mfa' ? (string) $this->uriBuilder->buildUriFromRoute('mfa', ['action' => 'overview']) : (string) $this->uriBuilder->buildUriFromRoute('setup_mfa', ['action' => 'cancel']),
-            $route === 'mfa'
-                ? $this->translate('emailConfirmation.cancel.module', 'Back to the overview')
-                : $this->translate('emailConfirmation.cancel.setup', 'Cancel and sign out'),
+            new EmailConfirmationPageState(
+                nonce: $this->confirmation->nonce($user),
+                codePending: $this->confirmation->hasPendingCode($user),
+                sent: $sent,
+                failure: $failure instanceof EmailConfirmationException ? $failure->failure : null,
+                waitSeconds: $failure instanceof EmailConfirmationException ? $failure->waitSeconds : 0,
+                cancelUrl: $route === 'mfa' ? (string) $this->uriBuilder->buildUriFromRoute('mfa', ['action' => 'overview']) : (string) $this->uriBuilder->buildUriFromRoute('setup_mfa', ['action' => 'cancel']),
+                cancelLabel: $route === 'mfa' ? $this->translate('emailConfirmation.cancel.module', 'Back to the overview') : $this->translate('emailConfirmation.cancel.setup', 'Cancel and sign out'),
+            ),
         );
     }
 
@@ -191,7 +195,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
         // The forms of the confirmation page post to the same URL without it.
         $regenerates = $route === 'mfa' && $action === 'save' && $provider !== '' && ((bool) ($body['regenerateCodes'] ?? false) || self::text($body[self::STEP_FIELD] ?? null) !== '');
 
-        if ($action === 'activate' || $regenerates || ($action === 'setup' && $provider !== '')) {
+        if ($action === 'activate' || $regenerates || $action === 'setup' && $provider !== '') {
             return ['action' => $action, 'provider' => $provider];
         }
 

@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Tests\Functional\Middleware;
 
-use Netresearch\NrPasskeysBe\Middleware\MfaSetupEmailConfirmation;
 use Netresearch\NrPasskeysBe\Domain\Enum\EmailConfirmationFailure;
+use Netresearch\NrPasskeysBe\Middleware\MfaSetupEmailConfirmation;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationException;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationService;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -30,15 +30,12 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use function array_key_last;
 use function json_encode;
 use function parse_str;
-use function preg_match_all;
-use function parse_url;
 use function preg_match;
+use function preg_match_all;
 use function quoted_printable_decode;
 use function stream_get_contents;
 use function stream_get_meta_data;
 use function tmpfile;
-
-use const PHP_URL_QUERY;
 
 /**
  * The email confirmation in front of every request that adds a second factor,
@@ -92,7 +89,9 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     #[Test]
     public function middlewareSitsBehindTheCoreAuthenticationInTheBackendStack(): void
     {
-        $order = array_keys($this->get('backend.middlewares')->getArrayCopy());
+        $order = array_keys($this
+            ->get('backend.middlewares')
+            ->getArrayCopy());
 
         // The resolved stack is reversed: the dispatcher runs the last entry first.
         self::assertLessThan(
@@ -110,7 +109,11 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
             self::assertFalse($this->reachedCore, $route);
             self::assertSame(200, $response->getStatusCode(), $route);
-            self::assertStringContainsString('name="nr_passkeys_be_email_step" value="send"', (string) $response->getBody(), $route);
+            self::assertStringContainsString(
+                'name="nr_passkeys_be_email_step" value="send"',
+                (string) $response->getBody(),
+                $route,
+            );
         }
     }
 
@@ -144,12 +147,26 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
         // Action and identifier may come from the body alone, as on the core route.
         $this->reachedCore = false;
-        $this->handle('POST', 'mfa', '', ['action' => 'save', 'identifier' => 'recovery-codes', 'regenerateCodes' => '1']);
+        $this->handle(
+            'POST',
+            'mfa',
+            '',
+            ['action' => 'save', 'identifier' => 'recovery-codes', 'regenerateCodes' => '1'],
+        );
         self::assertFalse($this->reachedCore);
 
         $this->sendCodeThroughThePage('mfa', 'action=save&identifier=recovery-codes', ['regenerateCodes' => '1']);
         $nonce    = $this->nonce();
-        $response = $this->handle('POST', 'mfa', 'action=save&identifier=recovery-codes', ['nr_passkeys_be_email_step' => 'verify', 'nr_passkeys_be_email_nonce' => $nonce, 'nr_passkeys_be_email_code' => $this->mailedCode()]);
+        $response = $this->handle(
+            'POST',
+            'mfa',
+            'action=save&identifier=recovery-codes',
+            [
+                'nr_passkeys_be_email_step'  => 'verify',
+                'nr_passkeys_be_email_nonce' => $nonce,
+                'nr_passkeys_be_email_code'  => $this->mailedCode(),
+            ],
+        );
 
         self::assertSame(303, $response->getStatusCode());
         self::assertStringContainsString('action=edit', $response->getHeaderLine('Location'));
@@ -199,7 +216,11 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
             self::assertFalse($this->reachedCore, $route);
             self::assertSame(403, $response->getStatusCode(), $route);
-            self::assertSame(['error' => 'Confirm your email address first.', 'emailConfirmationRequired' => true], json_decode((string) $response->getBody(), true), $route);
+            self::assertSame(
+                ['error' => 'Confirm your email address first.', 'emailConfirmationRequired' => true],
+                json_decode((string) $response->getBody(), true),
+                $route,
+            );
         }
     }
 
@@ -213,7 +234,11 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         self::assertSame(303, $verify->getStatusCode());
         self::assertStringContainsString('identifier=totp', $verify->getHeaderLine('Location'));
 
-        foreach ([['POST', 'setup_mfa', 'action=activate', ['identifier' => 'totp']], ['GET', 'mfa', 'action=setup&identifier=totp', []], ['POST', 'ajax_passkeys_manage_registration_options', '', []]] as [$method, $route, $query, $body]) {
+        foreach ([
+            ['POST', 'setup_mfa', 'action=activate', ['identifier' => 'totp']],
+            ['GET', 'mfa', 'action=setup&identifier=totp', []],
+            ['POST', 'ajax_passkeys_manage_registration_options', '', []],
+        ] as [$method, $route, $query, $body]) {
             $this->reachedCore = false;
             $this->handle($method, $route, $query, $body);
 
@@ -302,7 +327,12 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     {
         $this->handle('GET', 'setup_mfa', 'identifier=totp');
 
-        $response = $this->handle('POST', 'setup_mfa', 'identifier=totp', ['nr_passkeys_be_email_step' => 'send', 'nr_passkeys_be_email_nonce' => 'forged']);
+        $response = $this->handle(
+            'POST',
+            'setup_mfa',
+            'identifier=totp',
+            ['nr_passkeys_be_email_step' => 'send', 'nr_passkeys_be_email_nonce' => 'forged'],
+        );
 
         self::assertSame('', $this->mailbox());
         self::assertSame(200, $response->getStatusCode());
@@ -323,7 +353,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
             $user->setAndSaveSessionData(EmailConfirmationService::SESSION_KEY, $snapshot);
 
             try {
-                $service->verifyCode($user, '000000' === $code ? '000001' : '000000');
+                $service->verifyCode($user, $code === '000000' ? '000001' : '000000');
                 self::fail('A wrong code was accepted.');
             } catch (EmailConfirmationException) {
             }
@@ -365,13 +395,20 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
             for ($i = 0; $i < 5; ++$i) {
                 try {
-                    $service->verifyCode($user, '000000' === $code ? '000001' : '000000');
+                    $service->verifyCode($user, $code === '000000' ? '000001' : '000000');
                 } catch (EmailConfirmationException) {
                 }
             }
 
             // Lets the mail limits of this cycle run out; the entry limit stays.
-            $this->getConnectionPool()->getConnectionForTable('tx_nrpasskeysbe_rate_limit')->update('tx_nrpasskeysbe_rate_limit', ['expires_at' => 1], ['attempts' => 1]);
+            $this
+                ->getConnectionPool()
+                ->getConnectionForTable('tx_nrpasskeysbe_rate_limit')
+                ->update(
+                    'tx_nrpasskeysbe_rate_limit',
+                    ['expires_at' => 1],
+                    ['attempts' => 1],
+                );
         }
 
         $this->sendCodeThroughThePage();
@@ -397,7 +434,9 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         $this->handle('POST', 'setup_mfa', 'identifier=totp', $this->verifyBody($code));
 
         self::assertFalse($this->reachedCore);
-        self::assertFalse($this->get(EmailConfirmationService::class)->isConfirmed($this->user()));
+        self::assertFalse($this
+            ->get(EmailConfirmationService::class)
+            ->isConfirmed($this->user()));
     }
 
     /**
@@ -405,25 +444,41 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
      */
     private function handle(string $method, string $routeIdentifier, string $query, array $body = []): ResponseInterface
     {
-        $request = new ServerRequest(self::BASE . 'setup/mfa' . ($query === '' ? '' : '?' . $query), $method, 'php://input', [], ['REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'typo3-testing.local', 'REQUEST_URI' => '/typo3/setup/mfa?' . $query]);
+        $request = new ServerRequest(
+            self::BASE . 'setup/mfa' . ($query === '' ? '' : '?' . $query),
+            $method,
+            'php://input',
+            [],
+            [
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_HOST'   => 'typo3-testing.local',
+                'REQUEST_URI' => '/typo3/setup/mfa?' . $query,
+            ],
+        );
         parse_str($query, $queryParams);
         $request = $request
             ->withQueryParams($queryParams)
             ->withParsedBody($method === 'POST' ? $body : null)
-            ->withAttribute('route', (new Route('/' . $routeIdentifier, []))->setOption('_identifier', $routeIdentifier))
+            ->withAttribute(
+                'route',
+                (new Route('/' . $routeIdentifier, []))->setOption('_identifier', $routeIdentifier),
+            )
             ->withAttribute('normalizedParams', NormalizedParams::createFromRequest($request));
         $middleware = $this->get(MfaSetupEmailConfirmation::class);
 
-        return $middleware->process($request, new class($this) implements RequestHandlerInterface {
-            public function __construct(private readonly MfaSetupEmailConfirmationTest $test) {}
+        return $middleware->process(
+            $request,
+            new class ($this) implements RequestHandlerInterface {
+                public function __construct(private readonly MfaSetupEmailConfirmationTest $test) {}
 
-            public function handle(ServerRequestInterface $request): ResponseInterface
-            {
-                $this->test->coreReached();
+                public function handle(ServerRequestInterface $request): ResponseInterface
+                {
+                    $this->test->coreReached();
 
-                return new HtmlResponse('core');
-            }
-        });
+                    return new HtmlResponse('core');
+                }
+            },
+        );
     }
 
     public function coreReached(): void
@@ -452,13 +507,19 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
      */
     private function verifyBody(string $code): array
     {
-        return ['nr_passkeys_be_email_step' => 'verify', 'nr_passkeys_be_email_nonce' => $this->nonce(), 'nr_passkeys_be_email_code' => $code];
+        return [
+            'nr_passkeys_be_email_step'  => 'verify',
+            'nr_passkeys_be_email_nonce' => $this->nonce(),
+            'nr_passkeys_be_email_code'  => $code,
+        ];
     }
 
     /** The nonce the page of the session carries in its forms. */
     private function nonce(): string
     {
-        $page = (string) $this->handle('GET', 'setup_mfa', 'identifier=totp')->getBody();
+        $page = (string) $this
+            ->handle('GET', 'setup_mfa', 'identifier=totp')
+            ->getBody();
         self::assertSame(1, preg_match('/name="nr_passkeys_be_email_nonce" value="([0-9a-f]+)"/', $page, $match), $page);
 
         return $match[1];
@@ -467,16 +528,25 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     /**
      * @param array<string, string> $extraBody
      */
-    private function sendCodeThroughThePage(string $route = 'setup_mfa', string $query = 'identifier=totp', array $extraBody = []): void
-    {
+    private function sendCodeThroughThePage(
+        string $route = 'setup_mfa',
+        string $query = 'identifier=totp',
+        array $extraBody = [],
+    ): void {
         $response = $this->handle('POST', $route, $query, $this->sendBody() + $extraBody);
         self::assertSame(200, $response->getStatusCode());
-        self::assertStringContainsString('name="nr_passkeys_be_email_step" value="verify"', (string) $response->getBody());
+        self::assertStringContainsString(
+            'name="nr_passkeys_be_email_step" value="verify"',
+            (string) $response->getBody(),
+        );
     }
 
     private function mailedCode(): string
     {
-        self::assertGreaterThan(0, preg_match_all('/ is (\d{6})\. It is valid/', quoted_printable_decode($this->mailbox()), $matches));
+        self::assertGreaterThan(
+            0,
+            preg_match_all('/ is (\d{6})\. It is valid/', quoted_printable_decode($this->mailbox()), $matches),
+        );
 
         return $matches[1][array_key_last($matches[1])];
     }
@@ -484,7 +554,14 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     /** The number of live rate limit counters. */
     private function rateLimitCounters(): int
     {
-        return (int) $this->getConnectionPool()->getConnectionForTable('tx_nrpasskeysbe_rate_limit')->count('*', 'tx_nrpasskeysbe_rate_limit', []);
+        return $this
+            ->getConnectionPool()
+            ->getConnectionForTable('tx_nrpasskeysbe_rate_limit')
+            ->count(
+                '*',
+                'tx_nrpasskeysbe_rate_limit',
+                [],
+            );
     }
 
     private function mailbox(): string
@@ -498,6 +575,13 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
 
     private function setEmail(int $uid, string $address): void
     {
-        $this->getConnectionPool()->getConnectionForTable('be_users')->update('be_users', ['email' => $address], ['uid' => $uid]);
+        $this
+            ->getConnectionPool()
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                ['email' => $address],
+                ['uid' => $uid],
+            );
     }
 }

@@ -50,21 +50,32 @@ final class MfaSetupEmailConfirmationOffTest extends FunctionalTestCase
         $this->setUpBackendUser(1);
         $reached = [];
 
-        foreach ([['setup_mfa', 'POST', 'action=activate'], ['mfa', 'GET', 'action=setup&identifier=totp'], ['ajax_passkeys_manage_registration_options', 'POST', '']] as [$route, $method, $query]) {
-            $request = (new ServerRequest('https://typo3-testing.local/typo3/x?' . $query, $method))
-                ->withAttribute('route', (new Route('/' . $route, []))->setOption('_identifier', $route));
-            $this->get(MfaSetupEmailConfirmation::class)->process($request, new class($reached) implements RequestHandlerInterface {
-                /** @param list<string> $reached */
-                public function __construct(private array &$reached) {}
+        foreach ([
+            ['setup_mfa', 'POST', 'action=activate'],
+            ['mfa', 'GET', 'action=setup&identifier=totp'],
+            ['ajax_passkeys_manage_registration_options', 'POST', ''],
+        ] as [$route, $method, $query]) {
+            $request = (new ServerRequest('https://typo3-testing.local/typo3/x?' . $query, $method))->withAttribute(
+                'route',
+                (new Route('/' . $route, []))->setOption('_identifier', $route),
+            );
+            $this
+                ->get(MfaSetupEmailConfirmation::class)
+                ->process(
+                    $request,
+                    new class ($reached) implements RequestHandlerInterface {
+                        /** @param list<string> $reached */
+                        public function __construct(private array &$reached) {}
 
-                public function handle(ServerRequestInterface $request): ResponseInterface
-                {
-                    $route = $request->getAttribute('route');
-                    $this->reached[] = $route instanceof Route ? (string) $route->getOption('_identifier') : '';
+                        public function handle(ServerRequestInterface $request): ResponseInterface
+                        {
+                            $route           = $request->getAttribute('route');
+                            $this->reached[] = $route instanceof Route ? (string) $route->getOption('_identifier') : '';
 
-                    return new HtmlResponse('core');
-                }
-            });
+                            return new HtmlResponse('core');
+                        }
+                    },
+                );
         }
 
         self::assertSame(['setup_mfa', 'mfa', 'ajax_passkeys_manage_registration_options'], $reached);

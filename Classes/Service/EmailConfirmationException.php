@@ -18,10 +18,8 @@ use RuntimeException;
  */
 final class EmailConfirmationException extends RuntimeException
 {
-    public function __construct(
-        public readonly EmailConfirmationFailure $failure,
-        public readonly int $waitSeconds = 0,
-    ) {
+    public function __construct(public readonly EmailConfirmationFailure $failure, public readonly int $waitSeconds = 0)
+    {
         parent::__construct('Email confirmation failed: ' . $failure->value, 1700000070);
     }
 }
