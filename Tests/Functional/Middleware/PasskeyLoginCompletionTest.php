@@ -389,6 +389,103 @@ final class PasskeyLoginCompletionTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function providerOutsideTheGroupPermissionIsNotCountedAsSecondFactor(): void
+    {
+        $this->storeMfa(['totp' => ['active' => true, 'secret' => 'test-fixture-only', 'attempts' => 0]]);
+        $this->makeEditor(groupProviders: 'recovery-codes');
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertNull($this->storedSessionData($user, 'mfa'));
+        $this->assertRedirectsTo('auth_mfa', $this->nextRequest($user));
+        self::assertSame([], $this->logger->records);
+    }
+
+    #[Test]
+    public function providerInTheGroupPermissionIsCountedAsSecondFactor(): void
+    {
+        $this->storeMfa(['totp' => ['active' => true, 'secret' => 'test-fixture-only', 'attempts' => 0]]);
+        $this->makeEditor(groupProviders: 'totp');
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertTrue($this->storedSessionData($user, 'mfa'));
+        self::assertSame(200, $this
+            ->nextRequest($user)
+            ->getStatusCode());
+    }
+
+    #[Test]
+    public function providerDisabledByTheUserTsConfigIsNotCountedForAnAdministrator(): void
+    {
+        $this->activateTotp();
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                ['TSconfig' => 'auth.mfa.disableProviders = totp'],
+                ['uid' => self::USER_UID],
+            );
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertNull($this->storedSessionData($user, 'mfa'));
+        $this->assertRedirectsTo('auth_mfa', $this->nextRequest($user));
+        self::assertSame([], $this->logger->records);
+    }
+
+    #[Test]
+    public function providerDisabledByTheGroupTsConfigIsNotCountedAsSecondFactor(): void
+    {
+        $this->activateTotp();
+        $this->makeEditor(groupProviders: 'totp', groupTsConfig: 'auth.mfa.disableProviders = totp');
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertNull($this->storedSessionData($user, 'mfa'));
+        self::assertSame([], $this->logger->records);
+    }
+
+    #[Test]
+    public function oneOfferedProviderAmongNotOfferedOnesIsEnough(): void
+    {
+        $this->storeMfa(
+            [
+                'totp'           => ['active' => true, 'secret' => 'test-fixture-only', 'attempts' => 0],
+                'recovery-codes' => ['active' => true, 'codes' => ['test-fixture-only'], 'attempts' => 0],
+            ],
+        );
+        $this->makeEditor(groupProviders: 'totp');
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertTrue($this->storedSessionData($user, 'mfa'));
+    }
+
+    #[Test]
+    public function lockedProviderTheUserIsNotOfferedDoesNotBlockTheCredit(): void
+    {
+        $this->storeMfa(
+            [
+                'totp'           => ['active' => true, 'secret' => 'test-fixture-only', 'attempts' => 0],
+                'recovery-codes' => ['active' => true, 'codes' => ['test-fixture-only'], 'attempts' => 3],
+            ],
+        );
+        $this->makeEditor(groupProviders: 'totp');
+        $this->stubPasskeyServices(skipMfa: true, userVerified: true);
+
+        $user = $this->login($this->assertionUident());
+
+        self::assertTrue($this->storedSessionData($user, 'mfa'));
+    }
+
+    #[Test]
     public function loginThroughAnAjaxRouteGetsNoMfaCredit(): void
     {
         $this->activateTotp();
@@ -815,6 +912,50 @@ final class PasskeyLoginCompletionTest extends FunctionalTestCase
                     ),
                 ],
                 ['uid' => self::USER_UID],
+            );
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $providers
+     */
+    private function storeMfa(array $providers): void
+    {
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                ['mfa' => json_encode($providers, JSON_THROW_ON_ERROR)],
+                ['uid' => self::USER_UID],
+            );
+    }
+
+    /**
+     * The user as a non-administrator of group 1, which limits the MFA
+     * providers to the given list and may carry TSconfig of its own.
+     */
+    private function makeEditor(string $groupProviders, string $groupTsConfig = ''): void
+    {
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_users')
+            ->update(
+                'be_users',
+                ['admin' => 0, 'usergroup' => '1'],
+                ['uid' => self::USER_UID],
+            );
+        $this
+            ->get(ConnectionPool::class)
+            ->getConnectionForTable('be_groups')
+            ->insert(
+                'be_groups',
+                [
+                    'uid'           => 1,
+                    'pid'           => 0,
+                    'title'         => 'Editors',
+                    'mfa_providers' => $groupProviders,
+                    'TSconfig'      => $groupTsConfig,
+                ],
             );
     }
 

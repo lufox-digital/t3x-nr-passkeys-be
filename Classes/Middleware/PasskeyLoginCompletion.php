@@ -19,8 +19,11 @@ use TYPO3\CMS\Backend\Routing\Route;
 use TYPO3\CMS\Backend\Routing\RouteRedirect;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderManifestInterface;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_keys;
 use function in_array;
 use function is_array;
 use function is_numeric;
@@ -40,7 +43,9 @@ use const PHP_URL_PATH;
  *
  * - always the passkey marker read by the setup interstitial;
  * - the "mfa" key only under the conditions of mayCreditMfa(): a verified
- *   passkey of a user who already has an active, unlocked MFA provider. A
+ *   passkey of a user who already has an active, unlocked MFA provider that
+ *   the core offers the user (field mfa_providers, TSconfig
+ *   auth.mfa.disableProviders). A
  *   passkey stands in for the second factor the user has set up; it never
  *   replaces setting one up. With BE.requireMfa a user without a provider is
  *   therefore still sent to the MFA setup, so the password fallback of that
@@ -121,10 +126,13 @@ final readonly class PasskeyLoginCompletion implements MiddlewareInterface
      * otherwise ask for it interactively:
      *
      * - the passkey service credited MFA (user verification, setting enabled);
-     * - the user has an active MFA provider: a passkey never replaces setting
-     *   one up, so requireMfa still sends users without a provider to the setup;
-     * - no provider is locked: a provider locked after failed attempts keeps the
-     *   account blocked until an administrator unlocks it;
+     * - the user has an active MFA provider the core offers the user, which
+     *   needs the provider in the groups' mfa_providers (admins pass) and not
+     *   in auth.mfa.disableProviders, as in AbstractMfaController: a passkey
+     *   never replaces setting one up, so requireMfa still sends users without
+     *   a provider to the setup;
+     * - no offered provider is locked: a provider locked after failed attempts
+     *   keeps the account blocked until an administrator unlocks it;
      * - not an AJAX route: a login there keeps the core behaviour. With
      *   requireMfa the core answers a bare 401 without a session cookie;
      *   without it the next request asks for the second factor.
@@ -140,7 +148,35 @@ final readonly class PasskeyLoginCompletion implements MiddlewareInterface
             return false;
         }
 
-        return $this->mfaProviderRegistry->hasActiveProviders($user) && !$this->mfaProviderRegistry->hasLockedProviders($user);
+        return $this->offeredIdentifiers($this->mfaProviderRegistry->getActiveProviders($user), $user) !== [] && $this->offeredIdentifiers($this->mfaProviderRegistry->getLockedProviders($user), $user) === [];
+    }
+
+    /**
+     * The identifiers of the providers the core offers the user: the check
+     * AbstractMfaController::initializeMfaConfiguration() applies to the
+     * registered providers.
+     *
+     * @param array<array-key, MfaProviderManifestInterface> $providers
+     *
+     * @return list<string>
+     */
+    private function offeredIdentifiers(array $providers, BackendUserAuthentication $user): array
+    {
+        $tsConfig = $user->getTSConfig();
+        $auth     = is_array($tsConfig['auth.'] ?? null) ? $tsConfig['auth.'] : [];
+        $mfa      = is_array($auth['mfa.'] ?? null) ? $auth['mfa.'] : [];
+        $disabled = is_string($mfa['disableProviders'] ?? null) ? $mfa['disableProviders'] : '';
+        $offered  = [];
+
+        foreach (array_keys($providers) as $key) {
+            $identifier = (string) $key;
+
+            if ($user->check('mfa_providers', $identifier) && !GeneralUtility::inList($disabled, $identifier)) {
+                $offered[] = $identifier;
+            }
+        }
+
+        return $offered;
     }
 
     private function sessionBelongsTo(BackendUserAuthentication $user, int $uid): bool
