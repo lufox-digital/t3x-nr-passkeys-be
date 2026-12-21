@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Netresearch\NrPasskeysBe\Middleware;
 
 use Netresearch\NrPasskeysBe\Domain\Dto\EmailConfirmationPageState;
+use Netresearch\NrPasskeysBe\Domain\Enum\EmailConfirmationFailure;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationException;
 use Netresearch\NrPasskeysBe\Service\EmailConfirmationService;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
@@ -159,7 +160,8 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
                 nonce: $this->confirmation->nonce($user),
                 codePending: $this->confirmation->hasPendingCode($user),
                 sent: $sent,
-                failure: $failure instanceof EmailConfirmationException ? $failure->failure : null,
+                failure: $failure instanceof EmailConfirmationException ? $failure->failure : EmailConfirmationFailure::NoCode,
+                failed: $failure instanceof EmailConfirmationException,
                 waitSeconds: $failure instanceof EmailConfirmationException ? $failure->waitSeconds : 0,
                 cancelUrl: $route === 'mfa' ? (string) $this->uriBuilder->buildUriFromRoute('mfa', ['action' => 'overview']) : (string) $this->uriBuilder->buildUriFromRoute('setup_mfa', ['action' => 'cancel']),
                 cancelLabel: $route === 'mfa' ? $this->translate('emailConfirmation.cancel.module', 'Back to the overview') : $this->translate('emailConfirmation.cancel.setup', 'Cancel and sign out'),

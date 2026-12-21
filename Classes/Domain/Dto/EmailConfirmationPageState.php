@@ -16,13 +16,23 @@ use Netresearch\NrPasskeysBe\Domain\Enum\EmailConfirmationFailure;
  */
 final readonly class EmailConfirmationPageState
 {
+    /** The reason the last entry or request was refused; null when nothing was refused. */
+    public ?EmailConfirmationFailure $failure;
+
+    /**
+     * @param EmailConfirmationFailure $failure Read only when $failed is true
+     * @param bool                     $failed  Whether the last entry or request was refused
+     */
     public function __construct(
         public string $nonce,
         public bool $codePending,
         public bool $sent,
-        public ?EmailConfirmationFailure $failure,
+        EmailConfirmationFailure $failure,
+        bool $failed,
         public int $waitSeconds,
         public string $cancelUrl,
         public string $cancelLabel,
-    ) {}
+    ) {
+        $this->failure = $failed ? $failure : null;
+    }
 }
