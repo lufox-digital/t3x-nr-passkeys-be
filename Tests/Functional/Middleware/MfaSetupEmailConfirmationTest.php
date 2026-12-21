@@ -209,7 +209,7 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function aConfirmedUnlockLeadsBackToTheEditFormOfTheProvider(): void
+    public function aConfirmedUnlockLeadsBackToTheUnlockOfTheProvider(): void
     {
         $this->sendCodeThroughThePage('mfa', 'action=unlock&identifier=recovery-codes');
         $nonce    = $this->nonce();
@@ -225,8 +225,9 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         );
 
         self::assertSame(303, $response->getStatusCode());
-        self::assertStringContainsString('action=edit', $response->getHeaderLine('Location'));
-        self::assertStringContainsString('identifier=recovery-codes', $response->getHeaderLine('Location'));
+        parse_str((string) parse_url($response->getHeaderLine('Location'), PHP_URL_QUERY), $location);
+        self::assertSame('unlock', $location['action'] ?? null);
+        self::assertSame('recovery-codes', $location['identifier'] ?? null);
     }
 
     #[Test]

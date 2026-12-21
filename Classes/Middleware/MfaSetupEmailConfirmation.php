@@ -228,7 +228,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
      */
     private function setupUrl(ServerRequestInterface $request, string $route, string $provider, string $action): string
     {
-        $parameters = $route === 'mfa' ? ['action' => $action === 'save' || $action === 'unlock' ? 'edit' : 'setup'] : [];
+        $parameters = $route === 'mfa' ? ['action' => $action === 'save' ? 'edit' : ($action === 'unlock' ? 'unlock' : 'setup')] : [];
 
         if (preg_match(EmailConfirmationPageState::PROVIDER_PATTERN, $provider) === 1) {
             $parameters['identifier'] = $provider;
