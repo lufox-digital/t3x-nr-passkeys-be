@@ -1,0 +1,1 @@
+- The MFA view reports users whose active MFA providers the Core does not offer them (missing from the `mfa_providers` of their groups, or disabled by TSconfig `auth.mfa.disableProviders`) as an error: these users cannot complete the MFA step. It names each provider that is not offered with its reason and what resolves it.
