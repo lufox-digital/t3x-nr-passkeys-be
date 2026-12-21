@@ -39,4 +39,12 @@ INSERT INTO be_groups (title, mfa_providers, TSconfig, passkey_enforcement)
 VALUES ('E2E MFA recommended', 'totp,passkey', 'auth.mfa.required = 1', 'required');
 INSERT INTO be_users (username, password, usergroup)
 VALUES ('e2e_mfa_recommended', '!', LAST_INSERT_ID());
+-- Email confirmation of the MFA setup (Tests/E2E/email-confirmation.spec.ts):
+-- two admins who must set up MFA, one with an email address and one without.
+INSERT INTO be_users (username, password, admin, TSconfig, email)
+SELECT 'e2e_email_confirmation', password, 1, 'auth.mfa.required = 1', 'e2e-confirmation@example.test'
+FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
+INSERT INTO be_users (username, password, admin, TSconfig, email)
+SELECT 'e2e_email_confirmation_none', password, 1, 'auth.mfa.required = 1', ''
+FROM be_users WHERE username = 'admin' AND deleted = 0 LIMIT 1;
 COMMIT;
