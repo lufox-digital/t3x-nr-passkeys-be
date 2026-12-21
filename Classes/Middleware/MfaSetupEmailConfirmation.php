@@ -88,45 +88,56 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        if (!$this->confirmation->isRequired()) {
+        $user  = $this->confirmation->isRequired() ? $this->actingUser() : null;
+        $route = $this->routeIdentifier($request);
+
+        if (!$user instanceof BackendUserAuthentication || $route === null) {
             return $handler->handle($request);
         }
 
+        $isRegistration = in_array($route, self::REGISTRATION_ROUTES, true);
+        $gate           = $isRegistration ? null : $this->gate($request, $route);
+
+        if ($gate === null && !$isRegistration || $this->confirmation->isConfirmed($user)) {
+            return $handler->handle($request);
+        }
+
+        return $gate === null ? $this->registrationRefused() : $this->confirm($request, $user, $route, $gate);
+    }
+
+    /**
+     * The backend user whose requests are held back; null for a request without
+     * a signed-in user and for a switch-user session, which acts as an
+     * administrator on behalf of the account.
+     */
+    private function actingUser(): ?BackendUserAuthentication
+    {
         $user = $GLOBALS['BE_USER'] ?? null;
 
-        // A switch-user session acts as an administrator on behalf of the account.
-        if (!$user instanceof BackendUserAuthentication || !is_array($user->user) || !is_numeric($user->user['uid'] ?? null) || (int) $user->user['uid'] === 0 || $user->getOriginalUserIdWhenInSwitchUserMode() !== null) {
-            return $handler->handle($request);
+        if (!$user instanceof BackendUserAuthentication || !is_array($user->user) || !is_numeric($user->user['uid'] ?? null) || (int) $user->user['uid'] === 0) {
+            return null;
         }
 
+        return $user->getOriginalUserIdWhenInSwitchUserMode() === null ? $user : null;
+    }
+
+    private function routeIdentifier(ServerRequestInterface $request): ?string
+    {
         $route      = $request->getAttribute('route');
         $identifier = $route instanceof Route ? $route->getOption('_identifier') : null;
 
-        if (!is_string($identifier)) {
-            return $handler->handle($request);
-        }
+        return is_string($identifier) ? $identifier : null;
+    }
 
-        if (in_array($identifier, self::REGISTRATION_ROUTES, true)) {
-            if ($this->confirmation->isConfirmed($user)) {
-                return $handler->handle($request);
-            }
-
-            return new JsonResponse(
-                [
-                    'error'                     => $this->translate('emailConfirmation.error.required', 'Confirm your email address first.'),
-                    'emailConfirmationRequired' => true,
-                ],
-                403,
-            );
-        }
-
-        $gate = $this->gate($request, $identifier);
-
-        if ($gate === null || $this->confirmation->isConfirmed($user)) {
-            return $handler->handle($request);
-        }
-
-        return $this->confirm($request, $user, $identifier, $gate);
+    private function registrationRefused(): ResponseInterface
+    {
+        return new JsonResponse(
+            [
+                'error'                     => $this->translate('emailConfirmation.error.required', 'Confirm your email address first.'),
+                'emailConfirmationRequired' => true,
+            ],
+            403,
+        );
     }
 
     /**
@@ -146,41 +157,65 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
             return new RedirectResponse($this->setupUrl($request, $route, $gate['provider'], $gate['action']), 303);
         }
 
-        $failure = null;
-        $sent    = false;
+        $outcome = ['sent' => false, 'failure' => null, 'verified' => false];
 
         if ($step !== '' && !$this->confirmation->isNonce($user, self::text($body[self::NONCE_FIELD] ?? null))) {
             $this->logger->warning('Email confirmation form without a valid nonce', ['route' => $route]);
-        } elseif ($step === 'send') {
-            try {
-                $this->confirmation->sendCode($user);
-                $sent = true;
-            } catch (EmailConfirmationException $error) {
-                $failure = $error;
-            }
-        } elseif ($step === 'verify') {
-            try {
-                $this->confirmation->verifyCode($user, self::text($body[self::CODE_FIELD] ?? null));
-
-                return new RedirectResponse($this->setupUrl($request, $route, $gate['provider'], $gate['action']), 303);
-            } catch (EmailConfirmationException $error) {
-                $failure = $error;
-            }
+        } elseif ($step === 'send' || $step === 'verify') {
+            $outcome = $this->attempt($user, $step, self::text($body[self::CODE_FIELD] ?? null));
         }
 
-        return $this->page->render(
-            $user,
-            new EmailConfirmationPageState(
-                nonce: $this->confirmation->nonce($user),
-                codePending: $this->confirmation->hasPendingCode($user),
-                sent: $sent,
-                failure: $failure instanceof EmailConfirmationException ? $failure->failure : EmailConfirmationFailure::NoCode,
-                failed: $failure instanceof EmailConfirmationException,
-                waitSeconds: $failure instanceof EmailConfirmationException ? $failure->waitSeconds : 0,
-                cancelUrl: $route === 'mfa' ? (string) $this->uriBuilder->buildUriFromRoute('mfa', ['action' => 'overview']) : (string) $this->uriBuilder->buildUriFromRoute('setup_mfa', ['action' => 'cancel']),
-                cancelLabel: $route === 'mfa' ? $this->translate('emailConfirmation.cancel.module', 'Back to the overview') : $this->translate('emailConfirmation.cancel.setup', 'Cancel and sign out'),
-                provider: $gate['provider'],
-            ),
+        if ($outcome['verified']) {
+            return new RedirectResponse($this->setupUrl($request, $route, $gate['provider'], $gate['action']), 303);
+        }
+
+        return $this->page->render($user, $this->pageState($user, $route, $gate['provider'], $outcome));
+    }
+
+    /**
+     * Sends a code or checks the entered one.
+     *
+     * @return array{sent: bool, failure: EmailConfirmationException|null, verified: bool}
+     */
+    private function attempt(BackendUserAuthentication $user, string $step, string $code): array
+    {
+        try {
+            if ($step === 'send') {
+                $this->confirmation->sendCode($user);
+
+                return ['sent' => true, 'failure' => null, 'verified' => false];
+            }
+
+            $this->confirmation->verifyCode($user, $code);
+
+            return ['sent' => false, 'failure' => null, 'verified' => true];
+        } catch (EmailConfirmationException $error) {
+            return ['sent' => false, 'failure' => $error, 'verified' => false];
+        }
+    }
+
+    /**
+     * @param array{sent: bool, failure: EmailConfirmationException|null, verified: bool} $outcome
+     */
+    private function pageState(
+        BackendUserAuthentication $user,
+        string $route,
+        string $provider,
+        array $outcome,
+    ): EmailConfirmationPageState {
+        $failure  = $outcome['failure'];
+        $isModule = $route === 'mfa';
+
+        return new EmailConfirmationPageState(
+            nonce: $this->confirmation->nonce($user),
+            codePending: $this->confirmation->hasPendingCode($user),
+            sent: $outcome['sent'],
+            failure: $failure instanceof EmailConfirmationException ? $failure->failure : EmailConfirmationFailure::NoCode,
+            failed: $failure instanceof EmailConfirmationException,
+            waitSeconds: $failure instanceof EmailConfirmationException ? $failure->waitSeconds : 0,
+            cancelUrl: $isModule ? (string) $this->uriBuilder->buildUriFromRoute('mfa', ['action' => 'overview']) : (string) $this->uriBuilder->buildUriFromRoute('setup_mfa', ['action' => 'cancel']),
+            cancelLabel: $isModule ? $this->translate('emailConfirmation.cancel.module', 'Back to the overview') : $this->translate('emailConfirmation.cancel.setup', 'Cancel and sign out'),
+            provider: $provider,
         );
     }
 
@@ -192,19 +227,63 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
      */
     private function gate(ServerRequestInterface $request, string $route): ?array
     {
+        $read = $this->readAction($request, $route);
+
+        if ($read === null) {
+            return null;
+        }
+
+        ['action' => $action, 'provider' => $provider] = $read;
+
+        if ($action === 'activate' || $this->addsCredential($request, $route, $action, $provider) || $action === 'setup' && $provider !== '') {
+            return $read;
+        }
+
+        return null;
+    }
+
+    /**
+     * The action and the identifier the core route reads from the request; null
+     * for a route that is not the setup or the MFA module.
+     *
+     * @return array{action: string, provider: string}|null
+     */
+    private function readAction(ServerRequestInterface $request, string $route): ?array
+    {
         $query = $request->getQueryParams();
         $body  = $request->getParsedBody();
         $body  = is_array($body) ? $body : [];
 
         if ($route === 'setup_mfa') {
-            $action   = self::text($query['action'] ?? null) ?: 'setup';
-            $provider = self::text($action === 'activate' ? $body['identifier'] ?? null : $query['identifier'] ?? null);
-        } elseif ($route === 'mfa') {
-            $action   = self::text($query['action'] ?? $body['action'] ?? null) ?: 'overview';
-            $provider = self::text($query['identifier'] ?? $body['identifier'] ?? null);
-        } else {
-            return null;
+            $action = self::text($query['action'] ?? null) ?: 'setup';
+
+            return [
+                'action'   => $action,
+                'provider' => self::text($action === 'activate' ? $body['identifier'] ?? null : $query['identifier'] ?? null),
+            ];
         }
+
+        if ($route === 'mfa') {
+            return [
+                'action'   => self::text($query['action'] ?? $body['action'] ?? null) ?: 'overview',
+                'provider' => self::text($query['identifier'] ?? $body['identifier'] ?? null),
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether the action of the MFA module creates a credential.
+     */
+    private function addsCredential(
+        ServerRequestInterface $request,
+        string $route,
+        string $action,
+        string $provider,
+    ): bool {
+        $body = $request->getParsedBody();
+        $body = is_array($body) ? $body : [];
 
         // The recovery codes provider replaces its codes on "save" with
         // regenerateCodes, which creates new ways to pass the second factor
@@ -212,13 +291,8 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
         // The forms of the confirmation page post to the same URL without it.
         $regeneratesCodes = (bool) ($body['regenerateCodes'] ?? false) || self::text($body[self::STEP_FIELD] ?? null) !== '';
         $saveCreatesNone  = in_array($provider, self::SAVE_WITHOUT_CREDENTIAL, true) || $provider === 'recovery-codes' && !$regeneratesCodes;
-        $addsCredential   = $route === 'mfa' && ($action === 'unlock' || $action === 'save' && !$saveCreatesNone);
 
-        if ($action === 'activate' || $addsCredential || $action === 'setup' && $provider !== '') {
-            return ['action' => $action, 'provider' => $provider];
-        }
-
-        return null;
+        return $route === 'mfa' && ($action === 'unlock' || $action === 'save' && !$saveCreatesNone);
     }
 
     /**
@@ -228,7 +302,13 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
      */
     private function setupUrl(ServerRequestInterface $request, string $route, string $provider, string $action): string
     {
-        $parameters = $route === 'mfa' ? ['action' => $action === 'save' ? 'edit' : ($action === 'unlock' ? 'unlock' : 'setup')] : [];
+        $parameters = $route === 'mfa' ? [
+            'action' => match ($action) {
+                'save'   => 'edit',
+                'unlock' => 'unlock',
+                default  => 'setup',
+            },
+        ] : [];
 
         if (preg_match(EmailConfirmationPageState::PROVIDER_PATTERN, $provider) === 1) {
             $parameters['identifier'] = $provider;
