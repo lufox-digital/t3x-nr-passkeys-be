@@ -253,6 +253,7 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
                 'passkeyLoginNeedsUserVerification' => '',
                 'runtimeOverride'                   => '',
                 'emailConfirmationWithoutAddress'   => '',
+                'activeProviderNotOffered'          => '',
             ],
             $urls,
         );
@@ -285,6 +286,47 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         );
         self::assertSame('Recommended: Time-based one-time password', $view['conflicts'][0]['users'][0]['note']);
         self::assertSame('Locked: Time-based one-time password', $view['conflicts'][1]['users'][0]['note']);
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedIsAnErrorAndNamesEachProviderWithItsReasons(): void
+    {
+        $user = self::user(
+            active: ['totp', 'passkey'],
+            groupMfaProviders: 'recovery-codes',
+            merged: new MfaTsConfig(['disableProviders' => 'passkey,recovery-codes']),
+        );
+        $finding = new MfaConflictFinding(
+            MfaConflict::ActiveProviderNotOffered,
+            [],
+            [new MfaAffectedUser($user, ['recovery-codes'], '')],
+        );
+
+        $conflict = $this->subject->build(self::diagnosis([$finding]))['conflicts'][0];
+
+        self::assertSame(ContextualFeedbackSeverity::ERROR->value, $conflict['state']);
+        self::assertSame('', $conflict['fixUrl']);
+        self::assertSame(
+            'Not offered: Time-based one-time password (not in the MFA providers of the user\'s groups), '
+            . 'Passkey (not in the MFA providers of the user\'s groups; disabled in auth.mfa.disableProviders)',
+            $conflict['users'][0]['note'],
+        );
+    }
+
+    #[Test]
+    public function activeProviderNotOfferedNamesOnlyTsConfigForAnAdministrator(): void
+    {
+        $admin = self::user(
+            active: ['totp'],
+            groupMfaProviders: '',
+            merged: new MfaTsConfig(['disableProviders' => 'totp']),
+            isAdmin: true,
+        );
+        $finding = new MfaConflictFinding(MfaConflict::ActiveProviderNotOffered, [], [new MfaAffectedUser($admin, [], '')]);
+
+        $note = $this->subject->build(self::diagnosis([$finding]))['conflicts'][0]['users'][0]['note'];
+
+        self::assertSame('Not offered: Time-based one-time password (disabled in auth.mfa.disableProviders)', $note);
     }
 
     #[Test]
@@ -526,15 +568,18 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
         ?EnforcementLevel $enforcement = EnforcementLevel::Required,
         array $groupUids = [],
         string $tsConfigIncludes = '',
+        string $groupMfaProviders = 'totp',
+        ?MfaTsConfig $merged = null,
+        bool $isAdmin = false,
     ): MfaUserFacts {
         return new MfaUserFacts(
             uid: 5,
             username: 'jane',
-            isAdmin: false,
+            isAdmin: $isAdmin,
             isSystemMaintainer: false,
             groupUids: $groupUids,
-            groupMfaProviders: 'totp',
-            mergedTsConfig: new MfaTsConfig(),
+            groupMfaProviders: $groupMfaProviders,
+            mergedTsConfig: $merged ?? new MfaTsConfig(),
             ownTsConfig: new MfaTsConfig(),
             activeProviders: $active,
             lockedProviders: $locked,

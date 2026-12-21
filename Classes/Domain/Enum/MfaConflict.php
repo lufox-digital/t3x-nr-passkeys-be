@@ -64,6 +64,14 @@ enum MfaConflict: string
      */
     case EmailConfirmationWithoutAddress = 'emailConfirmationWithoutAddress';
 
+    /**
+     * The user has active MFA providers, but the core offers the user none of
+     * them (not in the mfa_providers of the user's groups, or disabled by
+     * TSconfig auth.mfa.disableProviders). The MFA step asks for one of the
+     * active providers and the core refuses it, so the user cannot sign in.
+     */
+    case ActiveProviderNotOffered = 'activeProviderNotOffered';
+
     public function titleLabelKey(): string
     {
         return 'mfaDiagnosis.conflict.' . $this->value . '.title';

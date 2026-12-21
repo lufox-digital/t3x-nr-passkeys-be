@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace Netresearch\NrPasskeysBe\Domain\Dto;
 
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaConflict;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function array_diff;
 use function array_intersect;
 use function array_values;
 use function in_array;
@@ -51,6 +53,33 @@ final readonly class MfaAffectedUser
     public function hasOfferedActiveProvider(): bool
     {
         return array_intersect($this->user->activeProviders, $this->allowedProviders) !== [];
+    }
+
+    /**
+     * The active providers of the user that the core does not offer the user.
+     *
+     * @return list<string>
+     */
+    public function unofferedActiveProviders(): array
+    {
+        return array_values(array_diff($this->user->activeProviders, $this->allowedProviders));
+    }
+
+    /**
+     * Whether the groups of the user do not allow the provider
+     * (AbstractMfaController: check('mfa_providers') passes for administrators).
+     */
+    public function isMissingFromGroups(string $identifier): bool
+    {
+        return !$this->user->isAdmin && !GeneralUtility::inList($this->user->groupMfaProviders, $identifier);
+    }
+
+    /**
+     * Whether the TSconfig of the user disables the provider (auth.mfa.disableProviders).
+     */
+    public function isDisabledByTsConfig(string $identifier): bool
+    {
+        return $this->user->mergedTsConfig->disables($identifier);
     }
 
     /**
