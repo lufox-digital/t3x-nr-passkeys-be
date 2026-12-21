@@ -136,6 +136,38 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function withoutAnAuthenticatedUserTheAnswerIs401(): void
+    {
+        unset($GLOBALS['BE_USER']);
+
+        $response = $this->post(['step' => 'send']);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame(['error' => 'Not authenticated'], $this->json($response));
+        self::assertSame('', $this->mailbox());
+    }
+
+    #[Test]
+    public function inASwitchUserSessionNoCodeIsSent(): void
+    {
+        $user       = $this->createStub(BackendUserAuthentication::class);
+        $user->user = ['uid' => 1, 'username' => 'owner'];
+        $user
+            ->method('isAdmin')
+            ->willReturn(false);
+        $user
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn(99);
+        $GLOBALS['BE_USER'] = $user;
+
+        $response = $this->post(['step' => 'send']);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame(['error' => 'Email confirmation is not available.'], $this->json($response));
+        self::assertSame('', $this->mailbox());
+    }
+
+    #[Test]
     public function anUnknownStepIsABadRequest(): void
     {
         self::assertSame(400, $this
@@ -179,11 +211,18 @@ final class EmailConfirmationControllerTest extends FunctionalTestCase
         return $user;
     }
 
-    private function mailedCode(): string
+    private function mailbox(): string
     {
         rewind($this->mailbox);
         $mail = stream_get_contents($this->mailbox);
         self::assertIsString($mail);
+
+        return $mail;
+    }
+
+    private function mailedCode(): string
+    {
+        $mail = $this->mailbox();
         self::assertSame(1, preg_match('/ is (\d{6})\. It is valid/', quoted_printable_decode($mail), $match));
 
         return $match[1];

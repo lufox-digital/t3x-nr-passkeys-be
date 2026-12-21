@@ -30,6 +30,7 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 use function array_key_last;
 use function json_encode;
 use function parse_str;
+use function parse_url;
 use function preg_match;
 use function preg_match_all;
 use function quoted_printable_decode;
@@ -509,11 +510,114 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
             ->isConfirmed($this->user()));
     }
 
+    #[Test]
+    public function aSwitchUserSessionPassesUntouched(): void
+    {
+        $user       = $this->createStub(BackendUserAuthentication::class);
+        $user->user = ['uid' => self::USER_UID];
+        $user
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn(99);
+        $GLOBALS['BE_USER'] = $user;
+
+        $response = $this->handle('GET', 'setup_mfa', 'identifier=totp');
+
+        self::assertTrue($this->reachedCore);
+        self::assertSame('core', (string) $response->getBody());
+        self::assertSame('', $this->mailbox());
+    }
+
+    #[Test]
+    public function aRequestWithoutAnAuthenticatedUserPassesUntouched(): void
+    {
+        unset($GLOBALS['BE_USER']);
+
+        $response = $this->handle('GET', 'setup_mfa', 'identifier=totp');
+
+        self::assertTrue($this->reachedCore);
+        self::assertSame('core', (string) $response->getBody());
+
+        $anonymous          = $this->createStub(BackendUserAuthentication::class);
+        $anonymous->user    = ['uid' => 0];
+        $GLOBALS['BE_USER'] = $anonymous;
+        $this->reachedCore  = false;
+        $this->handle('GET', 'setup_mfa', 'identifier=totp');
+
+        self::assertTrue($this->reachedCore);
+    }
+
+    #[Test]
+    public function aRequestWithoutARouteIdentifierPassesUntouched(): void
+    {
+        $response = $this->handle('GET', 'setup_mfa', 'identifier=totp', [], false);
+
+        self::assertTrue($this->reachedCore);
+        self::assertSame('core', (string) $response->getBody());
+        self::assertSame('', $this->mailbox());
+    }
+
+    #[Test]
+    public function aForcedSetupKeepsTheRedirectTheCorePassesAlongButTheModuleDoesNot(): void
+    {
+        $query = 'action=activate&identifier=totp&redirect=%2Ftypo3%2Fmain&redirectParams=a%3D1';
+
+        $setup = $this->handle('POST', 'setup_mfa', $query, ['identifier' => 'passkey']);
+        parse_str((string) parse_url($setup->getHeaderLine('Location'), PHP_URL_QUERY), $setupQuery);
+
+        self::assertSame(303, $setup->getStatusCode());
+        self::assertSame('passkey', $setupQuery['identifier'] ?? null);
+        self::assertSame('/typo3/main', $setupQuery['redirect'] ?? null);
+        self::assertSame('a=1', $setupQuery['redirectParams'] ?? null);
+
+        $module = $this->handle('POST', 'mfa', $query, ['identifier' => 'passkey']);
+        parse_str((string) parse_url($module->getHeaderLine('Location'), PHP_URL_QUERY), $moduleQuery);
+
+        self::assertSame(303, $module->getStatusCode());
+        self::assertSame('totp', $moduleQuery['identifier'] ?? null);
+        self::assertArrayNotHasKey('redirect', $moduleQuery);
+        self::assertArrayNotHasKey('redirectParams', $moduleQuery);
+    }
+
+    #[Test]
+    public function anExpiredCodeIsRefusedAndTheCodeIsVoid(): void
+    {
+        $service = $this->get(EmailConfirmationService::class);
+        $user    = $this->user();
+        $this->sendCodeThroughThePage();
+        $code  = $this->mailedCode();
+        $state = $user->getSessionData(EmailConfirmationService::SESSION_KEY);
+        self::assertIsArray($state);
+        $user->setAndSaveSessionData(EmailConfirmationService::SESSION_KEY, [...$state, 'expires' => time() - 1]);
+
+        try {
+            $service->verifyCode($user, $code);
+            self::fail('An expired code was accepted.');
+        } catch (EmailConfirmationException $error) {
+            self::assertSame(EmailConfirmationFailure::CodeExpired, $error->failure);
+        }
+
+        self::assertFalse($service->hasPendingCode($user));
+        self::assertFalse($service->isConfirmed($user));
+
+        // The expired code is gone: entering it again asks for a new one.
+        try {
+            $service->verifyCode($user, $code);
+            self::fail('A voided code was accepted.');
+        } catch (EmailConfirmationException $error) {
+            self::assertSame(EmailConfirmationFailure::NoCode, $error->failure);
+        }
+    }
+
     /**
      * @param array<string, string> $body
      */
-    private function handle(string $method, string $routeIdentifier, string $query, array $body = []): ResponseInterface
-    {
+    private function handle(
+        string $method,
+        string $routeIdentifier,
+        string $query,
+        array $body = [],
+        bool $withRoute = true,
+    ): ResponseInterface {
         $request = new ServerRequest(
             self::BASE . 'setup/mfa' . ($query === '' ? '' : '?' . $query),
             $method,
@@ -530,10 +634,17 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
             ->withQueryParams($queryParams)
             ->withParsedBody($method === 'POST' ? $body : null)
             ->withAttribute(
+                'normalizedParams',
+                NormalizedParams::createFromRequest($request),
+            );
+
+        if ($withRoute) {
+            $request = $request->withAttribute(
                 'route',
                 (new Route('/' . $routeIdentifier, []))->setOption('_identifier', $routeIdentifier),
-            )
-            ->withAttribute('normalizedParams', NormalizedParams::createFromRequest($request));
+            );
+        }
+
         $middleware = $this->get(MfaSetupEmailConfirmation::class);
 
         return $middleware->process(
