@@ -178,6 +178,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
                 failed: $failure instanceof EmailConfirmationException,
                 waitSeconds: $failure instanceof EmailConfirmationException ? $failure->waitSeconds : 0,
                 cancelUrl: $route === 'mfa' ? (string) $this->uriBuilder->buildUriFromRoute('mfa', ['action' => 'overview']) : (string) $this->uriBuilder->buildUriFromRoute('setup_mfa', ['action' => 'cancel']),
+                provider: $gate['provider'],
                 cancelLabel: $route === 'mfa' ? $this->translate('emailConfirmation.cancel.module', 'Back to the overview') : $this->translate('emailConfirmation.cancel.setup', 'Cancel and sign out'),
             ),
         );
@@ -229,7 +230,7 @@ final readonly class MfaSetupEmailConfirmation implements MiddlewareInterface
     {
         $parameters = $route === 'mfa' ? ['action' => $action === 'save' || $action === 'unlock' ? 'edit' : 'setup'] : [];
 
-        if (preg_match('/^[A-Za-z0-9_.-]{1,64}$/', $provider) === 1) {
+        if (preg_match(EmailConfirmationPageState::PROVIDER_PATTERN, $provider) === 1) {
             $parameters['identifier'] = $provider;
         }
 

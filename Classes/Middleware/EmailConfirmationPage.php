@@ -68,7 +68,13 @@ final readonly class EmailConfirmationPage
         }
 
         $nonceField = '<input type="hidden" name="nr_passkeys_be_email_nonce" value="' . $e($nonce) . '">';
-        $sendLabel  = $e(
+
+        // The core edit form names the provider in the body only; the forms of this page post to the same URL.
+        if (preg_match(EmailConfirmationPageState::PROVIDER_PATTERN, $state->provider) === 1) {
+            $nonceField .= '<input type="hidden" name="identifier" value="' . $e($state->provider) . '">';
+        }
+
+        $sendLabel = $e(
             $this->translate(
                 $codePending ? 'emailConfirmation.button.resend' : 'emailConfirmation.button.send',
                 $codePending ? 'Send a new code' : 'Send code',

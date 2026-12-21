@@ -16,6 +16,9 @@ use Netresearch\NrPasskeysBe\Domain\Enum\EmailConfirmationFailure;
  */
 final readonly class EmailConfirmationPageState
 {
+    /** The identifiers of MFA providers that the forms of the page may carry. */
+    public const PROVIDER_PATTERN = '/^[A-Za-z0-9_.-]{1,64}$/';
+
     /** The reason the last entry or request was refused; null when nothing was refused. */
     public ?EmailConfirmationFailure $failure;
 
@@ -32,6 +35,7 @@ final readonly class EmailConfirmationPageState
         public int $waitSeconds,
         public string $cancelUrl,
         public string $cancelLabel,
+        public string $provider,
     ) {
         $this->failure = $failed ? $failure : null;
     }

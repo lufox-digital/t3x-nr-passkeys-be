@@ -28,6 +28,7 @@ use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 use function array_key_last;
+use function html_entity_decode;
 use function json_encode;
 use function parse_str;
 use function parse_url;
@@ -508,6 +509,69 @@ final class MfaSetupEmailConfirmationTest extends FunctionalTestCase
         self::assertFalse($this
             ->get(EmailConfirmationService::class)
             ->isConfirmed($this->user()));
+    }
+
+    #[Test]
+    public function theProviderOfASaveSurvivesTheConfirmationBecauseTheFormsCarryIt(): void
+    {
+        // The core edit form posts to mfa?action=save and names the provider in the body only.
+        $page = (string) $this
+            ->handle('POST', 'mfa', 'action=save', ['identifier' => 'recovery-codes', 'regenerateCodes' => '1'])
+            ->getBody();
+        self::assertFalse($this->reachedCore);
+
+        $send = $this->formFields($page, 'send');
+        self::assertSame('recovery-codes', $send['identifier'] ?? null);
+
+        $response = $this->handle('POST', 'mfa', 'action=save', $send);
+        self::assertFalse($this->reachedCore);
+        $verify = $this->formFields((string) $response->getBody(), 'verify');
+        self::assertSame('recovery-codes', $verify['identifier'] ?? null);
+
+        $response = $this->handle('POST', 'mfa', 'action=save', $verify + ['nr_passkeys_be_email_code' => $this->mailedCode()]);
+        parse_str((string) parse_url($response->getHeaderLine('Location'), PHP_URL_QUERY), $query);
+
+        self::assertSame(303, $response->getStatusCode());
+        self::assertSame('edit', $query['action'] ?? null);
+        self::assertSame('recovery-codes', $query['identifier'] ?? null);
+    }
+
+    #[Test]
+    public function aProviderThatIsNoIdentifierIsNotCarriedIntoTheForms(): void
+    {
+        $page = (string) $this
+            ->handle('POST', 'mfa', 'action=save', ['identifier' => '"><b>x', 'regenerateCodes' => '1'])
+            ->getBody();
+
+        self::assertStringContainsString('name="nr_passkeys_be_email_step" value="send"', $page);
+        self::assertStringNotContainsString('name="identifier"', $page);
+        self::assertStringNotContainsString('<b>x', $page);
+    }
+
+    /**
+     * The hidden fields of the form of a step on the confirmation page, as a browser posts them.
+     *
+     * @return array<string, string>
+     */
+    private function formFields(string $page, string $step): array
+    {
+        self::assertSame(
+            1,
+            preg_match(
+                '#<form method="post"><input type="hidden" name="nr_passkeys_be_email_step" value="' . $step . '">(.*?)</form>#s',
+                $page,
+                $form,
+            ),
+            $page,
+        );
+        preg_match_all('/<input type="hidden" name="([^"]+)" value="([^"]*)">/', $form[0], $inputs, PREG_SET_ORDER);
+        $fields = [];
+
+        foreach ($inputs as $input) {
+            $fields[html_entity_decode($input[1], ENT_QUOTES)] = html_entity_decode($input[2], ENT_QUOTES);
+        }
+
+        return $fields;
     }
 
     #[Test]

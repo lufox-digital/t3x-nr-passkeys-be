@@ -22,6 +22,9 @@ use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Localization\Locale;
 
+use function str_repeat;
+use function substr_count;
+
 #[CoversClass(EmailConfirmationPage::class)]
 #[CoversClass(EmailConfirmationPageState::class)]
 #[UsesClass(EmailConfirmationMessages::class)]
@@ -127,10 +130,42 @@ final class EmailConfirmationPageTest extends TestCase
     }
 
     #[Test]
+    public function bothFormsCarryTheProviderAsAHiddenFieldWhenItIsAnIdentifier(): void
+    {
+        $body = (string) $this->subject
+            ->render($this->user(), $this->state(codePending: true, provider: 'recovery-codes'))
+            ->getBody();
+
+        self::assertSame(2, substr_count($body, '<input type="hidden" name="identifier" value="recovery-codes">'));
+    }
+
+    #[Test]
+    public function aProviderThatIsNoIdentifierIsNotCarried(): void
+    {
+        foreach (['', '"><script>', str_repeat('a', 65), 'a b'] as $provider) {
+            $body = (string) $this->subject
+                ->render($this->user(), $this->state(codePending: true, provider: $provider))
+                ->getBody();
+
+            self::assertStringNotContainsString('name="identifier"', $body, $provider);
+        }
+    }
+
+    #[Test]
     public function theStateReadsTheFailureOnlyWhenOneWasRefused(): void
     {
-        $refused = new EmailConfirmationPageState('n', false, false, EmailConfirmationFailure::WrongCode, true, 0, '/', 'Back');
-        $none    = new EmailConfirmationPageState('n', false, false, EmailConfirmationFailure::WrongCode, false, 0, '/', 'Back');
+        $refused = new EmailConfirmationPageState('n', false, false, EmailConfirmationFailure::WrongCode, true, 0, '/', 'Back', '');
+        $none    = new EmailConfirmationPageState(
+            'n',
+            false,
+            false,
+            EmailConfirmationFailure::WrongCode,
+            false,
+            0,
+            '/',
+            'Back',
+            '',
+        );
 
         self::assertSame(EmailConfirmationFailure::WrongCode, $refused->failure);
         self::assertNull($none->failure);
@@ -201,6 +236,7 @@ final class EmailConfirmationPageTest extends TestCase
         int $waitSeconds = 0,
         string $cancelUrl = '/typo3/setup/mfa?action=cancel',
         string $cancelLabel = 'Cancel and sign out',
+        string $provider = '',
     ): EmailConfirmationPageState {
         return new EmailConfirmationPageState(
             $nonce,
@@ -211,6 +247,7 @@ final class EmailConfirmationPageTest extends TestCase
             $waitSeconds,
             $cancelUrl,
             $cancelLabel,
+            $provider,
         );
     }
 }
