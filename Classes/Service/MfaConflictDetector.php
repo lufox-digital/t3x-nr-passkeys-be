@@ -48,6 +48,9 @@ use function in_array;
  *   whenever the user has an active provider, required or not, and
  *   MfaController refuses a provider the user is not allowed to use. The
  *   detector checks this for the passkey only.
+ * - Locked provider: PasskeyLoginCompletion::mayCreditMfa() counts only the
+ *   providers the core offers the user, so a locked provider that is not
+ *   allowed is no conflict.
  *
  * A conflict that applies to users is reported only when at least one active
  * user is affected.
@@ -328,9 +331,11 @@ final readonly class MfaConflictDetector
         $affected = [];
 
         foreach ($users as $user) {
-            if ($user->lockedProviders !== []) {
-                $allowed    = $this->allowedProviders($user, $policy);
-                $affected[] = new MfaAffectedUser($user, $allowed, $this->recommendedProvider($user, $policy, $allowed) ?? '');
+            $allowed   = $this->allowedProviders($user, $policy);
+            $candidate = new MfaAffectedUser($user, $allowed, $this->recommendedProvider($user, $policy, $allowed) ?? '');
+
+            if ($candidate->offeredLockedProviders() !== []) {
+                $affected[] = $candidate;
             }
         }
 

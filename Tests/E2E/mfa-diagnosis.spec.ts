@@ -25,7 +25,9 @@ test.describe('MFA diagnosis', () => {
         await expect(notAllowed).toContainText('e2e_mfa_diagnosis');
         await expect(notAllowed).toContainText('E2E MFA diagnosis');
         await expect(notAllowed).toContainText('cannot sign in');
-        await expect(view.locator('[data-conflict="lockedProvider"]')).toContainText('e2e_mfa_diagnosis');
+        // The locked passkey provider is not offered to this user, so unlocking it would not help:
+        // the diagnosis lists it under "passkey not allowed" only.
+        await expect(view.locator('[data-conflict="lockedProvider"]', { hasText: 'e2e_mfa_diagnosis' })).toHaveCount(0);
         await expect(view.locator('[data-conflict="recommendedProviderNotPasskey"]')).toContainText('e2e_mfa_recommended');
 
         await expect(view.locator('#passkey-mfa-system-settings')).toContainText('BE/requireMfa');

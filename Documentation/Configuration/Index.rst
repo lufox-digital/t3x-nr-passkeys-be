@@ -206,7 +206,11 @@ Password login control
    -  A user with an active MFA provider who logs in with a verified
       passkey is not asked for the second factor, also on a fresh browser
       session. A provider locked after failed attempts keeps blocking the
-      account until an administrator unlocks it.
+      account until an administrator unlocks it. Only the providers the
+      Core offers the user count: a provider that is missing from the
+      group field :guilabel:`Allowed MFA providers` of a non-admin user,
+      or that TSconfig ``auth.mfa.disableProviders`` disables, is neither
+      an active nor, when locked, a blocking provider.
    -  A user without an active MFA provider is still sent to the MFA setup
       when ``requireMfa`` is enabled, even after a passkey login. There the
       user can choose "Passkey" and confirm the passkey. Once the setup is
