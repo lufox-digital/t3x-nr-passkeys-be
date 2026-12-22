@@ -201,7 +201,7 @@ final readonly class AttestationService
             publicKeyCose: $source->credentialPublicKey,
             signCount: $source->counter,
             userHandle: $source->userHandle,
-            aaguid: $source->aaguid->toString(),
+            aaguid: $source->aaguid->toRfc4122(),
             transports: json_encode($source->transports, JSON_THROW_ON_ERROR),
             discoverable: $discoverable,
             label: $label,
