@@ -130,17 +130,17 @@ Fixed
 Security
 --------
 
-- Usernames in log entries and rate-limiter keys are hashed with a keyed
+- Usernames in log entries and lockout keys are hashed with a keyed
   HMAC-SHA256 instead of a plain SHA-256, which a list of candidate
   usernames reverses. The key is derived from the TYPO3 encryption key for
   this purpose only; the log context key stays ``username_hash``. The
   Security chapter explains how to compute the hash of a username. The
-  rate-limit and lockout counters are keyed by the new hash, so existing
-  counters start from zero once after the upgrade; this ends an active
-  lockout and the per-IP and per-username failure counts. Log entries
-  written before the upgrade carry the old plain hash. IP addresses and user
-  uids in rate-limit log entries, and the rate-limit key in the lock-failure
-  entry, are keyed too.
+  lockout counters are keyed by the new hash, so they start from zero once
+  after the upgrade; this ends an active lockout and the failure counts per
+  username and per username and IP address. The request limits per endpoint
+  keep their keys and counts. Log entries written before the upgrade carry
+  the old plain hash. IP addresses and user uids in rate-limit log entries,
+  and the rate-limit key in the lock-failure entry, are keyed too.
 - The extension's log entries no longer contain plaintext usernames. The
   passkey login attempt, success and failure entries carry the keyed hash
   of the submitted username under ``username_hash``; the password-blocked
