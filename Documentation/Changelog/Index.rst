@@ -9,6 +9,149 @@
 Changelog
 =========
 
+1.2.0
+=====
+
+Upgrading from 1.1
+------------------
+
+- Apply the database schema before the first request reaches the new
+  version: ``vendor/bin/typo3 extension:setup``. The table
+  ``tx_nrpasskeysbe_credential`` gets the nullable column ``user_verified``.
+
+Added
+-----
+
+- MFA view in the Passkey Management module: shows the TYPO3 MFA settings
+  (``requireMfa``, ``recommendedMfaProvider``), the MFA providers and
+  TSconfig of each backend group, the extension settings
+  ``skipMfaOnPasskeyAuth``, ``disablePasswordLogin`` and
+  ``userVerification``, and where each value is set, including values
+  overridden at runtime. It reports the combinations that conflict with
+  passkeys, each with the affected users and where the value is set, linked
+  to the group or user record when a record sets it: the passkey not allowed
+  while MFA is required or while the MFA step asks for the passkey first (an
+  error when the user then cannot complete the MFA step), another provider
+  recommended while passkeys are enforced, a locked MFA provider, a passkey
+  login that does not count as second factor, and an overridden setting.
+  Users whose MFA data cannot be read and users whose group holds an invalid
+  passkey enforcement value are listed apart. The view only reads.
+- Fix with preview in the MFA view of the Passkey Management module: a
+  "Preview the fix" link at each conflict the fix resolves, and a form to
+  choose a goal. The goal "The passkey counts as second factor" sets
+  ``recommendedMfaProvider`` to ``passkey``, turns on
+  ``skipMfaOnPasskeyAuth`` and adds ``passkey`` to the MFA providers of the
+  backend groups that list providers; groups that list none are left
+  unchanged, and TSconfig that disables or does not recommend the passkey is
+  shown as a snippet, never edited. The goal "Passkey enforcement for a
+  group" sets the enforcement level and, for "Required", the grace period of
+  one group. The preview lists each change with its target, value now and
+  value after the fix; a second confirmation in sudo mode writes exactly
+  that set, and writes nothing and shows the new preview when a value
+  changed in between. Settings are written into ``settings.php`` for system
+  maintainers only, with the line for ``additional.php`` instead when a
+  value is overridden at runtime or ``settings.php`` is not writable; groups
+  are saved through the DataHandler by administrators. The result page lists
+  what was written and what was not, and why.
+- Option ``mfaSetupEmailConfirmation`` (off by default): a code sent to the
+  email address of the backend user must be entered before a second factor
+  is set up, in the MFA setup after login, in the MFA module for every
+  provider (regenerating and unlocking recovery codes included) and when a
+  passkey is registered in the user settings. A user without a valid address
+  cannot set up a factor. The MFA diagnosis shows the option and lists the
+  users who cannot finish the setup for want of an address: an error where
+  MFA is required for them, a warning otherwise. Whoever knows the password
+  can still change the address in the user settings first; see the `security
+  notes
+  <https://github.com/lufox-digital/t3x-nr-passkeys-be/blob/main/Documentation/Security/Index.rst>`__.
+- MFA provider "Passkey": the TYPO3 MFA setup page offers the passkey beside
+  TOTP, so a user who must set up a second factor can choose the passkey. A
+  user who has a passkey confirms it there, a user without one registers the
+  first passkey. The provider uses the passkeys of the passkey management
+  and keeps no list of its own. It counts only after the user chose it:
+  having a passkey alone asks for no second factor after a password login.
+  Setup and verification always require user verification (PIN or
+  biometric), and the provider locks after three failed attempts. Once
+  chosen, the provider stays active until it is deactivated, also when the
+  user's last passkey is revoked, and the user settings refuse to remove the
+  last passkey while it is active, whatever other MFA providers are active,
+  and tell the user to deactivate the provider first or to add a replacement
+  passkey. See `ADR-0004
+  <https://github.com/lufox-digital/t3x-nr-passkeys-be/blob/main/docs/adr/0004-passkey-as-chosen-mfa-provider.md>`__.
+- Passkeys store whether the authenticator did user verification (PIN or
+  biometric): at the registration, and at every assertion that carried the
+  user verification bit. While the MFA provider "Passkey" is active, the
+  user settings refuse to remove a passkey that can pass its challenge when
+  no other passkey of the user is known to do so, which always requires user
+  verification, and name what the user can do. A passkey stored before this
+  change has an unknown flag and counts as able to pass. Apply the database
+  schema update: the table ``tx_nrpasskeysbe_credential`` gets the nullable
+  column ``user_verified``. See `ADR-0004
+  <https://github.com/lufox-digital/t3x-nr-passkeys-be/blob/main/docs/adr/0004-passkey-as-chosen-mfa-provider.md>`__.
+- Setting ``relatedOrigins``: further origins that may use the passkeys of
+  the configured ``rpId`` (WebAuthn related origin requests). Registration
+  and login accept them in addition to ``origin``, and the extension serves
+  ``/.well-known/webauthn`` with the list, so one backend can be used under
+  several domains, or move to a new host name, with the same passkeys.
+  Entries that are not a valid origin are ignored and listed in the Passkey
+  Management module (`#213
+  <https://github.com/lufox-digital/t3x-nr-passkeys-be/issues/213>`__).
+- Confirm TYPO3's Sudo Mode dialog with a passkey instead of the password:
+  before changing a password, creating an administrator or editing MFA
+  settings, users with a registered passkey get a "Confirm with passkey"
+  button above the password field. The button always requires user
+  verification, the token it produces is single-use and bound to the user,
+  the backend session and the Sudo Mode claim, and the password field stays
+  as a fallback. Install tool password mode is not affected. The button
+  needs TYPO3 12.4.32, 13.4.13 or 14.3; older patch levels keep the password
+  only. Continues `#212
+  <https://github.com/lufox-digital/t3x-nr-passkeys-be/pull/212>`__ by
+  @ohartwig.
+- The MFA view reports users whose MFA step asks for a provider that the
+  Core does not offer them (missing from the ``mfa_providers`` of their
+  groups, or disabled by TSconfig ``auth.mfa.disableProviders``) as an
+  error: the Core refuses that provider before it shows any other, so these
+  users cannot complete the MFA step after a password login. It names the
+  provider with its reason and what resolves it.
+
+Fixed
+-----
+
+- A verified passkey login counts as second factor only for the MFA
+  providers the Core offers the user: a provider missing from the group
+  field ``mfa_providers`` of a non-admin user, or disabled by TSconfig
+  ``auth.mfa.disableProviders``, no longer counts as the user's active
+  provider, and a locked provider of that kind no longer blocks the credit.
+  A user whose only active provider is not offered no longer skips the MFA
+  challenge with a passkey login. The MFA view applies the same rule to the
+  locked provider conflict and to the sign-in note for users whose MFA step
+  asks first for a disallowed passkey.
+
+Security
+--------
+
+- Usernames in log entries and lockout keys are hashed with a keyed
+  HMAC-SHA256 instead of a plain SHA-256, which a list of candidate
+  usernames reverses. The key is derived from the TYPO3 encryption key for
+  this purpose only; the log context key stays ``username_hash``. The
+  Security chapter explains how to compute the hash of a username. The
+  lockout counters are keyed by the new hash, so they start from zero once
+  after the upgrade; this ends an active lockout and the failure counts per
+  username and per username and IP address. The request limits per endpoint
+  keep their keys and counts. Log entries written before the upgrade carry
+  the old plain hash. IP addresses and user uids in rate-limit log entries,
+  and the rate-limit key in the lock-failure entry, are keyed too.
+- The extension's log entries no longer contain plaintext usernames. The
+  passkey login attempt, success and failure entries carry the keyed hash
+  of the submitted username under ``username_hash``; the password-blocked
+  enforcement entries, the admin unlock, reminder and nudge entries and the
+  passkey registration entry name the user by ``be_user_uid`` only.
+- The Sudo Mode password confirmation no longer accepts a passkey
+  credential, and neither does any other check that runs the backend
+  authentication chain outside a login. Before, the Sudo Mode confirmation
+  accepted one without the user verification that the confirmation requires;
+  a password still confirms Sudo Mode as before.
+
 1.1.1
 =====
 
