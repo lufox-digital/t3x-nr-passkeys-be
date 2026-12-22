@@ -23,6 +23,7 @@ use Netresearch\NrPasskeysBe\Domain\Enum\MfaConflict;
 use Netresearch\NrPasskeysBe\Domain\Enum\MfaSettingSource;
 use Netresearch\NrPasskeysBe\Service\MfaConflictDetector;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
+use Netresearch\NrPasskeysBe\Service\MfaSettingOriginResolver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -31,6 +32,7 @@ use PHPUnit\Framework\TestCase;
 use function array_map;
 
 #[CoversClass(MfaConflictDetector::class)]
+#[CoversClass(MfaSettingOriginResolver::class)]
 #[CoversClass(MfaSettingOrigin::class)]
 #[CoversClass(MfaSystemPolicy::class)]
 #[CoversClass(MfaAffectedUser::class)]
@@ -307,6 +309,53 @@ final class MfaConflictDetectorTest extends TestCase
             array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
         );
         self::assertFalse($finding->users[0]->isPasskeyChallengedButNotAllowed());
+    }
+
+    #[Test]
+    public function passkeyNotAllowedNamesAnOriginOnceForSeveralUsers(): void
+    {
+        $groups = [1 => self::group(1, providers: 'totp,passkey', tsConfig: new MfaTsConfig(['disableProviders' => 'passkey']))];
+        $users  = [
+            self::user(uid: 3, username: 'ann', groupUids: [1], merged: new MfaTsConfig(['disableProviders' => 'passkey'])),
+            self::user(uid: 4, username: 'bob', groupUids: [1], merged: new MfaTsConfig(['disableProviders' => 'passkey'])),
+        ];
+
+        $finding = self::findingFor(
+            MfaConflict::PasskeyNotAllowed,
+            $this->subject->detect(self::policy(requireMfa: '1'), $groups, $users),
+        );
+
+        self::assertCount(2, $finding->users);
+        self::assertSame(
+            ['groupTsConfig|1|auth.mfa.disableProviders'],
+            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
+        );
+    }
+
+    #[Test]
+    public function passkeyNotAllowedForAnAdminNamesNoGroupRecord(): void
+    {
+        $groups = [1 => self::group(1, providers: 'totp')];
+        $admin  = self::user(
+            uid: 7,
+            username: 'root',
+            isAdmin: true,
+            groupUids: [1],
+            groupProviders: 'totp',
+            merged: new MfaTsConfig(['disableProviders' => 'passkey']),
+            own: new MfaTsConfig(['disableProviders' => 'passkey']),
+        );
+
+        $finding = self::findingFor(
+            MfaConflict::PasskeyNotAllowed,
+            $this->subject->detect(self::policy(requireMfa: '1'), $groups, [$admin]),
+        );
+
+        // An admin is allowed every provider, so the groups' mfa_providers do not apply.
+        self::assertSame(
+            ['userTsConfig|7|auth.mfa.disableProviders'],
+            array_map(static fn (MfaSettingOrigin $origin): string => $origin->key(), $finding->origins),
+        );
     }
 
     #[Test]

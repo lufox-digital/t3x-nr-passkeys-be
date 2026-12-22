@@ -61,6 +61,8 @@ final readonly class MfaConflictDetector
 {
     private const USER_VERIFICATION_REQUIRED = 'required';
 
+    public function __construct(private MfaSettingOriginResolver $originResolver = new MfaSettingOriginResolver()) {}
+
     /**
      * @param array<int, MfaGroupSettings> $groups Keyed by uid
      * @param list<MfaUserFacts>           $users
@@ -167,56 +169,7 @@ final readonly class MfaConflictDetector
             }
 
             $affected[] = $candidate;
-
-            if ($user->mergedTsConfig->disables(MfaConflict::PASSKEY_PROVIDER)) {
-                foreach ($this->groupsOf($user, $groups) as $group) {
-                    $conditional = $group->tsConfig->isConditional('disableProviders');
-
-                    if ($group->tsConfig->disables(MfaConflict::PASSKEY_PROVIDER) || $conditional) {
-                        $origins = self::withOrigin(
-                            $origins,
-                            new MfaSettingOrigin(
-                                MfaSettingSource::GroupTsConfig,
-                                'auth.mfa.disableProviders',
-                                $group->uid,
-                                $group->title,
-                                $conditional && !$group->tsConfig->disables(MfaConflict::PASSKEY_PROVIDER),
-                            ),
-                        );
-                    }
-                }
-
-                $conditional = $user->ownTsConfig->isConditional('disableProviders');
-
-                if ($user->ownTsConfig->disables(MfaConflict::PASSKEY_PROVIDER) || $conditional) {
-                    $origins = self::withOrigin(
-                        $origins,
-                        new MfaSettingOrigin(
-                            MfaSettingSource::UserTsConfig,
-                            'auth.mfa.disableProviders',
-                            $user->uid,
-                            $user->username,
-                            $conditional && !$user->ownTsConfig->disables(MfaConflict::PASSKEY_PROVIDER),
-                        ),
-                    );
-                }
-
-                if (!$this->recordTsConfigDisablesPasskey($user, $groups)) {
-                    $origins = self::withOrigin(
-                        $origins,
-                        new MfaSettingOrigin(MfaSettingSource::GlobalTsConfig, 'auth.mfa.disableProviders'),
-                    );
-                }
-            }
-
-            if (!$user->isAdmin && !GeneralUtility::inList($user->groupMfaProviders, MfaConflict::PASSKEY_PROVIDER)) {
-                foreach ($this->groupsOf($user, $groups) as $group) {
-                    $origins = self::withOrigin(
-                        $origins,
-                        new MfaSettingOrigin(MfaSettingSource::GroupRecord, 'mfa_providers', $group->uid, $group->title),
-                    );
-                }
-            }
+            $origins    = self::withOrigins($origins, $this->originResolver->forPasskeyNotAllowed($user, $groups));
         }
 
         return $affected === [] ? null : new MfaConflictFinding(MfaConflict::PasskeyNotAllowed, array_values($origins), $affected);
@@ -235,96 +188,43 @@ final readonly class MfaConflictDetector
         $origins  = [];
 
         foreach ($users as $user) {
-            // An unknown level (invalid group value) is not checked. A user with
-            // an active provider never reaches the MFA setup that recommends.
-            if (!$user->enforcement instanceof EnforcementLevel || $user->enforcement->severity() < EnforcementLevel::Required->severity() || !$this->isMfaRequired($user, $policy) || $user->activeProviders !== []) {
+            $candidate = $this->recommendedProviderConflict($user, $policy);
+
+            if (!$candidate instanceof MfaAffectedUser) {
                 continue;
             }
 
-            $allowed     = $this->allowedProviders($user, $policy);
-            $recommended = $this->recommendedProvider($user, $policy, $allowed);
-
-            // Without the passkey allowed, PasskeyNotAllowed applies instead.
-            if ($recommended === null || $recommended === MfaConflict::PASSKEY_PROVIDER || !in_array(MfaConflict::PASSKEY_PROVIDER, $allowed, true)) {
-                continue;
-            }
-
-            $affected[] = new MfaAffectedUser($user, $allowed, $recommended);
-
-            // Only the groups that decide the level, as MfaDiagnosisService resolves it.
-            foreach ($user->enforcementGroupUids as $uid) {
-                $group = $groups[$uid] ?? null;
-
-                if (!$group instanceof MfaGroupSettings) {
-                    continue;
-                }
-
-                $level = EnforcementLevel::tryFrom($group->enforcement);
-
-                if ($level instanceof EnforcementLevel && $level->severity() >= EnforcementLevel::Required->severity()) {
-                    $origins = self::withOrigin(
-                        $origins,
-                        new MfaSettingOrigin(
-                            MfaSettingSource::GroupRecord,
-                            'passkey_enforcement',
-                            $group->uid,
-                            $group->title,
-                        ),
-                    );
-                }
-            }
-
-            if ($recommended === ($user->mergedTsConfig->recommendedProvider ?? '')) {
-                foreach ($this->groupsOf($user, $groups) as $group) {
-                    $certain = $group->tsConfig->recommendedProvider === $recommended;
-
-                    if ($certain || $group->tsConfig->isConditional('recommendedProvider')) {
-                        $origins = self::withOrigin(
-                            $origins,
-                            new MfaSettingOrigin(
-                                MfaSettingSource::GroupTsConfig,
-                                'auth.mfa.recommendedProvider',
-                                $group->uid,
-                                $group->title,
-                                !$certain,
-                            ),
-                        );
-                    }
-                }
-
-                $certain = $user->ownTsConfig->recommendedProvider === $recommended;
-
-                if ($certain || $user->ownTsConfig->isConditional('recommendedProvider')) {
-                    $origins = self::withOrigin(
-                        $origins,
-                        new MfaSettingOrigin(
-                            MfaSettingSource::UserTsConfig,
-                            'auth.mfa.recommendedProvider',
-                            $user->uid,
-                            $user->username,
-                            !$certain,
-                        ),
-                    );
-                }
-
-                if (!$this->recordTsConfigRecommends($user, $groups, $recommended)) {
-                    $origins = self::withOrigin(
-                        $origins,
-                        new MfaSettingOrigin(MfaSettingSource::GlobalTsConfig, 'auth.mfa.recommendedProvider'),
-                    );
-                }
-            } else {
-                $origins = self::withOrigin(
-                    $origins,
-                    new MfaSettingOrigin(
-                        $policy->recommendedMfaProvider->source(),
-                        $policy->recommendedMfaProvider->path,
-                    ),
-                );
-            }
+            $affected[] = $candidate;
+            $origins    = self::withOrigins(
+                $origins,
+                $this->originResolver->forRecommendedProviderNotPasskey($user, $policy, $groups, $candidate->recommendedProvider),
+            );
         }
 
         return $affected === [] ? null : new MfaConflictFinding(MfaConflict::RecommendedProviderNotPasskey, array_values($origins), $affected);
+    }
+
+    /**
+     * The user the MFA setup recommends a provider other than the passkey to,
+     * although the passkey is allowed. An unknown level (invalid group value) is
+     * not checked. A user with an active provider never reaches the MFA setup
+     * that recommends. Without the passkey allowed, PasskeyNotAllowed applies
+     * instead.
+     */
+    private function recommendedProviderConflict(MfaUserFacts $user, MfaSystemPolicy $policy): ?MfaAffectedUser
+    {
+        if (!$user->enforcement instanceof EnforcementLevel || $user->enforcement->severity() < EnforcementLevel::Required->severity() || !$this->isMfaRequired($user, $policy) || $user->activeProviders !== []) {
+            return null;
+        }
+
+        $allowed     = $this->allowedProviders($user, $policy);
+        $recommended = $this->recommendedProvider($user, $policy, $allowed);
+
+        if ($recommended === null || $recommended === MfaConflict::PASSKEY_PROVIDER || !in_array(MfaConflict::PASSKEY_PROVIDER, $allowed, true)) {
+            return null;
+        }
+
+        return new MfaAffectedUser($user, $allowed, $recommended);
     }
 
     /**
@@ -497,69 +397,18 @@ final readonly class MfaConflictDetector
     }
 
     /**
-     * @param array<int, MfaGroupSettings> $groups
-     *
-     * @return list<MfaGroupSettings>
-     */
-    private function groupsOf(MfaUserFacts $user, array $groups): array
-    {
-        $result = [];
-
-        foreach ($user->groupUids as $uid) {
-            if (isset($groups[$uid])) {
-                $result[] = $groups[$uid];
-            }
-        }
-
-        return $result;
-    }
-
-    /**
-     * Whether the TSconfig field of a group or the user record sets
-     * auth.mfa.disableProviders with the passkey outside a condition block; if
-     * not, the value comes from a condition block of such a field, TSconfig of
-     * an extension, BE.defaultUserTSconfig or an included file.
-     *
-     * @param array<int, MfaGroupSettings> $groups
-     */
-    private function recordTsConfigDisablesPasskey(MfaUserFacts $user, array $groups): bool
-    {
-        foreach ($this->groupsOf($user, $groups) as $group) {
-            if ($group->tsConfig->disables(MfaConflict::PASSKEY_PROVIDER)) {
-                return true;
-            }
-        }
-
-        return $user->ownTsConfig->disables(MfaConflict::PASSKEY_PROVIDER);
-    }
-
-    /**
-     * Whether a group or the user record sets auth.mfa.recommendedProvider
-     * outside a condition block.
-     *
-     * @param array<int, MfaGroupSettings> $groups
-     */
-    private function recordTsConfigRecommends(MfaUserFacts $user, array $groups, string $recommended): bool
-    {
-        foreach ($this->groupsOf($user, $groups) as $group) {
-            if ($group->tsConfig->recommendedProvider === $recommended) {
-                return true;
-            }
-        }
-
-        return $user->ownTsConfig->recommendedProvider === $recommended;
-    }
-
-    /**
-     * The origins with the origin added, unless one with its key is there.
+     * The origins with each new origin added, unless one with its key is there.
      *
      * @param array<string, MfaSettingOrigin> $origins
+     * @param list<MfaSettingOrigin>          $new
      *
      * @return array<string, MfaSettingOrigin>
      */
-    private static function withOrigin(array $origins, MfaSettingOrigin $origin): array
+    private static function withOrigins(array $origins, array $new): array
     {
-        $origins[$origin->key()] ??= $origin;
+        foreach ($new as $origin) {
+            $origins[$origin->key()] ??= $origin;
+        }
 
         return $origins;
     }
