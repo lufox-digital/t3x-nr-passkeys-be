@@ -352,19 +352,12 @@ final readonly class MfaDiagnosisViewBuilder
 
     private function displayValue(MfaSetting $setting, string $value, MfaSystemPolicy $policy): string
     {
-        if ($setting->path === MfaDiagnosisService::REQUIRE_MFA_PATH) {
-            return sprintf('%s: %s', $value, $this->translate('mfaDiagnosis.requireMfa.' . $value, $value));
-        }
-
-        if ($setting->path === MfaDiagnosisService::RECOMMENDED_MFA_PROVIDER_PATH) {
-            return $value === '' ? $this->translate('mfaDiagnosis.value.none', 'none') : $this->providerTitle($value, $policy);
-        }
-
-        if (in_array($setting->path, self::BOOLEAN_SETTINGS, true)) {
-            return $value === '1' ? $this->translate('mfaDiagnosis.value.on', 'on') : $this->translate('mfaDiagnosis.value.off', 'off');
-        }
-
-        return $value;
+        return match (true) {
+            $setting->path === MfaDiagnosisService::REQUIRE_MFA_PATH              => sprintf('%s: %s', $value, $this->translate('mfaDiagnosis.requireMfa.' . $value, $value)),
+            $setting->path === MfaDiagnosisService::RECOMMENDED_MFA_PROVIDER_PATH => $value === '' ? $this->translate('mfaDiagnosis.value.none', 'none') : $this->providerTitle($value, $policy),
+            in_array($setting->path, self::BOOLEAN_SETTINGS, true)                => $value === '1' ? $this->translate('mfaDiagnosis.value.on', 'on') : $this->translate('mfaDiagnosis.value.off', 'off'),
+            default                                                               => $value,
+        };
     }
 
     /**

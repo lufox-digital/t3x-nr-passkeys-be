@@ -406,6 +406,39 @@ final class MfaDiagnosisViewBuilderTest extends TestCase
     }
 
     #[Test]
+    public function settingsShowNoneOffAndTheRawValueOfAnUnlabelledSetting(): void
+    {
+        $policy = new MfaSystemPolicy(
+            requireMfa: MfaSetting::fromValues('BE/requireMfa', '1', '0', ['runtime' => '1']),
+            recommendedMfaProvider: MfaSetting::fromValues('BE/recommendedMfaProvider', '', '', ['runtime' => '']),
+            extensionSettings: [
+                MfaSetting::fromValues(
+                    MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'skipMfaOnPasskeyAuth',
+                    '0',
+                    '1',
+                    ['runtime' => '0'],
+                    MfaSettingSource::ExtensionConfiguration,
+                ),
+                MfaSetting::fromValues(
+                    MfaDiagnosisService::EXTENSION_SETTINGS_PATH . 'userVerification',
+                    'preferred',
+                    'required',
+                    ['runtime' => 'preferred'],
+                    MfaSettingSource::ExtensionConfiguration,
+                ),
+            ],
+            skipMfaOnPasskeyAuth: false,
+            providers: [],
+        );
+
+        $view = $this->subject->build(new MfaDiagnosis($policy, [], [], 0));
+
+        self::assertSame('none', $view['systemSettings'][1]['effective']);
+        self::assertSame('off', $view['extensionSettings'][0]['effective']);
+        self::assertSame('preferred', $view['extensionSettings'][1]['effective']);
+    }
+
+    #[Test]
     public function groupRowsShowProvidersTsConfigAndEnforcement(): void
     {
         $group = new MfaGroupSettings(
