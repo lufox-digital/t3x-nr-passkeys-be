@@ -190,6 +190,17 @@ final class PasskeySettingsPanelElementTest extends TestCase
     }
 
     #[Test]
+    public function anAdministratorWhoSwitchedToTheUserSeesTheListWithoutControls(): void
+    {
+        $this->setUpBackendUser(1, 5);
+        $result = $this
+            ->createSubject()
+            ->render();
+        self::assertStringContainsString('data-read-only="true"', $result['html'] ?? '');
+        self::assertStringNotContainsString('id="passkey-add-btn"', $result['html'] ?? '');
+    }
+
+    #[Test]
     public function renderReturnsArrayWithHtmlKey(): void
     {
         $this->setUpBackendUser(1);
@@ -230,10 +241,13 @@ final class PasskeySettingsPanelElementTest extends TestCase
         return $subject;
     }
 
-    private function setUpBackendUser(int $uid): void
+    private function setUpBackendUser(int $uid, ?int $switchedFrom = null): void
     {
-        $backendUser        = $this->createMock(BackendUserAuthentication::class);
-        $backendUser->user  = ['uid' => $uid];
+        $backendUser       = $this->createMock(BackendUserAuthentication::class);
+        $backendUser->user = ['uid' => $uid];
+        $backendUser
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn($switchedFrom);
         $GLOBALS['BE_USER'] = $backendUser;
     }
 }

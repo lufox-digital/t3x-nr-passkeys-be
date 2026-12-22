@@ -326,8 +326,11 @@ final class ManagementControllerTest extends TestCase
 
         if ($protect) {
             $error = (string) $this->decodeResponse($response)['error'];
-            self::assertStringContainsString('Deactivate the MFA provider "Passkey" in the user settings', $error);
-            self::assertStringContainsString('or add a replacement passkey', $error);
+            self::assertStringContainsString(
+                'deactivate the provider "Passkey" under Multi-factor authentication',
+                $error,
+            );
+            self::assertStringContainsString('Add a replacement passkey first', $error);
         }
     }
 
@@ -397,7 +400,7 @@ final class ManagementControllerTest extends TestCase
         self::assertStringContainsString('MFA provider "Passkey" is active', $error);
         self::assertStringContainsString('PIN or biometric', $error);
         self::assertStringContainsString('Register a passkey that does so first', $error);
-        self::assertStringContainsString('deactivate the MFA provider "Passkey" in the user settings', $error);
+        self::assertStringContainsString('deactivate the provider "Passkey" under Multi-factor authentication', $error);
     }
 
     #[Test]

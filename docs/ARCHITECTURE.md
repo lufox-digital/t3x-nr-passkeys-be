@@ -20,7 +20,7 @@ The extension adds passwordless WebAuthn/FIDO2 backend login to TYPO3 (^12.4 || 
 | Domain | `Classes/Domain/` | `Model/Credential` (plain PHP entity), typed DTOs in `Dto/`, enums `EnforcementLevel`, `CredentialDiscoverability` and `AssertionPurpose` in `Enum/` |
 | Middleware | `Classes/Middleware/` | `PasskeySetupInterstitial` (blocks navigation under Required), `PublicRouteResolver` (dispatches unauthenticated routes), `PasskeyLoginCompletion` (wraps `typo3/cms-backend/authentication`, writes the passkey marker and the MFA credit into the session the Core created) |
 | Event listeners | `Classes/EventListener/` | `InjectPasskeyLoginFields`, `InjectPasskeyBanner` (PSR-14, inject login/banner UI config), `InjectSudoModePasskey` (loads the Sudo Mode button and passes it the challenge lifetime), `VerifySudoModeWithPasskey` (answers the core `SudoModeVerifyEvent`) |
-| UI components | `Classes/Form/Element/PasskeyInfoElement.php`, `Classes/UserSettings/PasskeySettingsPanel.php` | FormEngine element, user-settings panel (`callUserFunction`, no DI) |
+| UI components | `Classes/Form/Element/PasskeyInfoElement.php`, `Classes/UserSettings/PasskeySettingsPanel.php` | FormEngine element, passkey panel of the user settings (`callUserFunction`, no DI) and of the edit page of the MFA provider (`PasskeyPanelInterface`) |
 | Dashboard widgets | `Classes/Widgets/` | Adoption widgets + data providers; registered on TYPO3 v14.3+ only via guarded `Configuration/Services.Dashboard.php` |
 | CLI | `Classes/Command/RecoveryCommand.php` | Recovery command (Symfony Console) |
 | Frontend | `Resources/Public/JavaScript/` | `PasskeyLogin`, `PasskeyManagement`, `PasskeyBanner`, `PasskeyDashboard`, `PasskeyAdminInfo`, `SudoModePasskey` (+ `Util/Base64.js`) |

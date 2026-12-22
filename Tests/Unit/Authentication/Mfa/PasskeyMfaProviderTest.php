@@ -23,6 +23,7 @@ use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
+use Netresearch\NrPasskeysBe\Utility\PasskeyPanelInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -33,7 +34,6 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\NullLogger;
 use RuntimeException;
 use Throwable;
-use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderPropertyManager;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaViewType;
@@ -58,7 +58,7 @@ final class PasskeyMfaProviderTest extends TestCase
         ?WebAuthnService $webAuthnService = null,
         ?CredentialRepository $credentialRepository = null,
         ?PageRenderer $pageRenderer = null,
-        ?UriBuilder $uriBuilder = null,
+        ?PasskeyPanelInterface $panel = null,
     ): PasskeyMfaProvider {
         $configService = $this->createStub(ExtensionConfigurationService::class);
         $configService
@@ -76,7 +76,7 @@ final class PasskeyMfaProviderTest extends TestCase
                 $users,
                 $configService,
                 $pageRenderer ?? $this->createStub(PageRenderer::class),
-                $uriBuilder ?? $this->createStub(UriBuilder::class),
+                $panel ?? $this->createStub(PasskeyPanelInterface::class),
                 new NullLogger(),
             ),
             new NullLogger(),
@@ -906,27 +906,6 @@ final class PasskeyMfaProviderTest extends TestCase
     }
 
     #[Test]
-    public function withoutTheUserSettingsRouteTheEditViewHasNoLink(): void
-    {
-        $uriBuilder = $this->createStub(UriBuilder::class);
-        $uriBuilder
-            ->method('buildUriFromRoute')
-            ->willThrowException(new RuntimeException('no route'));
-
-        $html = (string) $this
-            ->subject(credentialRepository: $this->repositoryCounting(2), uriBuilder: $uriBuilder)
-            ->handleRequest(
-                $this->request(),
-                $this->propertyManager(),
-                'edit',
-            )
-            ->getBody();
-
-        self::assertStringContainsString('Passkeys registered: 2.', $html);
-        self::assertStringNotContainsString('<a ', $html);
-    }
-
-    #[Test]
     public function withoutRegistrationOptionsTheSetupViewSaysPasskeysAreUnavailable(): void
     {
         $webAuthn = $this->createStub(WebAuthnService::class);
@@ -1025,17 +1004,18 @@ final class PasskeyMfaProviderTest extends TestCase
     }
 
     #[Test]
-    public function theEditViewCountsThePasskeys(): void
+    public function theEditViewIsThePasskeyManagementPanel(): void
     {
+        $panel = $this->createStub(PasskeyPanelInterface::class);
+        $panel
+            ->method('renderForMfaPage')
+            ->willReturn('<div>panel</div>');
+
         $html = (string) $this
-            ->subject(credentialRepository: $this->repositoryCounting(3))
-            ->handleRequest(
-                $this->request(),
-                $this->propertyManager(),
-                'edit',
-            )
+            ->subject(panel: $panel)
+            ->handleRequest($this->request(), $this->propertyManager(), 'edit')
             ->getBody();
 
-        self::assertStringContainsString('Passkeys registered: 3.', $html);
+        self::assertSame('<div>panel</div>', $html);
     }
 }

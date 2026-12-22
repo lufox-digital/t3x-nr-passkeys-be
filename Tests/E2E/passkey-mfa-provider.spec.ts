@@ -9,7 +9,8 @@ import { test, expect, ADMIN_PASS, loginAsAdmin } from './fixtures';
  * setup page has to offer the passkey beside TOTP; setting it up registers a
  * passkey through the core form, a later password login asks for that
  * passkey as the second factor, and a passkey login is let through without
- * a second prompt.
+ * a second prompt. The edit page of the provider lists the passkeys and adds,
+ * renames and removes them.
  *
  * Each test first puts its user back into the fixture state, so a retry or a
  * second run on the same database starts where the first run started.
@@ -20,6 +21,7 @@ import { test, expect, ADMIN_PASS, loginAsAdmin } from './fixtures';
 
 const MFA_USER = 'e2e_passkey_mfa_setup';
 const MODULE_USER = 'e2e_passkey_mfa_module';
+const EDIT_USER = 'e2e_passkey_mfa_edit';
 
 // Documentation images are regenerated only when SCREENSHOT_DIR is set explicitly.
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR || '.Build/screenshots';
@@ -248,4 +250,115 @@ test('passkey is chosen in the MFA module, confirmed again and asked for', async
     await expect(page.locator('#typo3-contentIframe')).toBeAttached({ timeout: 15000 });
 
     await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+});
+
+test('passkeys are added, renamed and removed on the edit page of the provider', async ({ page, browser }) => {
+    // The test passes several core dialogs.
+    test.setTimeout(60_000);
+    await resetMfaUser(browser, EDIT_USER);
+    const { cdp, authenticatorId } = await addAuthenticator(page);
+    await presence(cdp, authenticatorId, false);
+    await passwordLogin(page, EDIT_USER);
+
+    const frame = page.frameLocator('#typo3-contentIframe');
+    const sudoPassword = page.getByRole('dialog').getByLabel('Password');
+    const confirmSudoMode = async (): Promise<void> => {
+        await expect(sudoPassword).toBeVisible({ timeout: 15000 });
+        await sudoPassword.fill(ADMIN_PASS);
+        await page.getByRole('dialog').getByRole('button', { name: 'Verify', exact: true }).click();
+        await expect(sudoPassword).toHaveCount(0);
+    };
+    await page.goto('/typo3/module/user/setup');
+    await frame.getByRole('tab', { name: /security/i }).click();
+    await frame.locator('a.btn[href*="/mfa"]').click();
+    await confirmSudoMode();
+
+    // The setup registers the first passkey.
+    const card = frame.locator('#passkey-provider');
+    const save = frame.locator('button[form="mfaConfigurationController"]');
+    await card.locator('a[href*="action=setup"]').click();
+    await frame.locator('input[name="nrPasskeyLabel"]').fill('Laptop');
+    await presence(cdp, authenticatorId, true);
+    await save.click();
+    await card.locator('a[href*="action=edit"]').click();
+    await presence(cdp, authenticatorId, false);
+
+    const rows = frame.locator('#passkey-list-body tr');
+    const nameField = frame.getByLabel('Name of the new passkey');
+    const status = frame.locator('#passkey-status');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('Laptop');
+
+    // From here on only Save may post the core form.
+    const corePosts: string[] = [];
+    page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (request.method() === 'POST' && url.pathname.endsWith('/typo3/mfa')) {
+            corePosts.push(request.postData() ?? '');
+        }
+    });
+
+    // An authenticator refuses a second passkey for the same account, so the
+    // second one comes from another device.
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+        options: {
+            protocol: 'ctap2',
+            transport: 'usb',
+            hasResidentKey: true,
+            hasUserVerification: true,
+            isUserVerified: true,
+            automaticPresenceSimulation: true,
+        },
+    });
+    await nameField.fill('Security key');
+    await nameField.press('Enter');
+    await confirmSudoMode();
+    await expect(rows).toHaveCount(2);
+    await expect(frame.locator('#passkey-count')).toHaveText('2');
+    await expect(status).toHaveText('Passkey registered successfully.');
+    await expect(nameField).toBeFocused();
+    await page.screenshot({ path: `${SCREENSHOT_DIR}/Mfa/MfaEditPasskeys.png` });
+
+    // Escape keeps the name, Enter saves it. The focus returns to the button.
+    await frame.getByRole('button', { name: 'Rename passkey "Security key"' }).click();
+    const newName = frame.getByLabel('New name for this passkey');
+    await newName.fill('Discarded');
+    await newName.press('Escape');
+    const rename = frame.getByRole('button', { name: 'Rename passkey "Security key"' });
+    await expect(rename).toBeFocused();
+    await rename.click();
+    await newName.fill('Office key');
+    await newName.press('Enter');
+    await expect(status).toHaveText('Passkey renamed successfully.');
+    await expect(frame.getByRole('button', { name: 'Rename passkey "Office key"' })).toBeFocused();
+
+    const remove = async (name: string): Promise<void> => {
+        await frame.getByRole('button', { name: `Remove passkey "${name}"` }).click();
+        const dialog = page.getByRole('dialog').filter({ hasText: `remove the passkey "${name}"` });
+        await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+    };
+    await remove('Office key');
+    await expect(rows).toHaveCount(1);
+    await expect(status).toHaveText('Passkey removed successfully.');
+    await expect(frame.getByRole('button', { name: 'Rename passkey "Laptop"' })).toBeFocused();
+
+    // The last passkey stays while the provider is active, and the reason stays readable.
+    await remove('Laptop');
+    await expect(page.locator('typo3-notification-message').filter({ hasText: 'Cannot remove your last passkey' })).toBeVisible();
+    await expect(frame.getByRole('button', { name: 'Remove passkey "Laptop"' })).toBeFocused();
+    await expect(rows).toHaveCount(1);
+
+    // Save belongs to the core: it posts the default provider and no passkey field.
+    expect(corePosts).toEqual([]);
+    const defaultProvider = frame.getByLabel('Use as default provider');
+    const wasDefault = await defaultProvider.isChecked();
+    await defaultProvider.setChecked(!wasDefault);
+    await save.click();
+    await expect(frame.locator('.alert-success, .callout-success').first()).toBeVisible({ timeout: 15000 });
+    expect(await defaultProvider.isChecked()).toBe(!wasDefault);
+    expect(corePosts).toHaveLength(1);
+    const fields = [...corePosts[0].matchAll(/name="([^"]+)"/g)].map((match) => match[1]);
+    expect(fields.filter((field) => !['identifier', 'save', 'defaultProvider'].includes(field))).toEqual([]);
+    await expect(rows).toHaveCount(1);
 });

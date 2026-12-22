@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Netresearch\NrPasskeysBe\UserSettings;
 
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
+use Netresearch\NrPasskeysBe\Utility\PasskeyPanelInterface;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
@@ -24,15 +25,16 @@ use function is_string;
 use function strlen;
 
 /**
- * Renders the passkey management panel in User Settings (Setup module).
+ * Renders the passkey management panel in User Settings (Setup module) and on
+ * the edit page of the MFA provider "Passkey".
  *
- * Registered via $GLOBALS['TYPO3_USER_SETTINGS']['columns']['passkeys']
+ * In User Settings it is registered via $GLOBALS['TYPO3_USER_SETTINGS']['columns']['passkeys']
  * as a 'type' => 'user' field with userFunc callback.
  *
  * Note: Dependencies are resolved via GeneralUtility::makeInstance() because
  * TYPO3's callUserFunction() does not use the DI container for instantiation.
  */
-final class PasskeySettingsPanel
+final class PasskeySettingsPanel implements PasskeyPanelInterface
 {
     use TranslationTrait;
 
@@ -46,6 +48,16 @@ final class PasskeySettingsPanel
      * @return string HTML output
      */
     public function render(array $params): string
+    {
+        return $this->renderPanel(false);
+    }
+
+    public function renderForMfaPage(): string
+    {
+        return $this->renderPanel(true);
+    }
+
+    private function renderPanel(bool $onMfaPage): string
     {
         $backendUser = $GLOBALS['BE_USER'] ?? null;
 
@@ -89,20 +101,37 @@ final class PasskeySettingsPanel
             'emailCode'       => (string) $uriBuilder->buildUriFromRoute('ajax_passkeys_manage_email_code'),
         ];
 
-        return $this->buildHtml($passkeyCount, $urls);
+        return $this->buildHtml($passkeyCount, $urls, $onMfaPage, self::isReadOnlyFor($backendUser));
     }
 
     /**
-     * @param array<string, string> $urls Token-protected backend route URLs
+     * Whether the passkey list is shown without its controls: every passkey
+     * write is refused while an administrator is switched to the user.
      */
-    public function buildHtml(int $passkeyCount, array $urls): string
+    public static function isReadOnlyFor(BackendUserAuthentication $backendUser): bool
+    {
+        return $backendUser->getOriginalUserIdWhenInSwitchUserMode() !== null;
+    }
+
+    /**
+     * No control of the panel has a name attribute and every button is
+     * type="button": both pages put the panel inside a core form.
+     *
+     * @param array<string, string> $urls      Token-protected backend route URLs
+     * @param bool                  $onMfaPage Whether the panel is on the edit page of the MFA provider
+     * @param bool                  $readOnly  Whether to list the passkeys without controls
+     */
+    public function buildHtml(int $passkeyCount, array $urls, bool $onMfaPage = false, bool $readOnly = false): string
     {
         $infoText = $this->translate(
             'manage.info.passkeys',
             'Passkeys replace your password with biometric or device-based authentication (fingerprint, face, security key). We recommend registering at least two passkeys for backup — for example, your laptop and your phone.',
         );
-        $title            = $this->translate('manage.title', 'Passkeys');
-        $description      = $this->translate('manage.description', 'Manage your registered passkeys for passwordless login.');
+        $title       = $this->translate('manage.title', 'Passkeys');
+        $description = $onMfaPage ? $this->translate(
+            'mfa.edit.description',
+            'Every passkey in this list signs you in without a password. A passkey that confirms you with a PIN, fingerprint or face is also your second factor after a password login. User Settings > Passkeys shows the same list.',
+        ) : $this->translate('manage.description', 'Manage your registered passkeys for passwordless login.');
         $addLabel         = $this->translate('manage.add', 'Add Passkey');
         $nameLabel        = $this->translate('manage.label.name', 'Name');
         $createdLabel     = $this->translate('manage.label.created', 'Created');
@@ -112,8 +141,16 @@ final class PasskeySettingsPanel
             'manage.warning.singleKey',
             'You only have one passkey registered. Consider adding a backup passkey.',
         );
-        $noPasskeys = $this->translate('manage.noPasskeys', 'No passkeys registered yet.');
-        $nameHelp   = $this->translate(
+        $noPasskeys = $onMfaPage && !$readOnly ? $this->translate(
+            'mfa.edit.noPasskeys',
+            'No passkeys registered. While this provider is active, a password login can ask for a passkey. Add a passkey or deactivate this provider.',
+        ) : $this->translate('manage.noPasskeys', 'No passkeys registered.');
+        $newNameLabel   = $this->translate('manage.register.label', 'Name of the new passkey');
+        $readOnlyNotice = $this->translate(
+            'manage.switchUser',
+            'You switched to this user. You can see the passkeys of this user, but you cannot add, rename or remove them.',
+        );
+        $nameHelp = $this->translate(
             'manage.label.name.help',
             'A descriptive label to identify this passkey (e.g. "MacBook TouchID", "YubiKey").',
         );
@@ -138,41 +175,56 @@ final class PasskeySettingsPanel
         $singleKeyWarning   = htmlspecialchars($singleKeyWarning, ENT_QUOTES, 'UTF-8');
         $noPasskeys         = htmlspecialchars($noPasskeys, ENT_QUOTES, 'UTF-8');
         $nameHelp           = htmlspecialchars($nameHelp, ENT_QUOTES, 'UTF-8');
+        $newNameLabel       = htmlspecialchars($newNameLabel, ENT_QUOTES, 'UTF-8');
+        $readOnlyNotice     = htmlspecialchars($readOnlyNotice, ENT_QUOTES, 'UTF-8');
         $infoText           = htmlspecialchars($infoText, ENT_QUOTES, 'UTF-8');
-        $heading            = self::headingTag();
+        $heading            = $onMfaPage ? 'h2' : self::headingTag();
+
+        // The MFA page explains the passkey above the panel.
+        $intro         = $onMfaPage ? '' : self::callout('info', $infoText);
+        $readOnlyFlag  = $readOnly ? 'true' : 'false';
+        $actionsHeader = $readOnly ? '' : '<th scope="col">' . $actionsLabel . '</th>';
+        $controls      = $readOnly ? self::callout('warning', $readOnlyNotice) : <<<HTML
+            <div id="passkey-single-warning" class="callout callout-warning d-none" role="status" aria-live="polite"><div class="callout-content"><div class="callout-body">{$singleKeyWarning}</div></div></div>
+                <div class="mb-3">
+                    <label class="form-label" for="passkey-name-input">{$newNameLabel}</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="text" id="passkey-name-input" class="form-control form-control-sm passkey-name-input" value="Passkey" maxlength="128" autocomplete="off" aria-describedby="passkey-name-help" />
+                        <button type="button" id="passkey-add-btn" class="btn btn-primary btn-sm">{$addLabel}</button>
+                    </div>
+                    <small id="passkey-name-help" class="form-text text-muted">{$nameHelp}</small>
+                </div>
+            HTML;
 
         return <<<HTML
             <style>.passkey-name-input{max-width:200px}</style>
-            <div class="callout callout-info"><div class="callout-content"><div class="callout-body">{$infoText}</div></div></div>
+            {$intro}
             <div id="passkey-management-container"
                  data-list-url="{$listUrl}"
                  data-register-options-url="{$registerOptionsUrl}"
                  data-register-verify-url="{$registerVerifyUrl}"
                  data-rename-url="{$renameUrl}"
                  data-remove-url="{$removeUrl}"
-                 data-email-code-url="{$emailCodeUrl}">
+                 data-email-code-url="{$emailCodeUrl}"
+                 data-read-only="{$readOnlyFlag}">
                 <{$heading}>{$title} <span class="badge {$countBadgeClass}" id="passkey-count">{$passkeyCount}</span></{$heading}>
                 <p class="text-muted">{$description}</p>
-                <div id="passkey-single-warning" class="callout callout-warning d-none" role="status" aria-live="polite"><div class="callout-content"><div class="callout-body">{$singleKeyWarning}</div></div></div>
-                <div class="mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <input type="text" id="passkey-name-input" class="form-control form-control-sm passkey-name-input" value="Passkey" maxlength="128" placeholder="{$nameLabel}" aria-label="{$nameLabel}" aria-describedby="passkey-name-help" />
-                        <button type="button" id="passkey-add-btn" class="btn btn-primary btn-sm">{$addLabel}</button>
-                    </div>
-                    <small id="passkey-name-help" class="form-text text-muted">{$nameHelp}</small>
-                </div>
+                {$controls}
+                <div id="passkey-status" class="visually-hidden" role="status"></div>
                 <div id="passkey-empty" class="callout callout-info d-none" role="status" aria-live="polite"><div class="callout-content"><div class="callout-body">{$noPasskeys}</div></div></div>
-                <table class="table table-hover" id="passkey-list-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">{$nameLabel}</th>
-                            <th scope="col">{$createdLabel}</th>
-                            <th scope="col">{$lastUsedLabel}</th>
-                            <th scope="col">{$actionsLabel}</th>
-                        </tr>
-                    </thead>
-                    <tbody id="passkey-list-body"></tbody>
-                </table>
+                <div class="table-fit">
+                    <table class="table table-hover" id="passkey-list-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{$nameLabel}</th>
+                                <th scope="col">{$createdLabel}</th>
+                                <th scope="col">{$lastUsedLabel}</th>
+                                {$actionsHeader}
+                            </tr>
+                        </thead>
+                        <tbody id="passkey-list-body"></tbody>
+                    </table>
+                </div>
             </div>
             HTML;
     }

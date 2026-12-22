@@ -46,7 +46,9 @@ The extension registers the MFA provider `passkey`
 
 - **One passkey list.** The provider stores no credentials. It uses the
   passkeys of the passkey management. Its MFA entry in `be_users.mfa`
-  holds only `active`, `attempts` and `lastUsed`.
+  holds only `active`, `attempts` and `lastUsed`. The list has two places
+  with the same panel (`PasskeySettingsPanel`, `PasskeyManagement.js`): the user
+  settings and the edit page of the provider.
 - **Active only after the user chose it.** `isActive()` reads the entry
   `active` only. A passkey registered in the user settings is no second
   factor until the user chooses "Passkey" on an MFA page. Installations
@@ -58,14 +60,14 @@ The extension registers the MFA provider `passkey`
   user signs in with another active provider, such as recovery codes, or an
   administrator deactivates the provider in the user record. The challenge
   page then says that no passkey is left. Removing the last passkey in the
-  user settings is refused while the provider is active, whatever other
+  passkey management is refused while the provider is active, whatever other
   MFA providers are active (`PasskeyMfaChoice::isChosen()`,
   `ManagementController::removeAction()`). Another active provider is no
   safe way out: the core may not offer it at the challenge (group field
   `mfa_providers`, TSconfig `auth.mfa.disableProviders`), and recovery
   codes run out, one per login. The refusal names the MFA provider
-  "Passkey" and tells the user to deactivate it in the user settings first
-  or to add a replacement passkey. When `disablePasswordLogin` or a group
+  "Passkey" and tells the user to add a replacement passkey first or to
+  deactivate the provider. When `disablePasswordLogin` or a group
   enforcement of Required or Enforced also protects the last passkey, the
   policy message is returned instead.
 - **A passkey that passes the challenge stays.** The MFA challenge always
@@ -96,7 +98,11 @@ The extension registers the MFA provider `passkey`
   MFA challenge, and the reverse. Three failed verifications lock the
   provider, as with TOTP.
 - **Deactivation keeps the passkeys.** Deactivating the provider deletes
-  its MFA entry. Removing a passkey stays in the passkey management.
+  its MFA entry. Removing a passkey stays in the passkey management, which the
+  edit page of the provider shows as well. A change there goes through the
+  AJAX routes of the passkey management with their sudo mode and their
+  refusals. The Core form around the panel gets no field from it, and
+  `update()` stores nothing.
 - **The ceremony travels in the Core form.** While MFA is pending, the
   Core answers AJAX routes with 401. `handleRequest()` therefore renders
   the options and a signed challenge token into the Core setup and
@@ -128,8 +134,8 @@ is locked.
 - A passkey without user verification, for example a security key without
   PIN, cannot be the second factor. The setup refuses to register such a
   passkey, whatever the `userVerification` setting says. Passkeys
-  registered in the user settings follow that setting, so one of them can be
-  such a key. The extension stores whether each passkey did user
+  registered in the passkey management follow that setting, so one of them can
+  be such a key. The extension stores whether each passkey did user
   verification, and the removal of the last passkey that passes the
   challenge is refused. A user who has only passkeys with an unknown flag
   (stored before the flag existed) is not protected from keeping a

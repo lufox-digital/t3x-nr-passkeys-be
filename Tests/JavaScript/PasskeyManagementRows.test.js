@@ -35,7 +35,7 @@ describe('PasskeyManagement row markup', () => {
 
     it('renders the rename button as core btn-default', () => {
         const [rename] = body.querySelectorAll('button');
-        expect(rename.className).toBe('btn btn-sm btn-default me-1');
+        expect(rename.className).toBe('btn btn-sm btn-default');
     });
 
     it('renders the remove button as core btn-danger', () => {

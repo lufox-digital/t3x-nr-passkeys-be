@@ -134,6 +134,9 @@ page then offers :guilabel:`Passkey` beside the authenticator app (TOTP).
         appears in :guilabel:`User Settings > Passkeys` like every other
         passkey.
 
+To add another passkey later, select :guilabel:`Edit / Change` on the card
+:guilabel:`Passkey`, see :ref:`usage-manage-passkeys`.
+
 ..  figure:: /Images/Mfa/MfaSetupPasskey.png
     :alt: Passkey setup page with a field for the name of the new passkey
     :class: with-border with-shadow
@@ -157,10 +160,10 @@ unless the configuration blocks password login for users with a passkey:
 
 The second factor always needs user verification (PIN or biometric). A
 security key that only confirms presence by touch cannot be used for it,
-and the setup refuses to create one. A passkey registered in the user
-settings can be such a key. The extension stores for each passkey whether
-the authenticator did user verification: at the registration, and at every
-use that carried it. A use without it changes nothing. While the passkey is
+and the setup refuses to create one. A passkey added later, in the user
+settings or on the edit page of the provider, can be such a key. The
+extension stores for each passkey whether the authenticator did user
+verification: at the registration, and at every use that carried it. A use without it changes nothing. While the passkey is
 your second factor, you cannot remove a passkey that can confirm you with
 PIN or biometric when no other passkey of yours is known to do so. The
 refusal tells you to register a passkey that does so first, or to
@@ -183,16 +186,45 @@ it does in a browser without passkey support. Sign in with another method,
 such as recovery codes, or ask an administrator to deactivate the passkey as
 your second factor.
 
+..  _usage-manage-passkeys:
+
 Managing your passkeys
 ======================
 
-In :guilabel:`User Settings > Passkeys`, you can:
+Your passkeys are one list, shown in two places:
 
+- :guilabel:`User Settings > Passkeys`
+- the edit page of the MFA provider: open
+  :guilabel:`User Settings > Multi-factor authentication` and select
+  :guilabel:`Edit / Change` on the card :guilabel:`Passkey`. The button is
+  there while the passkey is your second factor.
+
+..  versionadded:: 1.4.0
+
+    The passkey list on the edit page of the MFA provider.
+
+..  figure:: /Images/Mfa/MfaEditPasskeys.png
+    :alt: Edit page of the MFA provider Passkey with two passkeys, a field for
+        the name of a new passkey and the button Add Passkey
+    :class: with-border with-shadow
+    :zoom: lightbox
+
+    Add another passkey on the edit page of the MFA provider.
+
+In both places you can:
+
+- **Add** a passkey: enter a name and select :guilabel:`Add Passkey`.
 - **View** all your registered passkeys with their labels, creation
   dates, and last-used timestamps.
-- **Rename** a passkey by clicking its label and entering a new name
-  (max 128 characters).
+- **Rename** a passkey: select :guilabel:`Rename`, enter a new name (max 128
+  characters) and press Enter. Escape keeps the old name.
 - **Remove** a passkey you no longer need.
+
+Each change is saved at once, after TYPO3 asked you to confirm your identity.
+The button :guilabel:`Save` of the page belongs to the other settings on it.
+
+An administrator who switched to your user sees the list, but cannot add,
+rename or remove a passkey.
 
 ..  important::
 
@@ -294,7 +326,7 @@ Confirming your email address when you set up a second factor
 
 When the administrator turned on the confirmation by email, TYPO3 asks for a
 code before you set up a second factor: in the setup after login, in the MFA
-module and when you add a passkey in the user settings.
+module and when you add a passkey to your list.
 
 1. Select :guilabel:`Send code`. The code arrives at the email address of
    your account and is valid for 10 minutes.

@@ -105,7 +105,7 @@ final class PasskeySettingsPanelElement extends AbstractFormElement
             'remove'          => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_remove'),
             'emailCode'       => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_email_code'),
         ];
-        $resultArray['html'] = $this->panel->buildHtml($passkeyCount, $urls);
+        $resultArray['html'] = $this->panel->buildHtml($passkeyCount, $urls, readOnly: PasskeySettingsPanel::isReadOnlyFor($backendUser));
 
         return $resultArray;
     }

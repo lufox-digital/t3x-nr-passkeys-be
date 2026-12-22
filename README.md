@@ -61,7 +61,7 @@
 - **Setup interstitial** -- PSR-15 middleware prompts users to register passkeys after login (skippable during grace period)
 - **Admin dashboard** -- Backend module with adoption stats, per-group enforcement controls, user list, and bulk actions
 - **Admin management** -- Admins can list, revoke passkeys, send reminders, and unlock locked accounts
-- **Self-service** -- Users register, rename, and remove their own passkeys in User Settings
+- **Self-service** -- Users register, rename, and remove their own passkeys in User Settings and on the edit page of the MFA provider "Passkey"
 - **Rate limiting** -- Per-endpoint and per-account lockout protection
 - **Replay protection** -- HMAC-signed challenge tokens with single-use nonces
 

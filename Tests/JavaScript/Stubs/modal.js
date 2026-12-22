@@ -3,7 +3,8 @@
  *
  * Modal.show() records the dialog in `modals` instead of rendering it; a test
  * presses one of its buttons with `press(modal, name)`, which runs the
- * button's trigger the way the backend does when the user clicks it.
+ * button's trigger the way the backend does when the user clicks it. As in the
+ * backend, a dialog that closes dispatches typo3-modal-hidden.
  *
  * Copyright (c) 2025-2026 Lufox Digital GmbH
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -20,7 +21,7 @@ export function press(modal, name) {
 
 export default {
   show(title, content, severity, buttons) {
-    const modal = {
+    const modal = Object.assign(new EventTarget(), {
       title,
       content,
       severity,
@@ -28,8 +29,9 @@ export default {
       hidden: false,
       hideModal() {
         this.hidden = true;
+        this.dispatchEvent(new Event('typo3-modal-hidden'));
       },
-    };
+    });
     modals.push(modal);
     return modal;
   },
