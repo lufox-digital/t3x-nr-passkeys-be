@@ -446,10 +446,13 @@ final class PasskeySettingsPanelTest extends TestCase
         self::assertStringContainsString('encryption key is missing', $result);
     }
 
-    private function setUpBackendUser(int $uid): void
+    private function setUpBackendUser(int $uid, ?int $switchedFrom = null): void
     {
-        $backendUser        = $this->createMock(BackendUserAuthentication::class);
-        $backendUser->user  = ['uid' => $uid];
+        $backendUser       = $this->createMock(BackendUserAuthentication::class);
+        $backendUser->user = ['uid' => $uid];
+        $backendUser
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn($switchedFrom);
         $GLOBALS['BE_USER'] = $backendUser;
     }
 
@@ -487,6 +490,117 @@ final class PasskeySettingsPanelTest extends TestCase
         // Column headers name their column for assistive technology.
         self::assertSame(4, substr_count($html, '<th scope="col">'));
         self::assertStringNotContainsString('<th>', $html);
+    }
+
+    #[Test]
+    public function mfaPageShowsThePanelBelowItsH1WithTextsForTheSecondFactor(): void
+    {
+        $this->setUpBackendUser(1);
+        $this->registerDependencies();
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->with(1)
+            ->willReturn(2);
+        $html = $this->subject->renderForMfaPage();
+
+        self::assertMatchesRegularExpression(
+            '#<h2>Passkeys <span class="badge badge-success" id="passkey-count">2</span></h2>#',
+            $html,
+        );
+        self::assertStringContainsString('also your second factor after a password login', $html);
+        self::assertStringContainsString(
+            'While this provider is active, a password login can ask for a passkey.',
+            $html,
+        );
+
+        // The core prints the description of the provider above the panel.
+        self::assertStringNotContainsString('Passkeys replace your password', $html);
+        self::assertStringNotContainsString('for passwordless login', $html);
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool}>
+     */
+    public static function panelVariants(): iterable
+    {
+        yield 'user settings' => [false, false];
+
+        yield 'MFA page' => [true, false];
+
+        yield 'MFA page, read-only' => [true, true];
+    }
+
+    #[Test]
+    #[DataProvider('panelVariants')]
+    public function noControlOfThePanelCanSubmitOrFillTheCoreForm(bool $onMfaPage, bool $readOnly): void
+    {
+        $html = $this->buildVariant($onMfaPage, $readOnly);
+
+        self::assertSame(substr_count($html, '<button'), substr_count($html, '<button type="button"'));
+        self::assertDoesNotMatchRegularExpression('#<(input|button|select|textarea)[^>]*\sname=#', $html);
+        self::assertStringNotContainsString('<form', $html);
+    }
+
+    #[Test]
+    public function theNameFieldHasAVisibleLabel(): void
+    {
+        self::assertMatchesRegularExpression(
+            '#<label class="form-label" for="passkey-name-input">[^<]+</label>#',
+            $this->buildVariant(true, false),
+        );
+    }
+
+    #[Test]
+    #[DataProvider('panelsInSwitchUserMode')]
+    public function anAdministratorWhoSwitchedToTheUserSeesTheListWithoutControls(bool $onMfaPage): void
+    {
+        $this->setUpBackendUser(1, 5);
+        $this->registerDependencies();
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $html = $onMfaPage ? $this->subject->renderForMfaPage() : $this->subject->render([]);
+
+        self::assertStringContainsString('data-read-only="true"', $html);
+        self::assertStringContainsString('You switched to this user.', $html);
+        self::assertStringContainsString('id="passkey-list-table"', $html);
+        self::assertStringNotContainsString('<button', $html);
+        self::assertStringNotContainsString('<input', $html);
+        self::assertStringNotContainsString('Add a passkey', $html);
+        self::assertSame(3, substr_count($html, '<th scope="col">'));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function panelsInSwitchUserMode(): iterable
+    {
+        yield 'user settings' => [false];
+
+        yield 'MFA page' => [true];
+    }
+
+    #[Test]
+    public function theUserSeesTheControlsAndNoNoticeAboutSwitching(): void
+    {
+        $this->setUpBackendUser(1);
+        $this->registerDependencies();
+        $html = $this->subject->renderForMfaPage();
+
+        self::assertStringContainsString('data-read-only="false"', $html);
+        self::assertStringContainsString('id="passkey-add-btn"', $html);
+        self::assertStringNotContainsString('You switched to this user.', $html);
+        self::assertSame(4, substr_count($html, '<th scope="col">'));
+    }
+
+    private function buildVariant(bool $onMfaPage, bool $readOnly): string
+    {
+        return $this->subject->buildHtml(
+            1,
+            ['list' => '/l', 'registerOptions' => '/o', 'registerVerify' => '/v', 'rename' => '/r', 'remove' => '/d'],
+            $onMfaPage,
+            $readOnly,
+        );
     }
 
     /**

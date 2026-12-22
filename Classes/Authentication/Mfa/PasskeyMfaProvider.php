@@ -44,7 +44,7 @@ use function trim;
  * it is deactivated, also when the user's last passkey is deleted or revoked:
  * a lost passkey then blocks the password login until the user signs in with
  * another provider or an administrator deactivates this one. Removing the
- * last passkey in the user settings is refused while the provider is active,
+ * last passkey in the passkey management is refused while the provider is active,
  * whatever other MFA providers are active (PasskeyMfaChoice). So is removing
  * a passkey when no other passkey is known to pass the challenge, which always
  * requires user verification: a passkey whose stored user verification flag is
@@ -306,7 +306,8 @@ final readonly class PasskeyMfaProvider implements MfaProviderInterface
     }
 
     /**
-     * Nothing to change here: the passkeys are managed in the user settings.
+     * Nothing to store here: the passkey list on the edit page saves each change
+     * through its own AJAX routes and posts no field with the core form.
      * The core sets the default provider only after update() succeeds.
      */
     public function update(ServerRequestInterface $request, MfaProviderPropertyManager $propertyManager): bool

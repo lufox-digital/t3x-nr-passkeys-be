@@ -36,6 +36,11 @@ FROM be_users WHERE username = @e2e_admin_username AND deleted = 0 LIMIT 1;
 INSERT INTO be_users (username, password, admin, TSconfig)
 SELECT 'e2e_passkey_mfa_module', password, 1, ''
 FROM be_users WHERE username = @e2e_admin_username AND deleted = 0 LIMIT 1;
+-- e2e_passkey_mfa_edit manages its passkeys on the edit page of the provider
+-- (same spec).
+INSERT INTO be_users (username, password, admin, TSconfig)
+SELECT 'e2e_passkey_mfa_edit', password, 1, ''
+FROM be_users WHERE username = @e2e_admin_username AND deleted = 0 LIMIT 1;
 -- MFA diagnosis (Tests/E2E/mfa-diagnosis.spec.ts): a group that requires MFA
 -- but allows only TOTP, with a non-admin whose only, locked provider is the
 -- passkey (conflict "passkey not allowed"; the locked passkey is not offered,

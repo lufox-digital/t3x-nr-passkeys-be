@@ -52,7 +52,8 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Service/AdoptionStatsService.php` | Calculates adoption metrics for dashboard |
 | `Service/ExtensionConfigurationService.php` | Reads extension configuration + centralized encryptionKey access |
 | `Utility/TypeCastTrait.php` | Shared type coercion helpers: intVal(mixed), stringVal(mixed) |
-| `UserSettings/PasskeySettingsPanel.php` | User settings panel (uses `callUserFunction`, no DI) |
+| `UserSettings/PasskeySettingsPanel.php` | Passkey management panel: `render()` for the user settings of TYPO3 12 and 13 (`callUserFunction`, no DI), `renderForMfaPage()` for the edit page of the MFA provider (through `Utility/PasskeyPanelInterface.php`), `buildHtml()` for all |
+| `UserSettings/PasskeySettingsPanelElement.php` | The same panel in the user settings of TYPO3 14 (FormEngine element with DI): builds its own route URLs and calls `PasskeySettingsPanel::buildHtml()`, so a new URL or check goes into both classes |
 | `Command/RecoveryCommand.php` | CLI recovery command (Symfony Console) |
 | `Widgets/` | Dashboard widgets + data providers; registered on TYPO3 v14.3+ only via guarded `Configuration/Services.Dashboard.php` |
 

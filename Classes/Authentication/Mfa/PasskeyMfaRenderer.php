@@ -12,10 +12,10 @@ namespace Netresearch\NrPasskeysBe\Authentication\Mfa;
 use Netresearch\NrPasskeysBe\Domain\Enum\AssertionPurpose;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
+use Netresearch\NrPasskeysBe\Utility\PasskeyPanelInterface;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use Psr\Log\LoggerInterface;
 use Throwable;
-use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\AbstractUserAuthentication;
 use TYPO3\CMS\Core\Page\PageRenderer;
 
@@ -26,7 +26,8 @@ use function sprintf;
  * The HTML that PasskeyMfaProvider::handleRequest() answers on the core MFA
  * pages: setting the provider up, the challenge at login and the edit view.
  *
- * Every view carries the options of a ceremony and a signed challenge token
+ * The edit view is the passkey management panel of the user settings. The
+ * other views carry the options of a ceremony and a signed challenge token
  * for MfaPasskey.js, which fills hidden fields of the core form with the
  * browser's answer. A view that cannot create its options says so instead of
  * leaving an empty form; at login that notice also keeps the form from
@@ -41,7 +42,7 @@ final readonly class PasskeyMfaRenderer
         private PasskeyMfaUserReader $users,
         private ExtensionConfigurationService $configService,
         private PageRenderer $pageRenderer,
-        private UriBuilder $uriBuilder,
+        private PasskeyPanelInterface $panel,
         private LoggerInterface $logger,
     ) {}
 
@@ -52,7 +53,7 @@ final readonly class PasskeyMfaRenderer
     {
         return match ($view) {
             'setup' => $this->renderSetup($user),
-            'edit'  => $this->renderEdit($user),
+            'edit'  => $this->panel->renderForMfaPage(),
             default => $this->renderAuth($user),
         };
     }
@@ -176,37 +177,6 @@ final readonly class PasskeyMfaRenderer
             $this->escape($instructions),
             PasskeyMfaProvider::FIELD_CREDENTIAL,
             PasskeyMfaProvider::FIELD_CHALLENGE_TOKEN,
-        );
-    }
-
-    private function renderEdit(AbstractUserAuthentication $user): string
-    {
-        $count = $this->users->passkeyCount($user);
-
-        try {
-            $manageUrl = (string) $this->uriBuilder->buildUriFromRoute('user_setup');
-        } catch (Throwable) {
-            $manageUrl = '';
-        }
-
-        $link = $manageUrl === '' ? '' : sprintf(
-            ' <a href="%s">%s</a>',
-            $this->escape($manageUrl),
-            $this->escape($this->translate('mfa.edit.manage', 'Manage your passkeys in the user settings.')),
-        );
-
-        return sprintf(
-            '<p>%s%s</p>',
-            $this->escape(
-                sprintf(
-                    $this->translate(
-                        'mfa.edit.count',
-                        'Passkeys registered: %d. Each of them signs you in and counts as your second factor.',
-                    ),
-                    $count,
-                ),
-            ),
-            $link,
         );
     }
 

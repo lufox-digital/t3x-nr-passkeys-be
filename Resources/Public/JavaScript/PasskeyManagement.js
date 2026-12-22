@@ -1,9 +1,15 @@
 /**
- * Passkey Management - User Settings module for managing passkeys.
+ * Passkey management panel of the User Settings and of the edit page of the
+ * MFA provider "Passkey".
+ *
+ * Both pages put the panel inside a core form. No control here may submit that
+ * form: buttons are type="button", Enter in a text field is handled here, and
+ * no control has a name.
  *
  * Uses TYPO3 native APIs:
  * - AjaxRequest with sudoModeInterceptor for write operations
- * - Notification for user feedback
+ * - Notification for user feedback; its element is no live region, so the
+ *   message also goes into the status element of the panel
  * - Modal for confirmation dialogs
  *
  * Copyright (c) 2025-2026 Lufox Digital GmbH
@@ -35,12 +41,22 @@ class PasskeyManagement {
     this.renameUrl = this.container.dataset.renameUrl;
     this.removeUrl = this.container.dataset.removeUrl;
     this.emailCodeUrl = this.container.dataset.emailCodeUrl;
+    // An administrator who switched to the user sees the list without controls.
+    this.readOnly = this.container.dataset.readOnly === 'true';
 
     this.listBody = document.getElementById('passkey-list-body');
     this.addBtn = document.getElementById('passkey-add-btn');
     this.warningEl = document.getElementById('passkey-single-warning');
     this.emptyEl = document.getElementById('passkey-empty');
     this.countEl = document.getElementById('passkey-count');
+    this.statusEl = document.getElementById('passkey-status');
+    this.nameInput = document.getElementById('passkey-name-input');
+
+    // Listing, renaming and removing need no WebAuthn.
+    void this.loadPasskeys();
+    if (this.readOnly) {
+      return;
+    }
 
     // Use top-level window for WebAuthn API calls.
     // TYPO3 renders the Setup module inside an iframe (typo3-iframe-module).
@@ -55,6 +71,8 @@ class PasskeyManagement {
     } catch (e) {
       // Cross-origin iframe - fall back to current window
     }
+
+    this.bindNameInput();
 
     // Check WebAuthn support
     if (!window.PublicKeyCredential) {
@@ -85,8 +103,45 @@ class PasskeyManagement {
     if (this.addBtn) {
       this.addBtn.addEventListener('click', () => this.handleAddPasskey());
     }
+  }
 
-    void this.loadPasskeys();
+  /**
+   * Keeps Enter in the name field from submitting the core form around the
+   * panel and adds the passkey instead. Enter that ends an IME composition
+   * belongs to the input method.
+   */
+  bindNameInput() {
+    if (!this.nameInput) {
+      return;
+    }
+    this.nameInput.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      if (this.addBtn && !this.addBtn.disabled) {
+        void this.handleAddPasskey();
+      }
+    });
+  }
+
+  /**
+   * Shows a notification and puts its message into the status element, which
+   * screen readers announce. An empty status in between makes the same message
+   * count as a change the next time.
+   *
+   * @param {'success'|'info'|'warning'|'error'} severity
+   * @param {string} title
+   * @param {string} message
+   */
+  notify(severity, title, message) {
+    Notification[severity](title, message);
+    if (this.statusEl) {
+      this.statusEl.textContent = '';
+      setTimeout(() => {
+        this.statusEl.textContent = message;
+      }, 100);
+    }
   }
 
   /**
@@ -99,7 +154,8 @@ class PasskeyManagement {
       const data = await response.resolve();
       this.renderList(data.credentials, data.enforcementEnabled);
     } catch (error) {
-      Notification.error(
+      this.notify(
+        'error',
         this.translate('js.manage.load.failed', 'Load failed'),
         await this.resolveErrorMessage(error, this.translate('js.manage.load.failedBody', 'Failed to load passkeys.')),
       );
@@ -122,18 +178,14 @@ class PasskeyManagement {
       if (this.warningEl) {
         this.warningEl.classList.add('d-none');
       }
-      if (this.countEl) {
-        this.countEl.textContent = '0';
-      }
+      this.showCount(0);
       return;
     }
 
     if (this.emptyEl) {
       this.emptyEl.classList.add('d-none');
     }
-    if (this.countEl) {
-      this.countEl.textContent = String(credentials.length);
-    }
+    this.showCount(credentials.length);
     if (this.warningEl) {
       this.warningEl.classList.toggle('d-none', credentials.length > 1);
     }
@@ -147,7 +199,6 @@ class PasskeyManagement {
       labelSpan.className = 'passkey-label';
       labelSpan.textContent = cred.label || this.translate('js.manage.unnamed', 'Unnamed');
       labelSpan.dataset.uid = cred.uid;
-      labelSpan.addEventListener('dblclick', () => this.startRename(labelSpan, cred.uid));
       labelCell.appendChild(labelSpan);
 
       // A non-discoverable passkey works on the button, but the browser can
@@ -178,29 +229,63 @@ class PasskeyManagement {
       lastUsedCell.textContent = cred.lastUsedAt ? this.formatTimestamp(cred.lastUsedAt) : this.translate('js.manage.never', 'Never');
       row.appendChild(lastUsedCell);
 
+      if (this.readOnly) {
+        this.listBody.appendChild(row);
+        return;
+      }
+
       // Actions cell
       const actionsCell = document.createElement('td');
+      const actions = document.createElement('div');
+      actions.className = 'd-flex flex-wrap gap-1';
+      actionsCell.appendChild(actions);
 
       const renameBtn = document.createElement('button');
-      renameBtn.className = 'btn btn-sm btn-default me-1';
+      renameBtn.type = 'button';
+      renameBtn.className = 'btn btn-sm btn-default';
       renameBtn.textContent = this.translate('js.manage.rename', 'Rename');
-      renameBtn.addEventListener('click', () => this.startRename(labelSpan, cred.uid));
-      actionsCell.appendChild(renameBtn);
+      renameBtn.addEventListener('click', () => rename());
+      actions.appendChild(renameBtn);
 
       const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
       removeBtn.className = 'btn btn-sm btn-danger';
       removeBtn.textContent = this.translate('js.manage.remove', 'Remove');
-      removeBtn.addEventListener('click', () => this.handleRemove(cred.uid, cred.label));
-      actionsCell.appendChild(removeBtn);
+      removeBtn.addEventListener('click', () => this.handleRemove(cred.uid, cred.label, removeBtn));
+      actions.appendChild(removeBtn);
+
+      // Out of the row's context, "Rename" and "Remove" do not say which passkey.
+      const nameButtons = () => {
+        const name = cred.label || this.translate('js.manage.unnamed', 'Unnamed');
+        renameBtn.setAttribute('aria-label', this.translate('js.manage.rename.named', 'Rename passkey "%s"').replace('%s', () => name));
+        removeBtn.setAttribute('aria-label', this.translate('js.manage.remove.named', 'Remove passkey "%s"').replace('%s', () => name));
+      };
+      nameButtons();
+      labelSpan.addEventListener('dblclick', () => rename());
+      const rename = () => this.startRename(labelSpan, cred.uid, renameBtn, (label) => {
+        cred.label = label;
+        nameButtons();
+      });
 
       row.appendChild(actionsCell);
       this.listBody.appendChild(row);
     });
   }
 
+  /** The badge colours are those of PasskeySettingsPanel::buildHtml(). */
+  showCount(count) {
+    if (!this.countEl) {
+      return;
+    }
+    const state = ['warning', 'info'][count] || 'success';
+    this.countEl.className = 'badge badge-' + state;
+    this.countEl.textContent = String(count);
+  }
+
   async handleAddPasskey() {
-    const nameInput = document.getElementById('passkey-name-input');
+    const nameInput = this.nameInput;
     const label = nameInput ? nameInput.value.trim() : '';
+    const focusAfter = document.activeElement === nameInput ? nameInput : this.addBtn;
     this.setAddLoading(true);
 
     try {
@@ -278,29 +363,32 @@ class PasskeyManagement {
       const verifyResponse = await this.postRegistration(this.registerVerifyUrl, verifyPayload);
       const verifyData = await verifyResponse.resolve();
       if (verifyData.status === 'ok') {
-        Notification.success(
+        this.notify(
+          'success',
           this.translate('js.manage.register.success.title', 'Passkey registered'),
           this.translate('js.manage.register.success.body', 'Passkey registered successfully.'),
         );
-        const nameInput = document.getElementById('passkey-name-input');
         if (nameInput) {
           nameInput.value = 'Passkey';
         }
         void this.loadPasskeys();
       } else {
-        Notification.error(
+        this.notify(
+          'error',
           this.translate('js.manage.register.failed.title', 'Registration failed'),
           verifyData.error || this.translate('js.manage.register.failed.body', 'Registration failed.'),
         );
       }
     } catch (error) {
       if (error.name === 'NotAllowedError' || error.name === 'AbortError') {
-        Notification.info(
+        this.notify(
+          'info',
           this.translate('js.manage.register.cancelled.title', 'Cancelled'),
           this.translate('js.manage.register.cancelled.body', 'Registration was cancelled.'),
         );
       } else {
-        Notification.error(
+        this.notify(
+          'error',
           this.translate('js.manage.register.failed.title', 'Registration failed'),
           await this.resolveErrorMessage(error, this.translate('js.manage.register.failed.body2', 'Failed to register passkey.')),
         );
@@ -308,6 +396,29 @@ class PasskeyManagement {
     }
 
     this.setAddLoading(false);
+    // Disabling the controls dropped the focus.
+    this.restoreFocus(focusAfter);
+  }
+
+  /** Whether nothing on the page has the focus, as after the focused element was removed. */
+  hasNoFocus() {
+    return !document.activeElement || document.activeElement === document.body;
+  }
+
+  /**
+   * Focuses the element unless the user has moved the focus elsewhere on the
+   * page. The second attempt is for the sudo mode dialog of TYPO3 14: it closes
+   * shortly after the request it let through has ended and takes the focus out
+   * of this document.
+   */
+  restoreFocus(element) {
+    const focus = () => {
+      if (element && this.hasNoFocus()) {
+        element.focus();
+      }
+    };
+    focus();
+    setTimeout(focus, 500);
   }
 
   /**
@@ -334,7 +445,15 @@ class PasskeyManagement {
     }
   }
 
-  startRename(labelSpan, uid) {
+  /**
+   * Replaces the label with a text field. Enter or leaving the field saves,
+   * Escape discards. After a key press the focus goes to focusAfter, because
+   * the field it was in is gone.
+   */
+  startRename(labelSpan, uid, focusAfter = null, onRenamed = () => {}) {
+    if (labelSpan.querySelector('input')) {
+      return;
+    }
     const currentLabel = labelSpan.textContent;
     const input = document.createElement('input');
     input.type = 'text';
@@ -348,7 +467,13 @@ class PasskeyManagement {
     input.focus();
     input.select();
 
+    // Removing the focused field fires blur, and so does the sudo mode dialog.
+    let finished = false;
     const commitRename = async () => {
+      if (finished) {
+        return;
+      }
+      finished = true;
       const newLabel = input.value.trim();
       if (newLabel === '' || newLabel === currentLabel) {
         labelSpan.textContent = currentLabel;
@@ -362,20 +487,24 @@ class PasskeyManagement {
         const data = await response.resolve();
         if (data.status === 'ok') {
           labelSpan.textContent = newLabel;
-          Notification.success(
+          onRenamed(newLabel);
+          this.notify(
+            'success',
             this.translate('js.manage.rename.success.title', 'Passkey renamed'),
             this.translate('js.manage.rename.success.body', 'Passkey renamed successfully.'),
           );
         } else {
           labelSpan.textContent = currentLabel;
-          Notification.error(
+          this.notify(
+            'error',
             this.translate('js.manage.rename.failed.title', 'Rename failed'),
             data.error || this.translate('js.manage.rename.failed.body', 'Failed to rename passkey.'),
           );
         }
       } catch (error) {
         labelSpan.textContent = currentLabel;
-        Notification.error(
+        this.notify(
+          'error',
           this.translate('js.manage.rename.failed.title', 'Rename failed'),
           await this.resolveErrorMessage(error, this.translate('js.manage.rename.failed.body', 'Failed to rename passkey.')),
         );
@@ -383,22 +512,31 @@ class PasskeyManagement {
     };
 
     input.addEventListener('blur', commitRename);
-    input.addEventListener('keydown', (e) => {
+    input.addEventListener('keydown', async (e) => {
+      if (e.isComposing) {
+        return;
+      }
       if (e.key === 'Enter') {
         e.preventDefault();
-        input.blur();
+        input.readOnly = true;
+        await commitRename();
+        this.restoreFocus(focusAfter);
       }
       if (e.key === 'Escape') {
+        finished = true;
         labelSpan.textContent = currentLabel;
+        this.restoreFocus(focusAfter);
       }
     });
   }
 
-  handleRemove(uid, label) {
-    const safeLabel = this.escapeHtml(label || this.translate('js.manage.unnamed', 'Unnamed'));
-    Modal.show(
+  handleRemove(uid, label, removeBtn = null) {
+    const name = label || this.translate('js.manage.unnamed', 'Unnamed');
+    let removal = null;
+    // Modal renders a string as text, so the label needs no escaping here.
+    const modal = Modal.show(
       this.translate('js.manage.remove.confirm.title', 'Remove passkey'),
-      this.translate('js.manage.remove.confirm.body', 'Are you sure you want to remove the passkey "%s"?').replace('%s', safeLabel),
+      this.translate('js.manage.remove.confirm.body', 'Are you sure you want to remove the passkey "%s"?').replace('%s', () => name),
       SeverityEnum.warning,
       [
         {
@@ -415,34 +553,77 @@ class PasskeyManagement {
           btnClass: 'btn-danger',
           name: 'remove',
           trigger: async (event, modal) => {
-            try {
-              const response = await new AjaxRequest(this.removeUrl)
-                .addMiddleware(sudoModeInterceptor)
-                .post({ uid: uid });
-              const data = await response.resolve();
-              if (data.status === 'ok') {
-                Notification.success(
-                  this.translate('js.manage.remove.success.title', 'Passkey removed'),
-                  this.translate('js.manage.remove.success.body', 'Passkey removed successfully.'),
-                );
-                void this.loadPasskeys();
-              } else {
-                Notification.error(
-                  this.translate('js.manage.remove.failed.title', 'Remove failed'),
-                  data.error || this.translate('js.manage.remove.failed.body', 'Failed to remove passkey.'),
-                );
-              }
-            } catch (error) {
-              Notification.error(
-                this.translate('js.manage.remove.failed.title', 'Remove failed'),
-                await this.resolveErrorMessage(error, this.translate('js.manage.remove.failed.body', 'Failed to remove passkey.')),
-              );
+            // The core runs the trigger for every click until the dialog is gone.
+            if (removal) {
+              return;
             }
+            removal = this.removePasskey(uid);
+            await removal;
             modal.hideModal();
           },
         },
       ],
     );
+
+    // Everything else waits for the dialog to close: the page behind an open
+    // dialog takes no focus, and screen readers announce none of its changes.
+    modal.addEventListener('typo3-modal-hidden', async () => {
+      const result = await removal;
+      if (result) {
+        this.notify(result.severity, result.title, result.message);
+      }
+      if (!result || result.severity !== 'success') {
+        removeBtn?.focus();
+        return;
+      }
+      const index = this.rowIndexOf(removeBtn);
+      await this.loadPasskeys();
+      if (this.hasNoFocus()) {
+        this.focusRow(index);
+      }
+    }, { once: true });
+  }
+
+  /**
+   * @returns {Promise<{severity: 'success'|'error', title: string, message: string}>}
+   */
+  async removePasskey(uid) {
+    const failure = (message) => ({
+      severity: 'error',
+      title: this.translate('js.manage.remove.failed.title', 'Remove failed'),
+      message,
+    });
+    const fallback = this.translate('js.manage.remove.failed.body', 'Failed to remove passkey.');
+    try {
+      const response = await new AjaxRequest(this.removeUrl)
+        .addMiddleware(sudoModeInterceptor)
+        .post({ uid: uid });
+      const data = await response.resolve();
+      if (data.status !== 'ok') {
+        return failure(data.error || fallback);
+      }
+      return {
+        severity: 'success',
+        title: this.translate('js.manage.remove.success.title', 'Passkey removed'),
+        message: this.translate('js.manage.remove.success.body', 'Passkey removed successfully.'),
+      };
+    } catch (error) {
+      return failure(await this.resolveErrorMessage(error, fallback));
+    }
+  }
+
+  rowIndexOf(button) {
+    return button ? Array.from(this.listBody.rows).indexOf(button.closest('tr')) : -1;
+  }
+
+  /**
+   * After a removal the focus goes to the passkey that took the place of the
+   * removed one, or to the last one, or to the add button of an empty list.
+   */
+  focusRow(index) {
+    const rows = this.listBody.rows;
+    const row = rows[Math.min(Math.max(index, 0), rows.length - 1)];
+    (row?.querySelector('button') ?? this.addBtn)?.focus();
   }
 
   setAddLoading(loading) {
@@ -452,9 +633,8 @@ class PasskeyManagement {
         ? this.translate('js.manage.adding', 'Registering...')
         : this.translate('js.manage.add', 'Add Passkey');
     }
-    const nameInput = document.getElementById('passkey-name-input');
-    if (nameInput) {
-      nameInput.disabled = loading;
+    if (this.nameInput) {
+      this.nameInput.disabled = loading;
     }
   }
 
@@ -464,12 +644,6 @@ class PasskeyManagement {
     }
     const d = new Date(ts * 1000);
     return d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
-  }
-
-  escapeHtml(text) {
-    const el = document.createElement('span');
-    el.textContent = text;
-    return el.innerHTML;
   }
 
   /**
@@ -494,6 +668,11 @@ class PasskeyManagement {
    * the provided default.
    */
   async resolveErrorMessage(error, fallback) {
+    // The core answers 422 to a sudo mode route; the interceptor passes it on
+    // when the user closes the dialog.
+    if (error?.response?.status === 422) {
+      return this.translate('js.manage.notConfirmed', 'The change was not saved, because you did not confirm your identity.');
+    }
     if (error && error.response && typeof error.response.json === 'function') {
       try {
         const body = await error.response.json();

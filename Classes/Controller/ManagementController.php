@@ -382,7 +382,7 @@ final readonly class ManagementController
         if ($removal === CredentialRemovalResult::LastKey && $protectForMfa) {
             return new JsonResponse(
                 [
-                    'error' => 'Cannot remove your last passkey while the MFA provider "Passkey" is active. Deactivate the MFA provider "Passkey" in the user settings (multi-factor authentication) first, or add a replacement passkey.',
+                    'error' => 'Cannot remove your last passkey while the MFA provider "Passkey" is active. Add a replacement passkey first, or deactivate the provider "Passkey" under Multi-factor authentication.',
                 ],
                 409,
             );
@@ -391,7 +391,7 @@ final readonly class ManagementController
         if ($removal === CredentialRemovalResult::NoUserVerifyingKeyLeft) {
             return new JsonResponse(
                 [
-                    'error' => 'Cannot remove this passkey while the MFA provider "Passkey" is active: no other passkey of yours is known to confirm you with a PIN or biometric, which the MFA challenge always requires. Register a passkey that does so first, or deactivate the MFA provider "Passkey" in the user settings (multi-factor authentication).',
+                    'error' => 'Cannot remove this passkey while the MFA provider "Passkey" is active: no other passkey of yours is known to confirm you with a PIN or biometric, which the MFA challenge always requires. Register a passkey that does so first, or deactivate the provider "Passkey" under Multi-factor authentication.',
                 ],
                 409,
             );

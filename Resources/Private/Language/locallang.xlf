@@ -103,13 +103,16 @@
                 <source>You only have one passkey registered. Consider adding a backup passkey.</source>
             </trans-unit>
             <trans-unit id="manage.noPasskeys" resname="manage.noPasskeys">
-                <source>No passkeys registered yet.</source>
+                <source>No passkeys registered.</source>
+            </trans-unit>
+            <trans-unit id="manage.switchUser" resname="manage.switchUser">
+                <source>You switched to this user. You can see the passkeys of this user, but you cannot add, rename or remove them.</source>
             </trans-unit>
             <trans-unit id="manage.warning.encryptionKey" resname="manage.warning.encryptionKey">
                 <source>Passkey management is unavailable. The TYPO3 encryption key is missing or too short (minimum 32 characters). Configure it in Admin Tools &gt; Settings &gt; Configure Installation-Wide Options.</source>
             </trans-unit>
             <trans-unit id="manage.register.label" resname="manage.register.label">
-                <source>New passkey name</source>
+                <source>Name of the new passkey</source>
             </trans-unit>
             <trans-unit id="manage.register.prompt" resname="manage.register.prompt">
                 <source>e.g. "Work Laptop", "Phone"</source>
@@ -528,11 +531,20 @@
             <trans-unit id="js.manage.rename" resname="js.manage.rename">
                 <source>Rename</source>
             </trans-unit>
+            <trans-unit id="js.manage.notConfirmed" resname="js.manage.notConfirmed">
+                <source>The change was not saved, because you did not confirm your identity.</source>
+            </trans-unit>
+            <trans-unit id="js.manage.rename.named" resname="js.manage.rename.named">
+                <source>Rename passkey "%s"</source>
+            </trans-unit>
             <trans-unit id="js.manage.rename.input" resname="js.manage.rename.input">
                 <source>New name for this passkey</source>
             </trans-unit>
             <trans-unit id="js.manage.remove" resname="js.manage.remove">
                 <source>Remove</source>
+            </trans-unit>
+            <trans-unit id="js.manage.remove.named" resname="js.manage.remove.named">
+                <source>Remove passkey "%s"</source>
             </trans-unit>
             <trans-unit id="js.manage.add" resname="js.manage.add">
                 <source>Add Passkey</source>
@@ -1032,11 +1044,11 @@
             <trans-unit id="mfa.auth.noPasskey" resname="mfa.auth.noPasskey">
                 <source>You have no passkey left. Use another method to sign in, or ask an administrator to deactivate the passkey as your second factor.</source>
             </trans-unit>
-            <trans-unit id="mfa.edit.count" resname="mfa.edit.count">
-                <source>Passkeys registered: %d. Each of them signs you in and counts as your second factor.</source>
+            <trans-unit id="mfa.edit.description" resname="mfa.edit.description">
+                <source>Every passkey in this list signs you in without a password. A passkey that confirms you with a PIN, fingerprint or face is also your second factor after a password login. User Settings &gt; Passkeys shows the same list.</source>
             </trans-unit>
-            <trans-unit id="mfa.edit.manage" resname="mfa.edit.manage">
-                <source>Manage your passkeys in the user settings.</source>
+            <trans-unit id="mfa.edit.noPasskeys" resname="mfa.edit.noPasskeys">
+                <source>No passkeys registered. While this provider is active, a password login can ask for a passkey. Add a passkey or deactivate this provider.</source>
             </trans-unit>
             <trans-unit id="mfa.unavailable" resname="mfa.unavailable">
                 <source>Passkeys are unavailable at the moment. Choose another method or try again later.</source>

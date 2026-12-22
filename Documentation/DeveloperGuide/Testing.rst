@@ -93,7 +93,9 @@ database with the fixture names below reserved for this suite.
 
 From the extension checkout, import the same fixture the runner uses.
 Replace ``passkeys_e2e`` with the test database name and use a MariaDB client
-configured for that database. Import it once per database.
+configured for that database. Import it once per database. New specs can bring
+new users in this file: when a spec does not find its user, set up a new test
+database and import the file there.
 
 ..  code-block:: bash
 
