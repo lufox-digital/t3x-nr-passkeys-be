@@ -23,6 +23,7 @@ use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\EnforcementService;
 use Netresearch\NrPasskeysBe\Service\MfaConflictDetector;
 use Netresearch\NrPasskeysBe\Service\MfaDiagnosisService;
+use Netresearch\NrPasskeysBe\Service\MfaTsConfigParser;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -49,6 +50,7 @@ use function array_slice;
  */
 #[CoversClass(MfaDiagnosisService::class)]
 #[CoversClass(MfaConflictDetector::class)]
+#[CoversClass(MfaTsConfigParser::class)]
 #[CoversClass(CredentialRepository::class)]
 final class MfaDiagnosisServiceTest extends FunctionalTestCase
 {
