@@ -219,19 +219,10 @@ final class SudoModeTotpTest extends FunctionalTestCase
     #[Test]
     public function wrongCodesCountInTheCoreAndLockTheApp(): void
     {
-        self::assertSame(
-            ['error' => self::REFUSED, 'locked' => false],
-            $this->json($this->submit($this->wrongCode())),
-        );
+        self::assertSame(['error' => self::REFUSED, 'locked' => false], $this->json($this->submit($this->wrongCode())));
         self::assertSame(1, $this->storedAttempts());
-        self::assertSame(
-            ['error' => self::REFUSED, 'locked' => false],
-            $this->json($this->submit($this->wrongCode())),
-        );
-        self::assertSame(
-            ['error' => self::REFUSED, 'locked' => true],
-            $this->json($this->submit($this->wrongCode())),
-        );
+        self::assertSame(['error' => self::REFUSED, 'locked' => false], $this->json($this->submit($this->wrongCode())));
+        self::assertSame(['error' => self::REFUSED, 'locked' => true], $this->json($this->submit($this->wrongCode())));
         self::assertSame(3, $this->storedAttempts());
 
         self::assertFalse($this->offersTotp());
