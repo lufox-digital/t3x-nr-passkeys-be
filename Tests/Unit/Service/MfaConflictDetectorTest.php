@@ -316,8 +316,18 @@ final class MfaConflictDetectorTest extends TestCase
     {
         $groups = [1 => self::group(1, providers: 'totp,passkey', tsConfig: new MfaTsConfig(['disableProviders' => 'passkey']))];
         $users  = [
-            self::user(uid: 3, username: 'ann', groupUids: [1], merged: new MfaTsConfig(['disableProviders' => 'passkey'])),
-            self::user(uid: 4, username: 'bob', groupUids: [1], merged: new MfaTsConfig(['disableProviders' => 'passkey'])),
+            self::user(
+                uid: 3,
+                username: 'ann',
+                groupUids: [1],
+                merged: new MfaTsConfig(['disableProviders' => 'passkey']),
+            ),
+            self::user(
+                uid: 4,
+                username: 'bob',
+                groupUids: [1],
+                merged: new MfaTsConfig(['disableProviders' => 'passkey']),
+            ),
         ];
 
         $finding = self::findingFor(

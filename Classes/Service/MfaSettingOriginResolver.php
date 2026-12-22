@@ -85,7 +85,10 @@ final readonly class MfaSettingOriginResolver
             ];
         }
 
-        return [...$origins, new MfaSettingOrigin($policy->recommendedMfaProvider->source(), $policy->recommendedMfaProvider->path)];
+        return [
+            ...$origins,
+            new MfaSettingOrigin($policy->recommendedMfaProvider->source(), $policy->recommendedMfaProvider->path),
+        ];
     }
 
     /**
@@ -128,8 +131,13 @@ final readonly class MfaSettingOriginResolver
      *
      * @return list<MfaSettingOrigin>
      */
-    private function tsConfigOrigins(MfaUserFacts $user, array $groups, string $option, string $path, callable $isSet): array
-    {
+    private function tsConfigOrigins(
+        MfaUserFacts $user,
+        array $groups,
+        string $option,
+        string $path,
+        callable $isSet,
+    ): array {
         $records = [];
 
         foreach ($this->groupsOf($user, $groups) as $group) {

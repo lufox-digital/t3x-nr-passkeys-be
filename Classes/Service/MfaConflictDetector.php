@@ -197,7 +197,12 @@ final readonly class MfaConflictDetector
             $affected[] = $candidate;
             $origins    = self::withOrigins(
                 $origins,
-                $this->originResolver->forRecommendedProviderNotPasskey($user, $policy, $groups, $candidate->recommendedProvider),
+                $this->originResolver->forRecommendedProviderNotPasskey(
+                    $user,
+                    $policy,
+                    $groups,
+                    $candidate->recommendedProvider,
+                ),
             );
         }
 
