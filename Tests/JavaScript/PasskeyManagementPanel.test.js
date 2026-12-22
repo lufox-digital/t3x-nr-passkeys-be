@@ -215,6 +215,25 @@ describe('removing', () => {
     expect(byId('passkey-count').className).toBe('badge badge-info');
   });
 
+  it('leaves the focus where the user moved it while the list was loading', async () => {
+    await render();
+    let answerList;
+    const list = new Promise((resolve) => {
+      answerList = () => resolve({ credentials: [credentials[1]] });
+    });
+    respondWith(({ url }) => (url === '/list' ? list : { status: 'ok' }));
+    button('Remove passkey "Laptop"').click();
+    press(modals[0], 'remove');
+    await vi.waitFor(() => expect(requests.filter((request) => request.url === '/list')).toHaveLength(2));
+
+    byId('passkey-name-input').focus();
+    answerList();
+
+    await vi.waitFor(() => expect(document.querySelectorAll('#passkey-list-body tr')).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(document.activeElement).toBe(byId('passkey-name-input'));
+  });
+
   it('sends one request when the button of the dialog is pressed twice', async () => {
     await render();
     button('Remove passkey "Laptop"').click();

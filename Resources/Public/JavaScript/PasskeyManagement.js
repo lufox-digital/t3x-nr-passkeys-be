@@ -400,6 +400,11 @@ class PasskeyManagement {
     this.restoreFocus(focusAfter);
   }
 
+  /** Whether nothing on the page has the focus, as after the focused element was removed. */
+  hasNoFocus() {
+    return !document.activeElement || document.activeElement === document.body;
+  }
+
   /**
    * Focuses the element unless the user has moved the focus elsewhere on the
    * page. The second attempt is for the sudo mode dialog of TYPO3 14: it closes
@@ -408,7 +413,7 @@ class PasskeyManagement {
    */
   restoreFocus(element) {
     const focus = () => {
-      if (element && (!document.activeElement || document.activeElement === document.body)) {
+      if (element && this.hasNoFocus()) {
         element.focus();
       }
     };
@@ -573,7 +578,9 @@ class PasskeyManagement {
       }
       const index = this.rowIndexOf(removeBtn);
       await this.loadPasskeys();
-      this.focusRow(index);
+      if (this.hasNoFocus()) {
+        this.focusRow(index);
+      }
     }, { once: true });
   }
 

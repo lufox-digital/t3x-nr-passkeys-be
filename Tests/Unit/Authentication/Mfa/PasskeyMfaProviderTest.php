@@ -1003,6 +1003,30 @@ final class PasskeyMfaProviderTest extends TestCase
         );
     }
 
+    /**
+     * The passkey management belongs to a user who has passed the login, so an
+     * unknown view type must never show it.
+     */
+    #[Test]
+    public function anUnknownViewTypeAnswersTheLoginChallenge(): void
+    {
+        $panel = $this->createMock(PasskeyPanelInterface::class);
+        $panel
+            ->expects(self::never())
+            ->method('renderForMfaPage');
+
+        $html = (string) $this
+            ->subject(credentialRepository: $this->repositoryCounting(0), panel: $panel)
+            ->handleRequest(
+                $this->request(),
+                $this->propertyManager(['active' => true], hasEntry: true),
+                null,
+            )
+            ->getBody();
+
+        self::assertStringContainsString('data-nr-passkey-mfa="blocked"', $html);
+    }
+
     #[Test]
     public function theEditViewIsThePasskeyManagementPanel(): void
     {
