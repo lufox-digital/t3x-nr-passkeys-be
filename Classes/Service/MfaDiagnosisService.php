@@ -28,19 +28,12 @@ use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\EndTimeRestriction;
 use TYPO3\CMS\Core\Database\Query\Restriction\StartTimeRestriction;
-use TYPO3\CMS\Core\TypoScript\IncludeTree\IncludeNode\IncludeConditionInterface;
-use TYPO3\CMS\Core\TypoScript\IncludeTree\IncludeNode\IncludeInterface;
-use TYPO3\CMS\Core\TypoScript\IncludeTree\StringTreeBuilder;
-use TYPO3\CMS\Core\TypoScript\IncludeTree\Traverser\ConditionVerdictAwareIncludeTreeTraverser;
-use TYPO3\CMS\Core\TypoScript\IncludeTree\Visitor\IncludeTreeAstBuilderVisitor;
-use TYPO3\CMS\Core\TypoScript\IncludeTree\Visitor\IncludeTreeVisitorInterface;
-use TYPO3\CMS\Core\TypoScript\Tokenizer\TokenizerInterface;
-use TYPO3\CMS\Core\TypoScript\TypoScriptStringFactory;
 use TYPO3\CMS\Core\TypoScript\UserTsConfigFactory;
 use TYPO3\CMS\Core\Utility\Exception\MissingArrayPathException;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\StringUtility;
 
+use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_values;
@@ -57,7 +50,6 @@ use function set_error_handler;
 use function strcmp;
 use function strval;
 use function time;
-use function trim;
 use function unserialize;
 use function usort;
 
@@ -74,11 +66,9 @@ use function usort;
  * rows are read with all columns, as the core login reads them, so the
  * factory sees tsconfig_includes where the schema has it. Conditions are
  * evaluated by the core, in the context of the signed-in administrator, not
- * of the listed user. Each group and user TSconfig field is also parsed alone
- * to name where a value is set, once without its condition blocks and once
- * with all of them applied: a value that a condition block sets or changes is
- * marked conditional, not read as a value of the record. Included files are
- * named, not parsed.
+ * of the listed user. MfaTsConfigParser parses each group and user TSconfig
+ * field alone to name where a value is set. Included files are named, not
+ * parsed.
  *
  * Queries: the groups and the users once each, the passkey credentials once
  * (counted per user), and the passkey enforcement level is computed from the
@@ -111,16 +101,12 @@ final readonly class MfaDiagnosisService
 
     private const BOOLEAN_EXTENSION_SETTINGS = ['skipMfaOnPasskeyAuth', 'disablePasswordLogin', 'mfaSetupEmailConfirmation'];
 
-    private const TSCONFIG_PARSER_NAME = 'nr-passkeys-be-mfa-diagnosis';
-
     public function __construct(
         private ConnectionPool $connectionPool,
         private ConfigurationManager $configurationManager,
         private MfaProviderRegistry $mfaProviderRegistry,
         private GroupResolver $groupResolver,
-        private TypoScriptStringFactory $typoScriptStringFactory,
-        private StringTreeBuilder $stringTreeBuilder,
-        private TokenizerInterface $tokenizer,
+        private MfaTsConfigParser $tsConfigParser,
         private UserTsConfigFactory $userTsConfigFactory,
         private CredentialRepository $credentialRepository,
         private ExtensionConfigurationService $extensionConfigurationService,
@@ -246,7 +232,7 @@ final readonly class MfaDiagnosisService
                 title: self::scalarString($row['title'] ?? ''),
                 hidden: self::int($row['hidden'] ?? 0) !== 0,
                 mfaProviders: self::scalarString($row['mfa_providers'] ?? ''),
-                tsConfig: $this->parseTsConfig(self::scalarString($row['TSconfig'] ?? '')),
+                tsConfig: $this->tsConfigParser->parse(self::scalarString($row['TSconfig'] ?? '')),
                 enforcement: self::scalarString($row['passkey_enforcement'] ?? 'off'),
                 gracePeriodDays: self::int($row['passkey_grace_period_days'] ?? 0),
                 suspendedUntil: self::int($row['passkey_suspended_until'] ?? 0),
@@ -364,7 +350,7 @@ final readonly class MfaDiagnosisService
             mergedTsConfig: MfaTsConfig::fromTsConfigArray($this->userTsConfigFactory
                 ->create($backendUser)
                 ->getUserTsConfigArray()),
-            ownTsConfig: $this->parseTsConfig(self::scalarString($row['TSconfig'] ?? '')),
+            ownTsConfig: $this->tsConfigParser->parse(self::scalarString($row['TSconfig'] ?? '')),
             activeProviders: array_map(strval(...), array_keys($this->mfaProviderRegistry->getActiveProviders($backendUser))),
             lockedProviders: array_map(strval(...), array_keys($this->mfaProviderRegistry->getLockedProviders($backendUser))),
             enforcement: $enforcement ?? EnforcementLevel::Off,
@@ -446,17 +432,10 @@ final readonly class MfaDiagnosisService
             return true;
         }
 
-        if (!is_array($decoded)) {
-            return false;
-        }
-
-        foreach ($providerIds as $identifier) {
-            if (isset($decoded[$identifier]) && !is_array($decoded[$identifier])) {
-                return false;
-            }
-        }
-
-        return true;
+        return is_array($decoded) && array_filter(
+            $providerIds,
+            static fn (string $identifier): bool => isset($decoded[$identifier]) && !is_array($decoded[$identifier]),
+        ) === [];
     }
 
     /**
@@ -504,49 +483,6 @@ final readonly class MfaDiagnosisService
 
         // No maintainers configured: every admin counts, unless the key is set (empty).
         return !isset($sys['systemMaintainers']);
-    }
-
-    private function parseTsConfig(string $tsConfig): MfaTsConfig
-    {
-        if (trim($tsConfig) === '') {
-            return new MfaTsConfig();
-        }
-
-        return MfaTsConfig::fromTsConfigArrays(
-            $this->parseTsConfigWithoutConditions($tsConfig),
-            $this->typoScriptStringFactory
-                ->parseFromStringWithIncludes(self::TSCONFIG_PARSER_NAME, $tsConfig)
-                ->toArray(),
-        );
-    }
-
-    /**
-     * The field parsed as parseFromStringWithIncludes() parses it, but with
-     * every condition block, [ELSE] included, left out: the verdict of each
-     * condition is set to false before the traverser reaches its body.
-     *
-     * @return array<array-key, mixed>
-     */
-    private function parseTsConfigWithoutConditions(string $tsConfig): array
-    {
-        $includeTree = $this->stringTreeBuilder->getTreeFromString(self::TSCONFIG_PARSER_NAME, $tsConfig, $this->tokenizer);
-        $astBuilder  = GeneralUtility::makeInstance(IncludeTreeAstBuilderVisitor::class);
-        $noCondition = new class implements IncludeTreeVisitorInterface {
-            public function visitBeforeChildren(IncludeInterface $include, int $currentDepth): void
-            {
-                if ($include instanceof IncludeConditionInterface) {
-                    $include->setConditionVerdict(false);
-                }
-            }
-
-            public function visit(IncludeInterface $include, int $currentDepth): void {}
-        };
-
-        (new ConditionVerdictAwareIncludeTreeTraverser())->traverse($includeTree, [$noCondition, $astBuilder]);
-
-        return $astBuilder
-            ->getAst()
-            ->toArray();
     }
 
     /**
