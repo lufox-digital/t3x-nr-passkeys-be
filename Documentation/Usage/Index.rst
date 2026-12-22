@@ -247,8 +247,8 @@ skipped.
 
 ..  _usage-sudo-mode:
 
-Confirming sensitive operations with a passkey
-==============================================
+Confirming sensitive operations with a second factor
+====================================================
 
 Before a sensitive operation -- changing a password, creating an
 administrator, editing group permissions, setting up MFA -- TYPO3 asks you to
@@ -256,12 +256,23 @@ confirm your identity again. If you have a passkey, the dialog shows
 :guilabel:`Confirm with passkey` above the password field. One touch or glance
 confirms the operation; you do not need to type your password.
 
-The password field stays available, for example when your passkey is not at
-hand. The install tool password mode for system maintainers is not affected.
+If you have set up an authenticator app (TOTP) as second factor, the dialog
+also shows the field :guilabel:`Code from your authenticator app`, provided
+that your groups and the TSconfig allow this provider. Enter the six digits and
+select :guilabel:`Confirm with code`. This is the way for an account without a
+password you know, for example when you sign in through an identity provider:
+confirm with the code once and register a passkey.
+
+..  versionadded:: 1.3.0
+
+    The confirmation with the code of an authenticator app.
+
+The password field stays available, for example when your second factor is not
+at hand. The install tool password mode for system maintainers is not affected.
 
 ..  important::
 
-    The button needs TYPO3 12.4.32, 13.4.13, 14.3.0 or later. Older patch
+    Both need TYPO3 12.4.32, 13.4.13, 14.3.0 or later. Older patch
     levels of TYPO3 12 and 13 have no way for an extension to confirm the
     dialog, so the dialog shows the password field only.
 
@@ -271,6 +282,12 @@ hand. The install tool password mode for system maintainers is not affected.
     fingerprint or face), whatever the ``userVerification`` setting for
     login is. It is bound to your current session and to the one
     operation the dialog asked for; it cannot be reused.
+
+..  warning::
+
+    Wrong codes count as they do at the login. After three wrong codes in a
+    row TYPO3 locks the authenticator app, also for your next login. Another
+    second factor or an administrator then has to help you in.
 
 Confirming your email address when you set up a second factor
 =============================================================

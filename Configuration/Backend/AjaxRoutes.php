@@ -58,8 +58,9 @@ return [
     ],
     // Management read
     'passkeys_manage_list' => ['path' => '/passkeys/manage/list', 'target' => ManagementController::class . '::listAction', 'methods' => ['GET']],
-    // Confirming TYPO3's sudo-mode dialog with a passkey. These two must not
-    // carry a 'sudoMode' option themselves: they are how the user gets past it.
+    // Confirming TYPO3's sudo-mode dialog with a passkey or an authenticator app.
+    // These three must not carry a 'sudoMode' option themselves: they are how the
+    // user gets past it.
     'passkeys_sudo_mode_options' => [
         'path'    => '/passkeys/sudo-mode/options',
         'target'  => SudoModeController::class . '::optionsAction',
@@ -68,6 +69,11 @@ return [
     'passkeys_sudo_mode_verify' => [
         'path'    => '/passkeys/sudo-mode/verify',
         'target'  => SudoModeController::class . '::verifyAction',
+        'methods' => ['POST'],
+    ],
+    'passkeys_sudo_mode_totp' => [
+        'path'    => '/passkeys/sudo-mode/totp',
+        'target'  => SudoModeController::class . '::totpAction',
         'methods' => ['POST'],
     ],
     // Admin write operations (admin-level authentication checked in controller)

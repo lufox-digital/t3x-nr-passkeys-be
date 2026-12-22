@@ -17,6 +17,7 @@ use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
 use Netresearch\NrPasskeysBe\Service\SudoModeTokenService;
+use Netresearch\NrPasskeysBe\Service\SudoModeTotpService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -49,6 +50,8 @@ final class SudoModeControllerTest extends TestCase
 
     private SudoModeTokenService&MockObject $tokenService;
 
+    private SudoModeTotpService&MockObject $totpService;
+
     private SudoModeController $subject;
 
     protected function setUp(): void
@@ -58,11 +61,13 @@ final class SudoModeControllerTest extends TestCase
         $this->credentialRepository = $this->createMock(CredentialRepository::class);
         $this->rateLimiter          = $this->createMock(RateLimiterService::class);
         $this->tokenService         = $this->createMock(SudoModeTokenService::class);
+        $this->totpService          = $this->createMock(SudoModeTotpService::class);
         $this->subject              = new SudoModeController(
             $this->webAuthnService,
             $this->credentialRepository,
             $this->rateLimiter,
             $this->tokenService,
+            $this->totpService,
             new NullLogger(),
         );
 
@@ -131,7 +136,7 @@ final class SudoModeControllerTest extends TestCase
         $response = $this->subject->optionsAction($this->request([]));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['available' => false], $this->json($response));
+        self::assertSame(['available' => false, 'totp' => false], $this->json($response));
     }
 
     #[Test]
@@ -144,6 +149,7 @@ final class SudoModeControllerTest extends TestCase
             $this->credentialRepository,
             $this->rateLimiter,
             $this->tokenService,
+            $this->totpService,
             new NullLogger(),
             'TYPO3\CMS\Backend\Security\SudoMode\Event\NotInThisCore',
         );
@@ -157,7 +163,7 @@ final class SudoModeControllerTest extends TestCase
         $response = $subject->optionsAction($this->request([]));
 
         self::assertSame(200, $response->getStatusCode());
-        self::assertSame(['available' => false], $this->json($response));
+        self::assertSame(['available' => false, 'totp' => false], $this->json($response));
     }
 
     #[Test]
@@ -181,7 +187,10 @@ final class SudoModeControllerTest extends TestCase
             ->expects(self::never())
             ->method('issue');
 
-        self::assertSame(['available' => false], $this->json($this->subject->optionsAction($this->request([]))));
+        self::assertSame(
+            ['available' => false, 'totp' => false],
+            $this->json($this->subject->optionsAction($this->request([]))),
+        );
         self::assertSame(
             403,
             $this->subject
@@ -309,6 +318,8 @@ final class SudoModeControllerTest extends TestCase
 
         yield 'claim with odd characters' => [['claim' => 'a b/c', 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]];
 
+        yield 'claim with a line break' => [['claim' => "claim-1\n", 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]];
+
         yield 'no challenge token' => [['claim' => 'claim-1', 'credential' => ['id' => 'x']]];
 
         yield 'credential not an object' => [['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => 'x']];
@@ -378,6 +389,7 @@ final class SudoModeControllerTest extends TestCase
             $this->credentialRepository,
             $this->rateLimiter,
             $this->tokenService,
+            $this->totpService,
             $logger,
         );
         $this->credentialRepository
@@ -400,5 +412,265 @@ final class SudoModeControllerTest extends TestCase
 
         self::assertSame(500, $response->getStatusCode());
         self::assertSame(['error' => 'Failed to generate options'], $this->json($response));
+    }
+
+    #[Test]
+    public function aUserWithoutAPasskeyIsOfferedTheAuthenticatorApp(): void
+    {
+        $this->totpService
+            ->method('isAvailable')
+            ->with($GLOBALS['BE_USER'])
+            ->willReturn(true);
+
+        self::assertSame(
+            ['available' => false, 'totp' => true],
+            $this->json($this->subject->optionsAction($this->request([]))),
+        );
+    }
+
+    #[Test]
+    public function aUserWithAPasskeyIsOfferedTheAuthenticatorAppToo(): void
+    {
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $options = PublicKeyCredentialRequestOptions::create(challenge: random_bytes(32), rpId: 'example.com');
+        $this->webAuthnService
+            ->method('createAssertionOptions')
+            ->willReturn(
+                new AssertionOptions(options: $options, challengeToken: 'ct'),
+            );
+        $this->webAuthnService
+            ->method('serializeRequestOptions')
+            ->willReturn('{"challenge":"abc"}');
+
+        $data = $this->json($this->subject->optionsAction($this->request([])));
+
+        self::assertTrue($data['available']);
+        self::assertTrue($data['totp']);
+    }
+
+    #[Test]
+    public function theRateLimitOfThePasskeyLeavesTheAuthenticatorAppOnOffer(): void
+    {
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $this->rateLimiter
+            ->method('consumeRateLimit')
+            ->willThrowException(new RuntimeException('limit'));
+
+        $response = $this->subject->optionsAction($this->request([]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['available' => false, 'totp' => true], $this->json($response));
+    }
+
+    #[Test]
+    public function aFailureOfThePasskeyLeavesTheAuthenticatorAppOnOffer(): void
+    {
+        $this->credentialRepository
+            ->method('countByBeUser')
+            ->willReturn(1);
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $this->webAuthnService
+            ->method('createAssertionOptions')
+            ->willThrowException(new RuntimeException('no origin'));
+
+        $response = $this->subject->optionsAction($this->request([]));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['available' => false, 'totp' => true], $this->json($response));
+    }
+
+    #[Test]
+    public function aCorrectCodeYieldsATokenForThatClaim(): void
+    {
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $this->totpService
+            ->expects(self::once())
+            ->method('verify')
+            ->with(
+                self::isInstanceOf(ServerRequestInterface::class),
+                $GLOBALS['BE_USER'],
+                '123456',
+            )
+            ->willReturn(true);
+        $this->tokenService
+            ->expects(self::once())
+            ->method('issue')
+            ->with(7, 'session-a', 'claim-1')
+            ->willReturn(
+                'nrpk-sudo:token',
+            );
+
+        $response = $this->subject->totpAction($this->request(['claim' => 'claim-1', 'code' => '123456']));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame(['token' => 'nrpk-sudo:token'], $this->json($response));
+    }
+
+    /**
+     * @return iterable<string, array{bool}>
+     */
+    public static function availabilityAfterAWrongCode(): iterable
+    {
+        yield 'attempts left' => [true];
+
+        yield 'locked by this attempt' => [false];
+    }
+
+    #[Test]
+    #[DataProvider('availabilityAfterAWrongCode')]
+    public function aWrongCodeYieldsNoTokenAndSaysWhetherTheAppIsLocked(bool $stillAvailable): void
+    {
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturnOnConsecutiveCalls(true, $stillAvailable);
+        $this->totpService
+            ->method('verify')
+            ->willReturn(false);
+        $this->tokenService
+            ->expects(self::never())
+            ->method('issue');
+
+        $response = $this->subject->totpAction($this->request(['claim' => 'claim-1', 'code' => '000000']));
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(['error' => 'Verification failed', 'locked' => !$stillAvailable], $this->json($response));
+    }
+
+    #[Test]
+    public function anAppThatIsNotActiveOrIsLockedIsNeverAsked(): void
+    {
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(false);
+        $this->totpService
+            ->expects(self::never())
+            ->method('verify');
+
+        $response = $this->subject->totpAction($this->request(['claim' => 'claim-1', 'code' => '123456']));
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(['error' => 'Verification failed', 'locked' => true], $this->json($response));
+    }
+
+    #[Test]
+    public function aSwitchedUserCannotConfirmWithACode(): void
+    {
+        $backendUser = $GLOBALS['BE_USER'];
+        self::assertInstanceOf(MockObject::class, $backendUser);
+        $backendUser
+            ->method('getOriginalUserIdWhenInSwitchUserMode')
+            ->willReturn(1);
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $this->totpService
+            ->expects(self::never())
+            ->method('verify');
+
+        self::assertSame(
+            ['available' => false, 'totp' => false],
+            $this->json($this->subject->optionsAction($this->request([]))),
+        );
+        self::assertSame(
+            403,
+            $this->subject
+                ->totpAction($this->request(['claim' => 'claim-1', 'code' => '123456']))
+                ->getStatusCode(),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function incompleteCodeBodies(): iterable
+    {
+        yield 'no claim' => [['code' => '123456']];
+
+        yield 'claim with odd characters' => [['claim' => 'a b/c', 'code' => '123456']];
+
+        yield 'claim with a line break' => [['claim' => "claim-1\n", 'code' => '123456']];
+
+        yield 'no code' => [['claim' => 'claim-1']];
+
+        yield 'code too short' => [['claim' => 'claim-1', 'code' => '12345']];
+
+        yield 'code with a line break' => [['claim' => 'claim-1', 'code' => "123456\n"]];
+
+        yield 'code with letters' => [['claim' => 'claim-1', 'code' => '12345a']];
+
+        yield 'code not a string' => [['claim' => 'claim-1', 'code' => 123456]];
+    }
+
+    /**
+     * A malformed code must not use up one of the three attempts of the core.
+     *
+     * @param array<string, mixed> $body
+     */
+    #[Test]
+    #[DataProvider('incompleteCodeBodies')]
+    public function aMalformedCodeIsRejectedWithoutAnAttempt(array $body): void
+    {
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $this->totpService
+            ->expects(self::never())
+            ->method('verify');
+
+        self::assertSame(400, $this->subject
+            ->totpAction($this->request($body))
+            ->getStatusCode());
+    }
+
+    #[Test]
+    public function theRateLimitStopsACodeBeforeItIsChecked(): void
+    {
+        $this->totpService
+            ->method('isAvailable')
+            ->willReturn(true);
+        $this->rateLimiter
+            ->expects(self::once())
+            ->method('consumeRateLimit')
+            ->with('sudo_totp', '7')
+            ->willThrowException(
+                new RuntimeException('limit'),
+            );
+        $this->totpService
+            ->expects(self::never())
+            ->method('verify');
+
+        self::assertSame(
+            429,
+            $this->subject
+                ->totpAction($this->request(['claim' => 'claim-1', 'code' => '123456']))
+                ->getStatusCode(),
+        );
+    }
+
+    #[Test]
+    public function withoutABackendUserACodeAnswers401(): void
+    {
+        unset($GLOBALS['BE_USER']);
+
+        self::assertSame(
+            401,
+            $this->subject
+                ->totpAction($this->request(['claim' => 'claim-1', 'code' => '123456']))
+                ->getStatusCode(),
+        );
     }
 }

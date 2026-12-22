@@ -4,16 +4,19 @@
  */
 
 /**
- * "Confirm with passkey" in TYPO3's sudo-mode dialog.
+ * Confirms TYPO3's sudo-mode dialog with a second factor: a passkey, or the
+ * code of an authenticator app.
  *
  * TYPO3 asks for the password before sensitive operations (changing a
  * password, creating an admin, group permissions, MFA). The dialog is the
- * core element <typo3-backend-security-sudo-mode-form>; this module adds a
- * passkey button above its password field and leaves the field in place.
+ * core element <typo3-backend-security-sudo-mode-form>; this module adds the
+ * factors the user has set up above its password field and leaves the field in
+ * place. A user who signs in through an identity provider may have no password
+ * to type there.
  *
- * Flow:
- * 1. POST passkeys_sudo_mode_options: assertion options for the current user
- *    (none if the user has no passkey: then nothing is added).
+ * Flow of a passkey:
+ * 1. POST passkeys_sudo_mode_options: the factors of the current user and
+ *    assertion options (without any factor nothing is added).
  * 2. navigator.credentials.get() with user verification.
  * 3. POST passkeys_sudo_mode_verify: the server checks the assertion and
  *    returns a single-use token bound to user, session and claim.
@@ -21,6 +24,9 @@
  *    submitted. The core verify endpoint accepts it via SudoModeVerifyEvent,
  *    so redirects, AJAX replays and the modal behave exactly as with a
  *    password.
+ *
+ * Flow of a code: POST passkeys_sudo_mode_totp, the server checks the code with
+ * the core's TOTP provider and returns the same kind of token; then step 4.
  *
  * If anything here fails, the password field still works as before.
  */
@@ -31,6 +37,7 @@ const FORM_ELEMENT = 'typo3-backend-security-sudo-mode-form';
 const MARKER = 'nrPasskeySudo';
 // The server's challenge lifetime when the backend does not announce one.
 const DEFAULT_CHALLENGE_TTL_SECONDS = 120;
+const TOTP_INPUT_ID = 'nr-passkeys-sudo-totp-code';
 
 function translate(key, fallback) {
   return window.TYPO3?.lang?.[key] || fallback;
@@ -98,11 +105,52 @@ function errorMessage(err) {
   return translate('js.sudo.error.generic', 'Confirmation with the passkey failed. You can use your password instead.');
 }
 
+/** A refused request rejects with the core's AjaxResponse. */
+async function totpFailure(err) {
+  if (err?.response?.status === 429) {
+    return {
+      locked: false,
+      message: translate('js.sudo.totp.error.tooMany', 'Too many attempts. Wait a few minutes and try again.'),
+    };
+  }
+  let data = null;
+  if (err?.response?.status === 403) {
+    try {
+      data = await err.resolve();
+    } catch {
+      // The general message below.
+    }
+  }
+  if (data?.locked === true) {
+    return {
+      locked: true,
+      message: translate(
+        'js.sudo.totp.error.locked',
+        'The authenticator app can no longer confirm this dialog. TYPO3 locks it after three wrong codes in a row. Confirm with another method, or ask an administrator.',
+      ),
+    };
+  }
+  if (data?.locked === false) {
+    return {
+      locked: false,
+      message: translate(
+        'js.sudo.totp.error.wrong',
+        'The code is wrong or has expired. After three wrong codes in a row TYPO3 locks the authenticator app, also for the login.',
+      ),
+    };
+  }
+  return {
+    locked: false,
+    message: translate('js.sudo.totp.error.generic', 'The code could not be checked. Try again or use your password.'),
+  };
+}
+
 export class SudoModePasskey {
   options = null;
   optionsFetchedAt = 0;
   busy = false;
   container = null;
+  totp = null;
 
   constructor(formElement, credentialsApi) {
     this.formElement = formElement;
@@ -110,7 +158,7 @@ export class SudoModePasskey {
   }
 
   async initialize() {
-    if (!window.PublicKeyCredential || !this.credentialsApi || this.formElement.hasFatalError) {
+    if (this.formElement.hasFatalError) {
       return;
     }
     if (!ajaxUrl('passkeys_sudo_mode_options') || !ajaxUrl('passkeys_sudo_mode_verify')) {
@@ -125,10 +173,14 @@ export class SudoModePasskey {
     } catch {
       return;
     }
-    if (data?.available !== true) {
+    const factors = {
+      passkey: data?.available === true && !!window.PublicKeyCredential && !!this.credentialsApi,
+      totp: data?.totp === true && !!ajaxUrl('passkeys_sudo_mode_totp'),
+    };
+    if (!factors.passkey && !factors.totp) {
       return;
     }
-    this.render();
+    this.render(factors);
     this.sync();
   }
 
@@ -145,7 +197,7 @@ export class SudoModePasskey {
     return data;
   }
 
-  render() {
+  render(factors) {
     const form = this.formElement.querySelector('form');
     if (!form) {
       return;
@@ -153,11 +205,19 @@ export class SudoModePasskey {
     const container = document.createElement('div');
     container.className = 'nr-passkeys-sudo mb-3';
 
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn btn-primary w-100';
-    button.textContent = translate('js.sudo.button', 'Confirm with passkey');
-    button.addEventListener('click', () => this.confirm(button));
+    if (factors.passkey) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-primary w-100';
+      button.textContent = translate('js.sudo.button', 'Confirm with passkey');
+      button.addEventListener('click', () => this.confirm(button));
+      container.append(button);
+      this.button = button;
+    }
+    if (factors.totp) {
+      this.totp = this.createTotp(factors.passkey);
+      container.append(this.totp.element);
+    }
 
     const error = document.createElement('div');
     error.className = 'alert alert-danger mt-2 d-none';
@@ -167,11 +227,56 @@ export class SudoModePasskey {
     divider.className = 'text-body-secondary text-center small mt-3 mb-0';
     divider.textContent = translate('js.sudo.or', 'or confirm with your password');
 
-    container.append(button, error, divider);
+    container.append(error, divider);
     form.parentNode.insertBefore(container, form);
     this.container = container;
-    this.button = button;
     this.error = error;
+
+    // The button in the footer of the dialog submits the core form, whose
+    // password field is required. With a code and no password it means the code,
+    // except in install tool password mode, where the code field is hidden.
+    form.querySelector('input[type=password]')?.addEventListener('invalid', (event) => {
+      if (this.formElement.useInstallToolPassword !== true && this.totp && this.totp.input.value.trim() !== '') {
+        event.preventDefault();
+        void this.confirmTotp();
+      }
+    });
+  }
+
+  createTotp(belowPasskey) {
+    const element = document.createElement('div');
+    element.className = `nr-passkeys-sudo-totp${belowPasskey ? ' mt-3' : ''}`;
+
+    const label = document.createElement('label');
+    label.className = 'form-label';
+    label.htmlFor = TOTP_INPUT_ID;
+    label.textContent = translate('js.sudo.totp.label', 'Code from your authenticator app');
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = TOTP_INPUT_ID;
+    input.className = 'form-control';
+    input.inputMode = 'numeric';
+    input.autocomplete = 'one-time-code';
+    // Not inside a form of its own: the core looks for the one in the dialog.
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        void this.confirmTotp();
+      }
+    });
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `btn ${belowPasskey ? 'btn-default' : 'btn-primary'}`;
+    button.textContent = translate('js.sudo.totp.button', 'Confirm with code');
+    button.addEventListener('click', () => this.confirmTotp());
+
+    const group = document.createElement('div');
+    group.className = 'input-group';
+    group.append(input, button);
+    element.append(label, group);
+    return { element, input, button };
   }
 
   /** Hidden while the dialog is in install tool password mode. */
@@ -184,6 +289,66 @@ export class SudoModePasskey {
   showError(message) {
     this.error.textContent = message;
     this.error.classList.remove('d-none');
+  }
+
+  submitToken(data) {
+    if (!data || typeof data.token !== 'string') {
+      throw new Error('no token');
+    }
+    // The dialog changed to install tool password mode while the server
+    // answered: the field now belongs to that password.
+    if (this.formElement.useInstallToolPassword === true) {
+      return;
+    }
+
+    const form = this.formElement.querySelector('form');
+    const password = this.formElement.querySelector('input[type=password]');
+    if (!form || !password) {
+      throw new Error('form not found');
+    }
+    password.value = data.token;
+    form.requestSubmit();
+    // The core form reads the field while it handles the submit event. A
+    // token left there would be resubmitted as a password after a refusal.
+    password.value = '';
+  }
+
+  async confirmTotp() {
+    if (this.busy) {
+      return;
+    }
+    const { element, input, button } = this.totp;
+    const code = input.value.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      this.showError(translate('js.sudo.totp.error.format', 'Enter the six digits your authenticator app shows.'));
+      input.focus();
+      return;
+    }
+    this.busy = true;
+    button.disabled = true;
+    this.error.classList.add('d-none');
+    try {
+      const response = await new AjaxRequest(ajaxUrl('passkeys_sudo_mode_totp')).post(
+        { claim: claimIdFromVerifyUri(this.formElement.verifyActionUri), code },
+        { headers: { 'Content-Type': 'application/json' } },
+      );
+      const data = await response.resolve();
+      input.value = '';
+      this.submitToken(data);
+    } catch (err) {
+      const failure = await totpFailure(err);
+      input.value = '';
+      this.showError(failure.message);
+      if (failure.locked) {
+        element.remove();
+        (this.button ?? this.formElement.querySelector('input[type=password]'))?.focus();
+      } else {
+        input.focus();
+      }
+    } finally {
+      this.busy = false;
+      button.disabled = false;
+    }
   }
 
   async confirm(button) {
@@ -214,20 +379,7 @@ export class SudoModePasskey {
         { headers: { 'Content-Type': 'application/json' } },
       );
       const data = await response.resolve();
-      if (!data || typeof data.token !== 'string') {
-        throw new Error('no token');
-      }
-
-      const form = this.formElement.querySelector('form');
-      const password = this.formElement.querySelector('input[type=password]');
-      if (!form || !password) {
-        throw new Error('form not found');
-      }
-      password.value = data.token;
-      form.requestSubmit();
-      // The core form reads the field while it handles the submit event. A
-      // token left there would be resubmitted as a password after a refusal.
-      password.value = '';
+      this.submitToken(data);
     } catch (err) {
       this.showError(errorMessage(err));
     } finally {

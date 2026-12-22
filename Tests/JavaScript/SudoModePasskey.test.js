@@ -124,6 +124,22 @@ describe('SudoModePasskey', () => {
     expect(password.value).toBe('');
   });
 
+  it('leaves the field alone when the dialog changed to install tool password mode meanwhile', async () => {
+    answer(async (url) => (url === '/options' ? OPTIONS : { token: 'nrpk-sudo:t' }));
+    const { element, form, password } = sudoForm();
+    const subject = new SudoModePasskey(element, { get: vi.fn(async () => fakeAssertion()) });
+    await subject.initialize();
+
+    const confirmation = subject.confirm(subject.button);
+    element.useInstallToolPassword = true;
+    password.value = 'typed';
+    await confirmation;
+
+    expect(requests.some((request) => request.url === '/verify')).toBe(true);
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+    expect(password.value).toBe('typed');
+  });
+
   it('shows an error and leaves the password field alone when the passkey prompt is cancelled', async () => {
     answer(async () => OPTIONS);
     const err = new Error('cancelled');
@@ -389,5 +405,201 @@ describe('SudoModePasskey challenge lifetime', () => {
   it('keeps the challenge for half of the default lifetime without a setting', async () => {
     expect(await confirmAfter(50_000)).toBe(1);
     expect(await confirmAfter(70_000)).toBe(2);
+  });
+});
+
+describe('SudoModePasskey with an authenticator app', () => {
+  /** A rejected AjaxRequest: the core throws an AjaxResponse. */
+  function refusal(status, data) {
+    return { response: { status }, resolve: async () => data };
+  }
+
+  async function ready(onTotp, options = { available: false, totp: true }, credentials = { get: vi.fn() }) {
+    globalThis.TYPO3.settings.ajaxUrls.passkeys_sudo_mode_totp = '/totp';
+    answer(async (url, body) => (url === '/totp' ? onTotp(body) : options));
+    const parts = sudoForm();
+    const submitted = [];
+    parts.form.requestSubmit.mockImplementation(() => submitted.push(parts.password.value));
+    const subject = new SudoModePasskey(parts.element, credentials);
+    await subject.initialize();
+    return {
+      ...parts,
+      subject,
+      submitted,
+      code: parts.element.querySelector('.nr-passkeys-sudo-totp input'),
+      send: parts.element.querySelector('.nr-passkeys-sudo-totp button'),
+    };
+  }
+
+  const totpRequests = () => requests.filter((request) => request.url === '/totp');
+
+  it('offers a labelled code field without a passkey button', async () => {
+    const { element, code } = await ready(async () => ({ token: 't' }));
+
+    expect(element.querySelectorAll('.nr-passkeys-sudo button')).toHaveLength(1);
+    expect(element.querySelector(`label[for="${code.id}"]`)).not.toBeNull();
+    expect(code.autocomplete).toBe('one-time-code');
+    expect(code.inputMode).toBe('numeric');
+  });
+
+  it('offers the code field in a browser without WebAuthn', async () => {
+    delete window.PublicKeyCredential;
+    const { element, code } = await ready(async () => ({ token: 't' }), { ...OPTIONS, totp: true });
+
+    expect(code).not.toBeNull();
+    expect(element.querySelectorAll('.nr-passkeys-sudo button')).toHaveLength(1);
+  });
+
+  it('offers both to a user who has both', async () => {
+    const { subject, code } = await ready(async () => ({ token: 't' }), { ...OPTIONS, totp: true });
+
+    expect(subject.button).toBeDefined();
+    expect(code).not.toBeNull();
+  });
+
+  it('submits the server token through the core form', async () => {
+    const { send, code, submitted, password } = await ready(async () => ({ token: 'nrpk-sudo:t' }));
+
+    code.value = '123 456';
+    send.click();
+
+    await vi.waitFor(() => expect(submitted).toEqual(['nrpk-sudo:t']));
+    expect(totpRequests()[0].body).toEqual({ claim: 'claim-1', code: '123456' });
+    expect(password.value).toBe('');
+  });
+
+  it('confirms with the enter key', async () => {
+    const { code, submitted } = await ready(async () => ({ token: 't' }));
+
+    code.value = '123456';
+    code.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+    await vi.waitFor(() => expect(submitted).toEqual(['t']));
+  });
+
+  it('confirms with the button of the dialog when only the code is filled in', async () => {
+    // The footer button submits the core form, whose required password is empty.
+    const { code, password, submitted } = await ready(async () => ({ token: 't' }));
+
+    code.value = '123456';
+    expect(password.checkValidity()).toBe(false);
+
+    await vi.waitFor(() => expect(submitted).toEqual(['t']));
+  });
+
+  it('leaves an empty password field to the browser when there is no code', async () => {
+    const { password } = await ready(async () => ({ token: 't' }));
+    const invalid = new Event('invalid', { cancelable: true });
+
+    password.dispatchEvent(invalid);
+
+    expect(invalid.defaultPrevented).toBe(false);
+    expect(totpRequests()).toHaveLength(0);
+  });
+
+  it('moves the focus to the passkey button when the app is locked', async () => {
+    const { subject, send, code } = await ready(
+      async () => {
+        throw refusal(403, { error: 'Verification failed', locked: true });
+      },
+      { ...OPTIONS, totp: true },
+    );
+
+    code.value = '000000';
+    send.click();
+
+    await vi.waitFor(() => expect(code.isConnected).toBe(false));
+    expect(document.activeElement).toBe(subject.button);
+  });
+
+  it('does not send a hidden code in install tool password mode', async () => {
+    const { element, code, password } = await ready(async () => ({ token: 't' }));
+    code.value = '123456';
+    element.useInstallToolPassword = true;
+    const invalid = new Event('invalid', { cancelable: true });
+
+    password.dispatchEvent(invalid);
+
+    expect(invalid.defaultPrevented).toBe(false);
+    expect(totpRequests()).toHaveLength(0);
+  });
+
+  it('leaves the field alone when the dialog changed to install tool password mode meanwhile', async () => {
+    const { element, subject, code, form, password } = await ready(async () => ({ token: 't' }));
+    code.value = '123456';
+
+    const confirmation = subject.confirmTotp();
+    element.useInstallToolPassword = true;
+    password.value = 'typed';
+    await confirmation;
+
+    expect(totpRequests()).toHaveLength(1);
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+    expect(password.value).toBe('typed');
+  });
+
+  it('sends nothing for an incomplete code', async () => {
+    const { subject, send, code } = await ready(async () => ({ token: 't' }));
+
+    code.value = '1234';
+    send.click();
+
+    await vi.waitFor(() => expect(subject.error.classList.contains('d-none')).toBe(false));
+    expect(totpRequests()).toHaveLength(0);
+  });
+
+  it('empties the field after a wrong code and lets the user try again', async () => {
+    const { subject, send, code, form } = await ready(async () => {
+      throw refusal(403, { error: 'Verification failed', locked: false });
+    });
+
+    code.value = '000000';
+    send.click();
+
+    await vi.waitFor(() => expect(subject.error.textContent).toContain('wrong or has expired'));
+    expect(code.value).toBe('');
+    await vi.waitFor(() => expect(send.disabled).toBe(false));
+    expect(code.isConnected).toBe(true);
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+  });
+
+  it('removes the field when the app is locked and keeps the message', async () => {
+    const { subject, send, code, password } = await ready(async () => {
+      throw refusal(403, { error: 'Verification failed', locked: true });
+    });
+
+    code.value = '000000';
+    send.click();
+
+    await vi.waitFor(() => expect(subject.error.textContent).toContain('can no longer confirm'));
+    expect(code.isConnected).toBe(false);
+    expect(subject.error.isConnected).toBe(true);
+    expect(document.activeElement).toBe(password);
+    // The password is the only way left; its empty field is the browser's again.
+    const invalid = new Event('invalid', { cancelable: true });
+    password.dispatchEvent(invalid);
+    expect(invalid.defaultPrevented).toBe(false);
+  });
+
+  it('says so when there were too many attempts', async () => {
+    const { subject, send, code } = await ready(async () => {
+      throw refusal(429, { error: 'Too many attempts' });
+    });
+
+    code.value = '000000';
+    send.click();
+
+    await vi.waitFor(() => expect(subject.error.textContent).toContain('Too many attempts'));
+  });
+
+  it('shows a general message when the answer cannot be read', async () => {
+    const { subject, send, code } = await ready(async () => {
+      throw new Error('network');
+    });
+
+    code.value = '000000';
+    send.click();
+
+    await vi.waitFor(() => expect(subject.error.textContent).toContain('could not be checked'));
   });
 });

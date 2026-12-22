@@ -471,6 +471,27 @@
             <trans-unit id="js.sudo.error.generic" resname="js.sudo.error.generic">
                 <source>Confirmation with the passkey failed. You can use your password instead.</source>
             </trans-unit>
+            <trans-unit id="js.sudo.totp.label" resname="js.sudo.totp.label">
+                <source>Code from your authenticator app</source>
+            </trans-unit>
+            <trans-unit id="js.sudo.totp.button" resname="js.sudo.totp.button">
+                <source>Confirm with code</source>
+            </trans-unit>
+            <trans-unit id="js.sudo.totp.error.format" resname="js.sudo.totp.error.format">
+                <source>Enter the six digits your authenticator app shows.</source>
+            </trans-unit>
+            <trans-unit id="js.sudo.totp.error.wrong" resname="js.sudo.totp.error.wrong">
+                <source>The code is wrong or has expired. After three wrong codes in a row TYPO3 locks the authenticator app, also for the login.</source>
+            </trans-unit>
+            <trans-unit id="js.sudo.totp.error.locked" resname="js.sudo.totp.error.locked">
+                <source>The authenticator app can no longer confirm this dialog. TYPO3 locks it after three wrong codes in a row. Confirm with another method, or ask an administrator.</source>
+            </trans-unit>
+            <trans-unit id="js.sudo.totp.error.tooMany" resname="js.sudo.totp.error.tooMany">
+                <source>Too many attempts. Wait a few minutes and try again.</source>
+            </trans-unit>
+            <trans-unit id="js.sudo.totp.error.generic" resname="js.sudo.totp.error.generic">
+                <source>The code could not be checked. Try again or use your password.</source>
+            </trans-unit>
             <trans-unit id="js.button.cancel" resname="js.button.cancel">
                 <source>Cancel</source>
             </trans-unit>
