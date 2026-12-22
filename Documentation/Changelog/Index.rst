@@ -9,6 +9,35 @@
 Changelog
 =========
 
+1.4.0
+=====
+
+Upgrading from 1.3
+------------------
+
+- No database or configuration change is needed.
+
+Added
+-----
+
+- The edit page of the MFA provider "Passkey" (Multi-factor authentication,
+  "Edit / Change") shows the passkey list of the user settings: add a
+  passkey with a name, rename and remove passkeys without leaving the page.
+  An administrator who switched to the user sees the list without these
+  controls, there and in the user settings.
+
+Fixed
+-----
+
+- Passkey list: "Rename", "Remove" and Enter in the name field no longer
+  submit the form of the page around the list, Escape discards a new name
+  instead of saving it, and the dialog that confirms a removal shows special
+  characters in the name correctly. The buttons name their passkey for
+  screen readers, the outcome of each change is announced, the focus stays
+  in the list, and the table scrolls inside its frame on narrow screens.
+- Registering a passkey on TYPO3 12.4 no longer fails with an error 503 when
+  version 6.4 of ``symfony/uid`` is installed.
+
 1.3.0
 =====
 

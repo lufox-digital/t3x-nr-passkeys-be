@@ -13,6 +13,31 @@ describes the versions up to 1.1.0.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-23
+
+### Upgrading from 1.3
+
+- No database or configuration change is needed.
+
+### Added
+
+- The edit page of the MFA provider "Passkey" (Multi-factor authentication,
+  "Edit / Change") shows the passkey list of the user settings: add a passkey
+  with a name, rename and remove passkeys without leaving the page. An
+  administrator who switched to the user sees the list without these controls,
+  there and in the user settings.
+
+### Fixed
+
+- Passkey list: "Rename", "Remove" and Enter in the name field no longer submit
+  the form of the page around the list, Escape discards a new name instead of
+  saving it, and the dialog that confirms a removal shows special characters in
+  the name correctly. The buttons name their passkey for screen readers, the
+  outcome of each change is announced, the focus stays in the list, and the
+  table scrolls inside its frame on narrow screens.
+- Registering a passkey on TYPO3 12.4 no longer fails with an error 503 when
+  version 6.4 of `symfony/uid` is installed.
+
 ## [1.3.0] - 2026-12-22
 
 ### Upgrading from 1.2
@@ -96,7 +121,8 @@ describes the versions up to 1.1.0.
 
 See [`Documentation/Changelog/Index.rst`](Documentation/Changelog/Index.rst).
 
-[Unreleased]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.1.0...v1.1.1
