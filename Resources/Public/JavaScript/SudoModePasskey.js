@@ -126,7 +126,7 @@ async function totpFailure(err) {
       locked: true,
       message: translate(
         'js.sudo.totp.error.locked',
-        'The authenticator app is locked after too many wrong codes. Confirm with another method, or ask an administrator to reset your authenticator app.',
+        'The authenticator app can no longer confirm this dialog. TYPO3 locks it after three wrong codes in a row. Confirm with another method, or ask an administrator.',
       ),
     };
   }
@@ -294,6 +294,11 @@ export class SudoModePasskey {
   submitToken(data) {
     if (!data || typeof data.token !== 'string') {
       throw new Error('no token');
+    }
+    // The dialog changed to install tool password mode while the server
+    // answered: the field now belongs to that password.
+    if (this.formElement.useInstallToolPassword === true) {
+      return;
     }
 
     const form = this.formElement.querySelector('form');

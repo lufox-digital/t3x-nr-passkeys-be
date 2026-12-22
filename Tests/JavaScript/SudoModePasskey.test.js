@@ -124,6 +124,22 @@ describe('SudoModePasskey', () => {
     expect(password.value).toBe('');
   });
 
+  it('leaves the field alone when the dialog changed to install tool password mode meanwhile', async () => {
+    answer(async (url) => (url === '/options' ? OPTIONS : { token: 'nrpk-sudo:t' }));
+    const { element, form, password } = sudoForm();
+    const subject = new SudoModePasskey(element, { get: vi.fn(async () => fakeAssertion()) });
+    await subject.initialize();
+
+    const confirmation = subject.confirm(subject.button);
+    element.useInstallToolPassword = true;
+    password.value = 'typed';
+    await confirmation;
+
+    expect(requests.some((request) => request.url === '/verify')).toBe(true);
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+    expect(password.value).toBe('typed');
+  });
+
   it('shows an error and leaves the password field alone when the passkey prompt is cancelled', async () => {
     answer(async () => OPTIONS);
     const err = new Error('cancelled');
@@ -508,6 +524,20 @@ describe('SudoModePasskey with an authenticator app', () => {
     expect(totpRequests()).toHaveLength(0);
   });
 
+  it('leaves the field alone when the dialog changed to install tool password mode meanwhile', async () => {
+    const { element, subject, code, form, password } = await ready(async () => ({ token: 't' }));
+    code.value = '123456';
+
+    const confirmation = subject.confirmTotp();
+    element.useInstallToolPassword = true;
+    password.value = 'typed';
+    await confirmation;
+
+    expect(totpRequests()).toHaveLength(1);
+    expect(form.requestSubmit).not.toHaveBeenCalled();
+    expect(password.value).toBe('typed');
+  });
+
   it('sends nothing for an incomplete code', async () => {
     const { subject, send, code } = await ready(async () => ({ token: 't' }));
 
@@ -541,7 +571,7 @@ describe('SudoModePasskey with an authenticator app', () => {
     code.value = '000000';
     send.click();
 
-    await vi.waitFor(() => expect(subject.error.textContent).toContain('locked'));
+    await vi.waitFor(() => expect(subject.error.textContent).toContain('can no longer confirm'));
     expect(code.isConnected).toBe(false);
     expect(subject.error.isConnected).toBe(true);
     expect(document.activeElement).toBe(password);

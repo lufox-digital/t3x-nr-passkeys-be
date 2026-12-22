@@ -257,13 +257,18 @@ confirm your identity again. If you have a passkey, the dialog shows
 confirms the operation; you do not need to type your password.
 
 If you have set up an authenticator app (TOTP) as second factor, the dialog
-also shows the field :guilabel:`Code from your authenticator app`, provided that
-your groups and the TSconfig allow this provider. Enter the six digits and select :guilabel:`Confirm with code`. This is the way for an account
-without a password you know, for example when you sign in through an identity
-provider: confirm with the code once and register a passkey.
+also shows the field :guilabel:`Code from your authenticator app`, provided
+that your groups and the TSconfig allow this provider. Enter the six digits and
+select :guilabel:`Confirm with code`. This is the way for an account without a
+password you know, for example when you sign in through an identity provider:
+confirm with the code once and register a passkey.
 
-The password field stays available, for example when your second factor is not at
-hand. The install tool password mode for system maintainers is not affected.
+..  versionadded:: 1.3.0
+
+    The confirmation with the code of an authenticator app.
+
+The password field stays available, for example when your second factor is not
+at hand. The install tool password mode for system maintainers is not affected.
 
 ..  important::
 

@@ -47,6 +47,8 @@ final class SudoModeTotpTest extends FunctionalTestCase
 {
     private const SECRET = 'JBSWY3DPEHPK3PXP';
 
+    private const REFUSED = 'Verification failed';
+
     protected array $coreExtensionsToLoad = ['setup'];
 
     protected array $testExtensionsToLoad = ['netresearch/nr-passkeys-be'];
@@ -218,16 +220,16 @@ final class SudoModeTotpTest extends FunctionalTestCase
     public function wrongCodesCountInTheCoreAndLockTheApp(): void
     {
         self::assertSame(
-            ['error' => 'Verification failed', 'locked' => false],
+            ['error' => self::REFUSED, 'locked' => false],
             $this->json($this->submit($this->wrongCode())),
         );
         self::assertSame(1, $this->storedAttempts());
         self::assertSame(
-            ['error' => 'Verification failed', 'locked' => false],
+            ['error' => self::REFUSED, 'locked' => false],
             $this->json($this->submit($this->wrongCode())),
         );
         self::assertSame(
-            ['error' => 'Verification failed', 'locked' => true],
+            ['error' => self::REFUSED, 'locked' => true],
             $this->json($this->submit($this->wrongCode())),
         );
         self::assertSame(3, $this->storedAttempts());

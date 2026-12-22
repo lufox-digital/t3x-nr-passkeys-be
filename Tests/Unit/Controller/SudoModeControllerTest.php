@@ -318,6 +318,8 @@ final class SudoModeControllerTest extends TestCase
 
         yield 'claim with odd characters' => [['claim' => 'a b/c', 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]];
 
+        yield 'claim with a line break' => [['claim' => "claim-1\n", 'challengeToken' => 'ct', 'credential' => ['id' => 'x']]];
+
         yield 'no challenge token' => [['claim' => 'claim-1', 'credential' => ['id' => 'x']]];
 
         yield 'credential not an object' => [['claim' => 'claim-1', 'challengeToken' => 'ct', 'credential' => 'x']];
@@ -599,6 +601,8 @@ final class SudoModeControllerTest extends TestCase
         yield 'no claim' => [['code' => '123456']];
 
         yield 'claim with odd characters' => [['claim' => 'a b/c', 'code' => '123456']];
+
+        yield 'claim with a line break' => [['claim' => "claim-1\n", 'code' => '123456']];
 
         yield 'no code' => [['claim' => 'claim-1']];
 
