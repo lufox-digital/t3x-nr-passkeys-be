@@ -20,6 +20,12 @@ INSERT INTO be_users (username, password, admin, mfa)
 SELECT 'e2e_passkey_totp', password, 1,
        '{"totp":{"secret":"JBSWY3DPEHPK3PXP","active":true,"attempts":0}}'
 FROM be_users WHERE username = @e2e_admin_username AND deleted = 0 LIMIT 1;
+-- An admin whose only second factor is an authenticator app, for the sudo mode
+-- dialog (Tests/E2E/sudo-mode-totp.spec.ts).
+INSERT INTO be_users (username, password, admin, mfa)
+SELECT 'e2e_sudo_totp', password, 1,
+       '{"totp":{"secret":"JBSWY3DPEHPK3PXP","active":true,"attempts":0}}'
+FROM be_users WHERE username = @e2e_admin_username AND deleted = 0 LIMIT 1;
 -- An admin who must set up MFA and has no provider yet, for the MFA provider
 -- "Passkey" on the core setup page.
 INSERT INTO be_users (username, password, admin, TSconfig)

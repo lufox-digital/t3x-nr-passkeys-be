@@ -19,7 +19,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Controller/ManagementController.php` | Authenticated: register, list, rename, remove own passkeys |
 | `Controller/AdminController.php` | Admin-only JSON API: list/revoke passkeys, update enforcement, send reminders |
 | `Controller/AdminModuleController.php` | Backend module: admin dashboard with adoption stats and enforcement controls |
-| `Controller/SudoModeController.php` | AJAX `/passkeys/sudo-mode/options` and `/verify` (not Sudo Mode routes themselves): passkey assertion for TYPO3's Sudo Mode dialog, answers a single-use token |
+| `Controller/SudoModeController.php` | AJAX `/passkeys/sudo-mode/options`, `/verify` and `/totp` (not Sudo Mode routes themselves): passkey assertion or authenticator app code for TYPO3's Sudo Mode dialog, answers a single-use token |
 | `Controller/JsonBodyTrait.php` | Shared JSON request body parsing for all controllers |
 | `Utility/TranslationTrait.php` | Shared translation helper with fallback (uses $GLOBALS['LANG']) |
 | `Controller/BackendUserTrait.php` | Extracts authenticated user from $GLOBALS['BE_USER'] as AuthenticatedUser DTO |
@@ -47,6 +47,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Service/CredentialRepository.php` | Database CRUD via TYPO3 QueryBuilder |
 | `Service/RateLimiterService.php` | Per-endpoint rate limiting + account lockout |
 | `Service/SudoModeTokenService.php` | Single-use Sudo Mode token bound to user, session and claim, signed with its own context |
+| `Service/SudoModeTotpService.php` | Checks a code for the Sudo Mode dialog with the core TOTP provider, which counts wrong attempts and locks itself |
 | `Service/EnforcementService.php` | Evaluates enforcement level and grace period for a user |
 | `Service/AdoptionStatsService.php` | Calculates adoption metrics for dashboard |
 | `Service/ExtensionConfigurationService.php` | Reads extension configuration + centralized encryptionKey access |
