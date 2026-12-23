@@ -14,7 +14,9 @@ use Netresearch\NrPasskeysBe\Utility\PasskeyPanelInterface;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use TYPO3\CMS\Core\Information\Typo3Version;
+use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
@@ -22,6 +24,7 @@ use function htmlspecialchars;
 use function is_array;
 use function is_numeric;
 use function is_string;
+use function sprintf;
 use function strlen;
 
 /**
@@ -101,7 +104,13 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
             'emailCode'       => (string) $uriBuilder->buildUriFromRoute('ajax_passkeys_manage_email_code'),
         ];
 
-        return $this->buildHtml($passkeyCount, $urls, $onMfaPage, self::isReadOnlyFor($backendUser));
+        return $this->buildHtml(
+            $passkeyCount,
+            $urls,
+            $onMfaPage,
+            self::isReadOnlyFor($backendUser),
+            self::defaultSecondFactorTitle(GeneralUtility::makeInstance(MfaProviderRegistry::class), $backendUser),
+        );
     }
 
     /**
@@ -114,15 +123,45 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
     }
 
     /**
+     * Title of the MFA provider the core asks for first after a password login;
+     * empty without an active provider.
+     */
+    public static function defaultSecondFactorTitle(
+        MfaProviderRegistry $registry,
+        BackendUserAuthentication $backendUser,
+    ): string {
+        $title = $registry
+            ->getFirstAuthenticationAwareProvider($backendUser)
+            ?->getTitle() ?? '';
+        $languageService = $GLOBALS['LANG'] ?? null;
+        $translated      = $title !== '' && $languageService instanceof LanguageService ? $languageService->sL($title) : '';
+
+        return $translated !== '' ? $translated : $title;
+    }
+
+    /**
      * No control of the panel has a name attribute and every button is
      * type="button": both pages put the panel inside a core form.
      *
-     * @param array<string, string> $urls      Token-protected backend route URLs
-     * @param bool                  $onMfaPage Whether the panel is on the edit page of the MFA provider
-     * @param bool                  $readOnly  Whether to list the passkeys without controls
+     * @param array<string, string> $urls                Token-protected backend route URLs
+     * @param bool                  $onMfaPage           Whether the panel is on the edit page of the MFA provider
+     * @param bool                  $readOnly            Whether to list the passkeys without controls
+     * @param string                $defaultSecondFactor Title of the provider asked for first after a password login
      */
-    public function buildHtml(int $passkeyCount, array $urls, bool $onMfaPage = false, bool $readOnly = false): string
-    {
+    public function buildHtml(
+        int $passkeyCount,
+        array $urls,
+        bool $onMfaPage = false,
+        bool $readOnly = false,
+        string $defaultSecondFactor = '',
+    ): string {
+        $defaultNotice = sprintf(
+            $this->translate(
+                'manage.defaultSecondFactor',
+                'Default second factor: %s. TYPO3 asks for it first after a password login.',
+            ),
+            $defaultSecondFactor,
+        );
         $infoText = $this->translate(
             'manage.info.passkeys',
             'Passkeys replace your password with biometric or device-based authentication (fingerprint, face, security key). We recommend registering at least two passkeys for backup — for example, your laptop and your phone.',
@@ -145,6 +184,10 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
             'mfa.edit.noPasskeys',
             'No passkeys registered. While this provider is active, a password login can ask for a passkey. Add a passkey or deactivate this provider.',
         ) : $this->translate('manage.noPasskeys', 'No passkeys registered.');
+        $saveNotice = $this->translate(
+            'mfa.edit.saveNotice',
+            'Adding, renaming or removing a passkey takes effect immediately. "Save" only stores the default provider setting of this page.',
+        );
         $newNameLabel   = $this->translate('manage.register.label', 'Name of the new passkey');
         $readOnlyNotice = $this->translate(
             'manage.switchUser',
@@ -178,10 +221,17 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
         $newNameLabel       = htmlspecialchars($newNameLabel, ENT_QUOTES, 'UTF-8');
         $readOnlyNotice     = htmlspecialchars($readOnlyNotice, ENT_QUOTES, 'UTF-8');
         $infoText           = htmlspecialchars($infoText, ENT_QUOTES, 'UTF-8');
+        $saveNotice         = htmlspecialchars($saveNotice, ENT_QUOTES, 'UTF-8');
         $heading            = $onMfaPage ? 'h2' : self::headingTag();
 
         // The MFA page explains the passkey above the panel.
-        $intro         = $onMfaPage ? '' : self::callout('info', $infoText);
+        $intro = $onMfaPage ? '' : self::callout('info', $infoText);
+
+        // The MFA page has the setting itself; the user settings of the core do not name the default.
+        $defaultHint = $onMfaPage || $defaultSecondFactor === '' ? '' : '<p id="passkey-default-second-factor">' . htmlspecialchars($defaultNotice, ENT_QUOTES, 'UTF-8') . '</p>';
+
+        // The core puts its save buttons on the MFA page. They do not touch the passkeys.
+        $saveHint      = $onMfaPage && !$readOnly ? '<p id="passkey-save-notice">' . $saveNotice . '</p>' : '';
         $readOnlyFlag  = $readOnly ? 'true' : 'false';
         $actionsHeader = $readOnly ? '' : '<th scope="col">' . $actionsLabel . '</th>';
         $controls      = $readOnly ? self::callout('warning', $readOnlyNotice) : <<<HTML
@@ -198,6 +248,7 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
 
         return <<<HTML
             <style>.passkey-name-input{max-width:200px}</style>
+            {$defaultHint}
             {$intro}
             <div id="passkey-management-container"
                  data-list-url="{$listUrl}"
@@ -209,6 +260,7 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
                  data-read-only="{$readOnlyFlag}">
                 <{$heading}>{$title} <span class="badge {$countBadgeClass}" id="passkey-count">{$passkeyCount}</span></{$heading}>
                 <p class="text-muted">{$description}</p>
+                {$saveHint}
                 {$controls}
                 <div id="passkey-status" class="visually-hidden" role="status"></div>
                 <div id="passkey-empty" class="callout callout-info d-none" role="status" aria-live="polite"><div class="callout-content"><div class="callout-body">{$noPasskeys}</div></div></div>

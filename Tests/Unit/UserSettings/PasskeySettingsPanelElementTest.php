@@ -19,6 +19,8 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderManifestInterface;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use TYPO3\CMS\Core\Http\Uri;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Page\PageRenderer;
@@ -40,6 +42,8 @@ final class PasskeySettingsPanelElementTest extends TestCase
 
     private PasskeySettingsPanel $panel;
 
+    private MfaProviderRegistry $mfaProviderRegistry;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,6 +61,7 @@ final class PasskeySettingsPanelElementTest extends TestCase
             ->willReturnCallback(
                 static fn (string $routeName): Uri => new Uri('/typo3/ajax/passkeys/' . $routeName . '?token=test'),
             );
+        $this->mfaProviderRegistry                          = new MfaProviderRegistry();
         $this->panel                                        = new PasskeySettingsPanel();
         $GLOBALS['TYPO3_CONF_VARS']['SYS']['encryptionKey'] = str_repeat('a', 64);
         $languageService                                    = $this->createMock(LanguageService::class);
@@ -201,6 +206,33 @@ final class PasskeySettingsPanelElementTest extends TestCase
     }
 
     #[Test]
+    public function theDefaultSecondFactorIsNamed(): void
+    {
+        $provider = $this->createMock(MfaProviderManifestInterface::class);
+        $provider
+            ->method('getIdentifier')
+            ->willReturn('passkey');
+        $provider
+            ->method('getTitle')
+            ->willReturn('LLL:EXT:x/locallang.xlf:passkeyTitle');
+        $provider
+            ->method('isActive')
+            ->willReturn(true);
+        $this->mfaProviderRegistry->registerProvider($provider);
+        $GLOBALS['LANG'] = $this->createMock(LanguageService::class);
+        $GLOBALS['LANG']
+            ->method('sL')
+            ->willReturnCallback(
+                static fn (string $key): string => $key === 'LLL:EXT:x/locallang.xlf:passkeyTitle' ? 'Passkey title' : '',
+            );
+        $this->setUpBackendUser(1);
+        $result = $this
+            ->createSubject()
+            ->render();
+        self::assertStringContainsString('Default second factor: Passkey title.', $result['html'] ?? '');
+    }
+
+    #[Test]
     public function renderReturnsArrayWithHtmlKey(): void
     {
         $this->setUpBackendUser(1);
@@ -235,6 +267,7 @@ final class PasskeySettingsPanelElementTest extends TestCase
             $this->uriBuilder,
             $this->pageRenderer,
             $this->panel,
+            $this->mfaProviderRegistry,
         );
         $subject->setData($data);
 

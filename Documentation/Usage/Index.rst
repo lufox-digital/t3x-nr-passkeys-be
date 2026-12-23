@@ -221,7 +221,13 @@ In both places you can:
 - **Remove** a passkey you no longer need.
 
 Each change is saved at once, after TYPO3 asked you to confirm your identity.
-The button :guilabel:`Save` of the page belongs to the other settings on it.
+The button :guilabel:`Save` of the page does not change your passkeys. On the edit page
+of the MFA provider it only stores :guilabel:`Use as default provider`, and its
+success message is about that setting.
+
+TYPO3 asks for your default provider first after a password login.
+:guilabel:`User Settings` names it above the passkeys, and a star marks it on the MFA
+overview.
 
 An administrator who switched to your user sees the list, but cannot add,
 rename or remove a passkey.

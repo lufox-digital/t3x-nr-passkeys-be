@@ -14,6 +14,7 @@ use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use TYPO3\CMS\Backend\Form\Element\AbstractFormElement;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use TYPO3\CMS\Core\Page\PageRenderer;
 
 use function htmlspecialchars;
@@ -42,6 +43,7 @@ final class PasskeySettingsPanelElement extends AbstractFormElement
         private readonly UriBuilder $uriBuilder,
         private readonly PageRenderer $pageRenderer,
         private readonly PasskeySettingsPanel $panel,
+        private readonly MfaProviderRegistry $mfaProviderRegistry,
     ) {}
 
     /**
@@ -105,7 +107,12 @@ final class PasskeySettingsPanelElement extends AbstractFormElement
             'remove'          => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_remove'),
             'emailCode'       => (string) $this->uriBuilder->buildUriFromRoute('ajax_passkeys_manage_email_code'),
         ];
-        $resultArray['html'] = $this->panel->buildHtml($passkeyCount, $urls, readOnly: PasskeySettingsPanel::isReadOnlyFor($backendUser));
+        $resultArray['html'] = $this->panel->buildHtml(
+            $passkeyCount,
+            $urls,
+            readOnly: PasskeySettingsPanel::isReadOnlyFor($backendUser),
+            defaultSecondFactor: PasskeySettingsPanel::defaultSecondFactorTitle($this->mfaProviderRegistry, $backendUser),
+        );
 
         return $resultArray;
     }
