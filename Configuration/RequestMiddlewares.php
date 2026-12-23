@@ -17,11 +17,13 @@ $coreAuthentication = 'typo3/cms-backend/authentication';
 return [
     'frontend' => [
         // Answers /.well-known/webauthn on the rpId host (WebAuthn related
-        // origin requests) before any site or page handling.
+        // origin requests) before any site or page handling. Both anchors are
+        // needed: TYPO3 declares no order between its site resolver and its eID
+        // handler, and an anchor at only one can pull it in front of the other.
         'netresearch/nr-passkeys-be/related-origins-document' => [
             'target' => RelatedOriginsDocument::class,
             'after'  => ['typo3/cms-core/normalized-params-attribute'],
-            'before' => ['typo3/cms-frontend/eid'],
+            'before' => ['typo3/cms-frontend/site', 'typo3/cms-frontend/eid'],
         ],
     ],
     'backend' => [
