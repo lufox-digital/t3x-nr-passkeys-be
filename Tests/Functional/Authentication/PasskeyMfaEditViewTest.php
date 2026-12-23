@@ -94,7 +94,7 @@ final class PasskeyMfaEditViewTest extends FunctionalTestCase
             ->getDescription();
 
         self::assertStringContainsString(
-            'select "Edit / Change" in the overview to add, rename or remove passkeys. A star in the overview marks your default provider.',
+            'The page "Edit / Change" of this provider lists your passkeys: add, rename or remove them there. In the overview, a star marks your default provider.',
             $GLOBALS['LANG']->sL($description),
         );
     }

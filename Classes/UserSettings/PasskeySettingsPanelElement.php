@@ -111,7 +111,7 @@ final class PasskeySettingsPanelElement extends AbstractFormElement
             $passkeyCount,
             $urls,
             readOnly: PasskeySettingsPanel::isReadOnlyFor($backendUser),
-            defaultSecondFactor: PasskeySettingsPanel::defaultSecondFactorTitle($this->mfaProviderRegistry, $backendUser),
+            defaultSecondFactor: $this->panel->defaultSecondFactorText($this->mfaProviderRegistry, $backendUser),
         );
 
         return $resultArray;

@@ -220,7 +220,13 @@
                 <source>Cancel</source>
             </trans-unit>
             <trans-unit id="manage.defaultSecondFactor" resname="manage.defaultSecondFactor">
-                <source>Default second factor: %s. TYPO3 asks for it first after a password login.</source>
+                <source>Default second factor:</source>
+            </trans-unit>
+            <trans-unit id="manage.defaultSecondFactor.set" resname="manage.defaultSecondFactor.set">
+                <source>%s. TYPO3 asks for it first after a password login.</source>
+            </trans-unit>
+            <trans-unit id="manage.defaultSecondFactor.unset" resname="manage.defaultSecondFactor.unset">
+                <source>none chosen. TYPO3 asks for %s first after a password login.</source>
             </trans-unit>
             <trans-unit id="manage.info.passkeys" resname="manage.info.passkeys">
                 <source>Passkeys replace your password with biometric or device-based authentication (fingerprint, face, security key). We recommend registering at least two passkeys for backup — for example, your laptop and your phone.</source>
@@ -1024,7 +1030,7 @@
                 <source>Passkey</source>
             </trans-unit>
             <trans-unit id="mfa.description" resname="mfa.description">
-                <source>Sign in with a passkey: your fingerprint, your face, your device PIN or a security key. Chosen as second factor, the passkey confirms a password login. A passkey login can skip this step, depending on the configuration. Once this provider is active, select "Edit / Change" in the overview to add, rename or remove passkeys. A star in the overview marks your default provider.</source>
+                <source>Sign in with your fingerprint, your face, your device PIN or a security key. As second factor, the passkey confirms a password login. The page "Edit / Change" of this provider lists your passkeys: add, rename or remove them there. In the overview, a star marks your default provider.</source>
             </trans-unit>
             <trans-unit id="mfa.setupInstructions" resname="mfa.setupInstructions">
                 <source>Create a passkey on this device or on a security key. Your browser shows the next steps. The passkey then signs you in without a password and counts as your second factor when you sign in with a password.</source>

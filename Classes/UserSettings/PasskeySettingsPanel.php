@@ -14,6 +14,7 @@ use Netresearch\NrPasskeysBe\Utility\PasskeyPanelInterface;
 use Netresearch\NrPasskeysBe\Utility\TranslationTrait;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderManifestInterface;
 use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Localization\LanguageService;
@@ -109,7 +110,7 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
             $urls,
             $onMfaPage,
             self::isReadOnlyFor($backendUser),
-            self::defaultSecondFactorTitle(GeneralUtility::makeInstance(MfaProviderRegistry::class), $backendUser),
+            $this->defaultSecondFactorText(GeneralUtility::makeInstance(MfaProviderRegistry::class), $backendUser),
         );
     }
 
@@ -123,20 +124,30 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
     }
 
     /**
-     * Title of the MFA provider the core asks for first after a password login;
-     * empty without an active provider.
+     * Names the MFA provider the core asks for first after a password login, and
+     * whether the user chose it as default; empty without an active provider.
      */
-    public static function defaultSecondFactorTitle(
+    public function defaultSecondFactorText(
         MfaProviderRegistry $registry,
         BackendUserAuthentication $backendUser,
     ): string {
-        $title = $registry
-            ->getFirstAuthenticationAwareProvider($backendUser)
-            ?->getTitle() ?? '';
-        $languageService = $GLOBALS['LANG'] ?? null;
-        $translated      = $title !== '' && $languageService instanceof LanguageService ? $languageService->sL($title) : '';
+        $provider = $registry->getFirstAuthenticationAwareProvider($backendUser);
 
-        return $translated !== '' ? $translated : $title;
+        if (!$provider instanceof MfaProviderManifestInterface) {
+            return '';
+        }
+
+        $title           = $provider->getTitle();
+        $languageService = $GLOBALS['LANG'] ?? null;
+        $translated      = $languageService instanceof LanguageService ? $languageService->sL($title) : '';
+        $mfaSettings     = $backendUser->uc['mfa'] ?? null;
+        $isChosen        = is_array($mfaSettings) && ($mfaSettings['defaultProvider'] ?? '') === $provider->getIdentifier();
+        $text            = $isChosen ? $this->translate('manage.defaultSecondFactor.set', '%s. TYPO3 asks for it first after a password login.') : $this->translate(
+            'manage.defaultSecondFactor.unset',
+            'none chosen. TYPO3 asks for %s first after a password login.',
+        );
+
+        return sprintf($text, $translated !== '' ? $translated : $title);
     }
 
     /**
@@ -146,7 +157,7 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
      * @param array<string, string> $urls                Token-protected backend route URLs
      * @param bool                  $onMfaPage           Whether the panel is on the edit page of the MFA provider
      * @param bool                  $readOnly            Whether to list the passkeys without controls
-     * @param string                $defaultSecondFactor Title of the provider asked for first after a password login
+     * @param string                $defaultSecondFactor Text of defaultSecondFactorText()
      */
     public function buildHtml(
         int $passkeyCount,
@@ -155,14 +166,8 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
         bool $readOnly = false,
         string $defaultSecondFactor = '',
     ): string {
-        $defaultNotice = sprintf(
-            $this->translate(
-                'manage.defaultSecondFactor',
-                'Default second factor: %s. TYPO3 asks for it first after a password login.',
-            ),
-            $defaultSecondFactor,
-        );
-        $infoText = $this->translate(
+        $defaultLabel = $this->translate('manage.defaultSecondFactor', 'Default second factor:');
+        $infoText     = $this->translate(
             'manage.info.passkeys',
             'Passkeys replace your password with biometric or device-based authentication (fingerprint, face, security key). We recommend registering at least two passkeys for backup — for example, your laptop and your phone.',
         );
@@ -228,7 +233,7 @@ final class PasskeySettingsPanel implements PasskeyPanelInterface
         $intro = $onMfaPage ? '' : self::callout('info', $infoText);
 
         // The MFA page has the setting itself; the user settings of the core do not name the default.
-        $defaultHint = $onMfaPage || $defaultSecondFactor === '' ? '' : '<p id="passkey-default-second-factor">' . htmlspecialchars($defaultNotice, ENT_QUOTES, 'UTF-8') . '</p>';
+        $defaultHint = $onMfaPage || $defaultSecondFactor === '' ? '' : '<p id="passkey-default-second-factor"><strong>' . htmlspecialchars($defaultLabel, ENT_QUOTES, 'UTF-8') . '</strong> ' . htmlspecialchars($defaultSecondFactor, ENT_QUOTES, 'UTF-8') . '</p>';
 
         // The core puts its save buttons on the MFA page. They do not touch the passkeys.
         $saveHint      = $onMfaPage && !$readOnly ? '<p id="passkey-save-notice">' . $saveNotice . '</p>' : '';

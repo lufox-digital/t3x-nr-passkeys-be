@@ -640,11 +640,11 @@ final class PasskeySettingsPanelTest extends TestCase
      */
     public static function defaultSecondFactors(): iterable
     {
-        yield 'the chosen default' => [['totp', 'passkey'], 'passkey', 'Title <passkey>'];
+        yield 'the chosen default' => [['totp', 'passkey'], 'passkey', 'Title <passkey>. TYPO3 asks for it first after a password login.'];
 
-        yield 'no default chosen: the first active one' => [['totp', 'passkey'], '', 'Title <totp>'];
+        yield 'no default chosen: the first active one' => [['totp', 'passkey'], '', 'none chosen. TYPO3 asks for Title <totp> first after a password login.'];
 
-        yield 'the chosen default is no longer active' => [['totp'], 'passkey', 'Title <totp>'];
+        yield 'the chosen default is no longer active' => [['totp'], 'passkey', 'none chosen. TYPO3 asks for Title <totp> first after a password login.'];
 
         yield 'no active provider' => [[], 'passkey', ''];
     }
@@ -662,10 +662,7 @@ final class PasskeySettingsPanelTest extends TestCase
         $backendUser     = $this->createMock(BackendUserAuthentication::class);
         $backendUser->uc = ['mfa' => ['defaultProvider' => $default]];
 
-        self::assertSame(
-            $expected,
-            PasskeySettingsPanel::defaultSecondFactorTitle($this->registry($active), $backendUser),
-        );
+        self::assertSame($expected, $this->subject->defaultSecondFactorText($this->registry($active), $backendUser));
     }
 
     #[Test]
@@ -677,7 +674,7 @@ final class PasskeySettingsPanelTest extends TestCase
         GeneralUtility::addInstance(MfaProviderRegistry::class, $this->registry(['totp', 'passkey']));
 
         self::assertStringContainsString(
-            '<p id="passkey-default-second-factor">Default second factor: Title &lt;passkey&gt;. TYPO3 asks for it first after a password login.</p>',
+            '<p id="passkey-default-second-factor"><strong>Default second factor:</strong> Title &lt;passkey&gt;. TYPO3 asks for it first after a password login.</p>',
             $this->subject->render([]),
         );
     }

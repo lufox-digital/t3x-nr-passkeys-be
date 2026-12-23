@@ -229,7 +229,10 @@ final class PasskeySettingsPanelElementTest extends TestCase
         $result = $this
             ->createSubject()
             ->render();
-        self::assertStringContainsString('Default second factor: Passkey title.', $result['html'] ?? '');
+        self::assertStringContainsString(
+            '<strong>Default second factor:</strong> none chosen. TYPO3 asks for Passkey title first',
+            $result['html'] ?? '',
+        );
     }
 
     #[Test]
