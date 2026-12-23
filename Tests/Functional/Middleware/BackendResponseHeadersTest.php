@@ -101,6 +101,7 @@ final class BackendResponseHeadersTest extends FunctionalTestCase
         self::assertContentSecurityPolicy($response);
         self::assertSame('SAMEORIGIN', $response->getHeaderLine('X-Frame-Options'));
         self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
+        self::assertSame('strict-origin-when-cross-origin', $response->getHeaderLine('Referrer-Policy'));
     }
 
     /**
