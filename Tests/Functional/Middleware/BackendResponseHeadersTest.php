@@ -39,9 +39,7 @@ final class BackendResponseHeadersTest extends FunctionalTestCase
 
     protected array $testExtensionsToLoad = ['netresearch/nr-passkeys-be'];
 
-    protected array $configurationToUseInTestInstance = [
-        'EXTENSIONS' => ['nr_passkeys_be' => ['mfaSetupEmailConfirmation' => '1']],
-    ];
+    protected array $configurationToUseInTestInstance = ['EXTENSIONS' => ['nr_passkeys_be' => ['mfaSetupEmailConfirmation' => '1']]];
 
     protected function setUp(): void
     {
@@ -50,7 +48,11 @@ final class BackendResponseHeadersTest extends FunctionalTestCase
         $this
             ->getConnectionPool()
             ->getConnectionForTable('be_users')
-            ->update('be_users', ['admin' => 1, 'email' => 'owner@example.test'], ['uid' => 1]);
+            ->update(
+                'be_users',
+                ['admin' => 1, 'email' => 'owner@example.test'],
+                ['uid' => 1],
+            );
     }
 
     /**
@@ -131,14 +133,20 @@ final class BackendResponseHeadersTest extends FunctionalTestCase
         return $this
             ->get(Application::class)
             ->handle(
-                (new ServerRequest('https://' . self::HOST . $url, $method, 'php://input', ['host' => self::HOST], [
-                    'HTTP_HOST'      => self::HOST,
-                    'HTTPS'          => 'on',
-                    'REMOTE_ADDR'    => '127.0.0.1',
-                    'REQUEST_METHOD' => $method,
-                    'REQUEST_URI'    => $url,
-                    'SCRIPT_NAME'    => $script,
-                ]))
+                (new ServerRequest(
+                    'https://' . self::HOST . $url,
+                    $method,
+                    'php://input',
+                    ['host' => self::HOST],
+                    [
+                        'HTTP_HOST'      => self::HOST,
+                        'HTTPS'          => 'on',
+                        'REMOTE_ADDR'    => '127.0.0.1',
+                        'REQUEST_METHOD' => $method,
+                        'REQUEST_URI'    => $url,
+                        'SCRIPT_NAME'    => $script,
+                    ],
+                ))
                     ->withQueryParams($query)
                     ->withCookieParams(['be_typo_user' => $cookie]),
             );

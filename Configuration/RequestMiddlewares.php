@@ -25,7 +25,8 @@ $behindTheCoreMiddlewares = [
         'typo3/cms-backend/csp-headers',
         'typo3/cms-backend/response-headers',
         'typo3/cms-backend/site-resolver',
-        'typo3/cms-backend/page-context', // TYPO3 14
+        // Only TYPO3 14 has the page context.
+        'typo3/cms-backend/page-context',
         'typo3/cms-core/response-propagation',
     ],
 ];
@@ -55,13 +56,7 @@ return [
         ],
         // Holds back every request that adds a second factor until the emailed
         // code of the account has been entered (option mfaSetupEmailConfirmation).
-        'netresearch/nr-passkeys-be/mfa-setup-email-confirmation' => [
-            'target' => MfaSetupEmailConfirmation::class,
-            ...$behindTheCoreMiddlewares,
-        ],
-        'netresearch/nr-passkeys-be/passkey-setup-interstitial' => [
-            'target' => PasskeySetupInterstitial::class,
-            ...$behindTheCoreMiddlewares,
-        ],
+        'netresearch/nr-passkeys-be/mfa-setup-email-confirmation' => ['target' => MfaSetupEmailConfirmation::class, ...$behindTheCoreMiddlewares],
+        'netresearch/nr-passkeys-be/passkey-setup-interstitial'   => ['target' => PasskeySetupInterstitial::class, ...$behindTheCoreMiddlewares],
     ],
 ];
