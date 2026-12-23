@@ -1,0 +1,1 @@
+- The page that asks a user to set up a passkey, the page of the emailed confirmation code and the answers of TYPO3's Sudo Mode carry the `Content-Security-Policy` header of the backend. The two pages also carry `X-Frame-Options` and `X-Content-Type-Options`. Before, the middlewares of this extension moved them out of the core middlewares that add these headers.
