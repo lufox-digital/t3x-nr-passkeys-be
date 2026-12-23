@@ -41,15 +41,13 @@ final class FrontendMiddlewareOrderTest extends FunctionalTestCase
         $core     = ['typo3/cms-frontend/site', 'typo3/cms-frontend/eid'];
         $expected = [
             'netresearch/nr-passkeys-be/related-origins-document',
-            ...((new Typo3Version())->getMajorVersion() >= 13 ? $core : array_reverse($core)),
+            ...(new Typo3Version())->getMajorVersion() >= 13 ? $core : array_reverse($core),
         ];
 
         // The resolver returns the middleware that runs last first.
-        $stack = array_reverse(
-            array_keys(iterator_to_array($this
-                ->get(MiddlewareStackResolver::class)
-                ->resolve('frontend'))),
-        );
+        $stack = array_reverse(array_keys(iterator_to_array($this
+            ->get(MiddlewareStackResolver::class)
+            ->resolve('frontend'))));
 
         self::assertSame(
             $expected,
