@@ -107,8 +107,9 @@ This extension follows the organisation-wide Lufox policies:
   the people and teams with administrative or write access to this
   repository.
 
-[`.github/CODEOWNERS`](.github/CODEOWNERS) assigns every path of this
-repository to the `@lufox-digital/typo3` team.
+[`.github/CODEOWNERS`](.github/CODEOWNERS) assigns no owner, so no person or
+team is requested for review automatically. To ask for a review, name a
+person on the pull request.
 
 Checks that run on every pull request in this repository:
 

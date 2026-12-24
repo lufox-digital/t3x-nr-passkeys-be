@@ -1,22 +1,5 @@
 # Copyright (c) 2025-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# .github/CODEOWNERS
-# Code ownership for automatic review assignment
-# Documentation: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-
-# Default owners for everything in the repo
-* @lufox-digital/typo3
-
-# Core source code requires team review
-/Classes/ @lufox-digital/typo3
-
-# CI/CD and security-sensitive files require maintainer approval
-/.github/ @lufox-digital/typo3
-/.github/workflows/ @lufox-digital/typo3
-
-# Security policy
-/SECURITY.md @lufox-digital/typo3
-
-# Tests
-/Tests/ @lufox-digital/typo3
+# No path has an owner here, so no person or team is requested automatically.
+# To ask for a review, name a person on the pull request.
