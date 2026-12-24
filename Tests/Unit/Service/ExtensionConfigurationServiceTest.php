@@ -195,6 +195,37 @@ final class ExtensionConfigurationServiceTest extends TestCase
         self::assertSame('localhost', $service->getEffectiveRpId());
     }
 
+    /**
+     * Browsers refuse a relying party ID with a port, while the origin needs it.
+     */
+    #[Test]
+    #[DataProvider('hostHeaders')]
+    public function autoDetectionPutsThePortOnlyIntoTheOrigin(string $httpHost, string $rpId, string $origin): void
+    {
+        $_SERVER['HTTP_HOST'] = $httpHost;
+        $_SERVER['HTTPS']     = 'on';
+        $service              = $this->createService([]);
+        self::assertSame($rpId, $service->getEffectiveRpId());
+        self::assertSame($origin, $service->getEffectiveOrigin());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function hostHeaders(): iterable
+    {
+        // The ID of an installation on the default port must stay, or its passkeys are lost.
+        yield 'host without port' => ['cms.example.com', 'cms.example.com', 'https://cms.example.com'];
+
+        yield 'host with port' => ['cms.example.com:8443', 'cms.example.com', 'https://cms.example.com:8443'];
+
+        yield 'localhost with port' => ['localhost:18437', 'localhost', 'https://localhost:18437'];
+
+        yield 'IPv6 host without port' => ['[::1]', '[::1]', 'https://[::1]'];
+
+        yield 'IPv6 host with port' => ['[::1]:8443', '[::1]', 'https://[::1]:8443'];
+    }
+
     // --- getEffectiveOrigin() tests ---
     #[Test]
     public function getEffectiveOriginReturnsConfiguredOriginWhenSet(): void
