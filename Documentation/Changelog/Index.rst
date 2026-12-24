@@ -31,6 +31,11 @@ Fixed
   confirmation code and the answers of TYPO3's Sudo Mode carry the
   ``Content-Security-Policy`` header of the backend. The two pages also carry
   ``X-Frame-Options``, ``X-Content-Type-Options`` and ``Referrer-Policy``.
+- The pages for multi-factor authentication tell more: the user settings name the
+  default second factor, the passkey card of the overview says where passkeys are
+  managed and that a star marks the default provider, and the edit page of the
+  provider says that passkey changes take effect immediately while "Save" only
+  stores the default provider setting.
 
 1.4.0
 =====
