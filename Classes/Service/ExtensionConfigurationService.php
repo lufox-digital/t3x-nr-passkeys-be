@@ -75,9 +75,10 @@ final readonly class ExtensionConfigurationService
             return $rpId;
         }
 
+        // Without the port: a relying party ID is a host name.
         $host = $this
             ->getNormalizedParams()
-            ->getHttpHost();
+            ->getRequestHostOnly();
 
         if ($host === '') {
             // CLI / cron / background task: no Host header to spoof, so the

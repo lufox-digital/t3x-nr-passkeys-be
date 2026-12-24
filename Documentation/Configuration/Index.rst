@@ -33,7 +33,7 @@ Relying Party settings
 
    The Relying Party identifier. This is typically the domain name of your
    TYPO3 installation (e.g. ``example.com``). If left empty, it is
-   auto-detected from the ``HTTP_HOST`` server variable.
+   auto-detected from the ``HTTP_HOST`` server variable, without the port.
 
    ..  important::
 
@@ -56,7 +56,7 @@ Relying Party settings
 
    The expected origin for WebAuthn operations (e.g.
    ``https://example.com``). If left empty, it is auto-detected from the
-   current request scheme and host.
+   current request scheme, host and port.
 
 ..  confval:: relatedOrigins
 
