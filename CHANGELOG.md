@@ -13,6 +13,25 @@ describes the versions up to 1.1.0.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-24
+
+### Upgrading from 1.4
+
+- No database or configuration change is needed. Clear all caches after the update.
+
+### Fixed
+
+- On TYPO3 13.4 and 14.3 the site is resolved before an eID request is handled again. Since 1.2.0 the frontend middleware for `/.well-known/webauthn` moved the eID handler in front of the site resolver, so eID endpoints of any extension got a request without a site. In nr_passkeys_fe this broke signing in with a passkey and managing passkeys.
+
+- The page that asks a user to set up a passkey, the page of the emailed confirmation code and the answers of TYPO3's Sudo Mode carry the `Content-Security-Policy` header of the backend. The two pages also carry `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy`. Before, the middlewares of this extension moved them out of the core middlewares that add these headers.
+
+- User Settings name the default second factor, the one TYPO3 asks for first after
+  a password login.
+- The passkey card of the MFA overview tells that "Edit / Change" is the place to
+  add, rename or remove passkeys, and that a star marks the default provider.
+- The edit page of the MFA provider "Passkey" tells that passkey changes take
+  effect immediately and that "Save" only stores the default provider setting.
+
 ## [1.4.0] - 2026-12-23
 
 ### Upgrading from 1.3
@@ -121,7 +140,8 @@ describes the versions up to 1.1.0.
 
 See [`Documentation/Changelog/Index.rst`](Documentation/Changelog/Index.rst).
 
-[Unreleased]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.1.1...v1.2.0

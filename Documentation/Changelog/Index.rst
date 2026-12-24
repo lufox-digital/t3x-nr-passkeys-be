@@ -9,6 +9,34 @@
 Changelog
 =========
 
+1.4.1
+=====
+
+Upgrading from 1.4
+------------------
+
+- No database or configuration change is needed. Clear all caches after the
+  update.
+
+Fixed
+-----
+
+- TYPO3 13.4 and 14.3 resolve the site before they answer an ``eID`` request
+  again. Since 1.2.0 the middleware for ``/.well-known/webauthn`` moved the
+  ``eID`` handler in front of the site resolver, so ``eID`` endpoints of other
+  extensions got a request without a site. With ``nr_passkeys_fe``, signing in
+  with a passkey in the frontend answered 500 and managing passkeys answered
+  403.
+- The page that asks a user to set up a passkey, the page of the emailed
+  confirmation code and the answers of TYPO3's Sudo Mode carry the
+  ``Content-Security-Policy`` header of the backend. The two pages also carry
+  ``X-Frame-Options``, ``X-Content-Type-Options`` and ``Referrer-Policy``.
+- The pages for multi-factor authentication tell more: the user settings name the
+  default second factor, the passkey card of the overview says where passkeys are
+  managed and that a star marks the default provider, and the edit page of the
+  provider says that passkey changes take effect immediately while "Save" only
+  stores the default provider setting.
+
 1.4.0
 =====
 
