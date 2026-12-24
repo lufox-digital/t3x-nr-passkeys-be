@@ -14,6 +14,23 @@ use Netresearch\NrPasskeysBe\Middleware\RelatedOriginsDocument;
 
 $coreAuthentication = 'typo3/cms-backend/authentication';
 
+// The two middlewares that answer with a page of their own run behind the core
+// middlewares, so these pages carry the security headers of the backend. They
+// have no "before" anchor: TYPO3 declares no order between the middlewares for
+// the headers, the Sudo Mode and the site, and such an anchor pulls some of
+// them in front of the headers.
+$behindTheCoreMiddlewares = [
+    'after' => [
+        $coreAuthentication,
+        'typo3/cms-backend/csp-headers',
+        'typo3/cms-backend/response-headers',
+        'typo3/cms-backend/site-resolver',
+        // Only TYPO3 14 has the page context.
+        'typo3/cms-backend/page-context',
+        'typo3/cms-core/response-propagation',
+    ],
+];
+
 return [
     'frontend' => [
         // Answers /.well-known/webauthn on the rpId host (WebAuthn related
@@ -41,15 +58,7 @@ return [
         ],
         // Holds back every request that adds a second factor until the emailed
         // code of the account has been entered (option mfaSetupEmailConfirmation).
-        'netresearch/nr-passkeys-be/mfa-setup-email-confirmation' => [
-            'target' => MfaSetupEmailConfirmation::class,
-            'after'  => [$coreAuthentication],
-            'before' => ['typo3/cms-backend/site-resolver'],
-        ],
-        'netresearch/nr-passkeys-be/passkey-setup-interstitial' => [
-            'target' => PasskeySetupInterstitial::class,
-            'after'  => [$coreAuthentication],
-            'before' => ['typo3/cms-backend/site-resolver'],
-        ],
+        'netresearch/nr-passkeys-be/mfa-setup-email-confirmation' => ['target' => MfaSetupEmailConfirmation::class, ...$behindTheCoreMiddlewares],
+        'netresearch/nr-passkeys-be/passkey-setup-interstitial'   => ['target' => PasskeySetupInterstitial::class, ...$behindTheCoreMiddlewares],
     ],
 ];
