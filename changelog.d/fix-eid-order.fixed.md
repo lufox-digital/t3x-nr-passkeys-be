@@ -1,0 +1,1 @@
+- On TYPO3 13.4 and 14.3 the site is resolved before an eID request is handled again. Since 1.2.0 the frontend middleware for `/.well-known/webauthn` moved the eID handler in front of the site resolver, so eID endpoints of any extension got a request without a site. In nr_passkeys_fe this broke signing in with a passkey and managing passkeys.
