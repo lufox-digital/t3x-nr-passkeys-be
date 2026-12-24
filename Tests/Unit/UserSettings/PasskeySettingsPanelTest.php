@@ -19,11 +19,14 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 use TYPO3\CMS\Backend\Routing\UriBuilder;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderManifestInterface;
+use TYPO3\CMS\Core\Authentication\Mfa\MfaProviderRegistry;
 use TYPO3\CMS\Core\Http\Uri;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
+use function in_array;
 use function str_contains;
 use function str_repeat;
 use function strpos;
@@ -513,9 +516,24 @@ final class PasskeySettingsPanelTest extends TestCase
             $html,
         );
 
+        // The save button of the core page looks like it stores a new passkey.
+        self::assertStringContainsString(
+            '<p id="passkey-save-notice">Adding, renaming or removing a passkey takes effect immediately. &quot;Save&quot; only stores the default provider setting of this page.</p>',
+            $html,
+        );
+
         // The core prints the description of the provider above the panel.
         self::assertStringNotContainsString('Passkeys replace your password', $html);
         self::assertStringNotContainsString('for passwordless login', $html);
+    }
+
+    #[Test]
+    public function theNoticeAboutSaveIsOnlyWhereThePasskeysCanBeChangedNextToTheDefaultProviderSetting(): void
+    {
+        self::assertStringContainsString('passkey-save-notice', $this->buildVariant(true, false));
+        self::assertStringNotContainsString('passkey-save-notice', $this->buildVariant(true, true));
+        self::assertStringNotContainsString('passkey-save-notice', $this->buildVariant(false, false));
+        self::assertStringNotContainsString('passkey-save-notice', $this->buildVariant(false, true));
     }
 
     /**
@@ -591,6 +609,95 @@ final class PasskeySettingsPanelTest extends TestCase
         self::assertStringContainsString('id="passkey-add-btn"', $html);
         self::assertStringNotContainsString('You switched to this user.', $html);
         self::assertSame(4, substr_count($html, '<th scope="col">'));
+    }
+
+    /**
+     * @param list<string> $active Identifiers of the active providers
+     */
+    private function registry(array $active): MfaProviderRegistry
+    {
+        $registry = new MfaProviderRegistry();
+
+        foreach (['totp', 'passkey'] as $identifier) {
+            $provider = $this->createMock(MfaProviderManifestInterface::class);
+            $provider
+                ->method('getIdentifier')
+                ->willReturn($identifier);
+            $provider
+                ->method('getTitle')
+                ->willReturn('Title <' . $identifier . '>');
+            $provider
+                ->method('isActive')
+                ->willReturn(in_array($identifier, $active, true));
+            $registry->registerProvider($provider);
+        }
+
+        return $registry;
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string, string}>
+     */
+    public static function defaultSecondFactors(): iterable
+    {
+        yield 'the chosen default' => [['totp', 'passkey'], 'passkey', 'Title <passkey>. TYPO3 asks for it first after a password login.'];
+
+        yield 'no default chosen: the first active one' => [['totp', 'passkey'], '', 'none chosen. TYPO3 asks for Title <totp> first after a password login.'];
+
+        yield 'the chosen default is no longer active' => [['totp'], 'passkey', 'none chosen. TYPO3 asks for Title <totp> first after a password login.'];
+
+        yield 'no active provider' => [[], 'passkey', ''];
+    }
+
+    /**
+     * @param list<string> $active
+     */
+    #[DataProvider('defaultSecondFactors')]
+    #[Test]
+    public function theDefaultSecondFactorIsTheProviderTheCoreAsksForFirst(
+        array $active,
+        string $default,
+        string $expected,
+    ): void {
+        $backendUser     = $this->createMock(BackendUserAuthentication::class);
+        $backendUser->uc = ['mfa' => ['defaultProvider' => $default]];
+
+        self::assertSame($expected, $this->subject->defaultSecondFactorText($this->registry($active), $backendUser));
+    }
+
+    #[Test]
+    public function theUserSettingsNameTheDefaultSecondFactor(): void
+    {
+        $this->setUpBackendUser(1);
+        $GLOBALS['BE_USER']->uc = ['mfa' => ['defaultProvider' => 'passkey']];
+        $this->registerDependencies();
+        GeneralUtility::addInstance(MfaProviderRegistry::class, $this->registry(['totp', 'passkey']));
+
+        self::assertStringContainsString(
+            '<p id="passkey-default-second-factor"><strong>Default second factor:</strong> Title &lt;passkey&gt;. TYPO3 asks for it first after a password login.</p>',
+            $this->subject->render([]),
+        );
+    }
+
+    #[Test]
+    public function thePanelNamesNoDefaultSecondFactorWithoutOneAndOnTheMfaPage(): void
+    {
+        self::assertStringNotContainsString('Default second factor', $this->buildVariant(false, false));
+        self::assertStringNotContainsString(
+            'Default second factor',
+            $this->subject->buildHtml(
+                1,
+                [
+                    'list'            => '/l',
+                    'registerOptions' => '/o',
+                    'registerVerify'  => '/v',
+                    'rename'          => '/r',
+                    'remove'          => '/d',
+                ],
+                true,
+                defaultSecondFactor: 'Passkey',
+            ),
+        );
     }
 
     private function buildVariant(bool $onMfaPage, bool $readOnly): string

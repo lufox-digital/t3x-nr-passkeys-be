@@ -82,5 +82,20 @@ final class PasskeyMfaEditViewTest extends FunctionalTestCase
         self::assertStringContainsString('id="passkey-count">2</span>', $html);
         self::assertMatchesRegularExpression('#data-remove-url="[^"]*/passkeys/manage/remove\?token=#', $html);
         self::assertStringContainsString('User Settings &gt; Passkeys shows the same list.', $html);
+        self::assertStringContainsString('&quot;Save&quot; only stores the default provider setting', $html);
+    }
+
+    #[Test]
+    public function theDescriptionOnTheOverviewCardTellsWhereToManageThePasskeys(): void
+    {
+        $description = $this
+            ->get(MfaProviderRegistry::class)
+            ->getProvider(PasskeyMfaProvider::IDENTIFIER)
+            ->getDescription();
+
+        self::assertStringContainsString(
+            'The page "Edit / Change" of this provider lists your passkeys: add, rename or remove them there. In the overview, a star marks your default provider.',
+            $GLOBALS['LANG']->sL($description),
+        );
     }
 }
