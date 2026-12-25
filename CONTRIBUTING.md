@@ -115,25 +115,27 @@ person on the pull request.
 Checks that run on every pull request in this repository:
 
 - `.github/workflows/checks.yml`: Composer Audit (fails on a security
-  advisory for an installed Composer package) and Opengrep SAST, both
-  through `typo3-ci-workflows`' `security.yml` (`.semgrepignore` names the
+  advisory for an installed Composer package) through `php-checks.yml` and
+  Opengrep SAST through `security.yml`, both of `typo3-ci-workflows`
+  (`.semgrepignore` names the
   paths this repository leaves out of the scan; which Opengrep findings
   block a pull request is set by the organisation's
   [static analysis rule](https://github.com/lufox-digital/.github/blob/main/SECURITY.md#static-analysis-sast));
   Dependency Review (fails on a newly added dependency with a vulnerability
-  of severity high or higher); the PHP licence check (`license-check.yml`,
+  of severity high or higher); the PHP licence check (`php-checks.yml`,
   fails when the `composer licenses` output matches its forbidden-licence
   pattern, which by default refuses `SSPL`, `BSL` and `BUSL` and every
   `SSPL-` or `BUSL-` identifier of any version (`BSL-1.0` passes)); CodeQL
   for the JavaScript and the workflow files (CodeQL has no PHP analysis;
   PHPStan and Opengrep cover the PHP code); Betterleaks secret scanning;
   zizmor for the workflow
-  files; the fuzz test suite; the pull request quality gate
-  (`pr-quality.yml`: a size check on non-draft pull requests and the
-  solo-maintainer auto-approval for non-draft pull requests that an owner,
-  member or collaborator opens from a branch of this repository);
+  files; the fuzz test suite (`php-checks.yml`);
   and the aggregate `All security checks` job, which fails unless every
   one of these jobs succeeded or was skipped.
+- `.github/workflows/pr-quality.yml`: the pull request quality gate, a
+  size check on non-draft pull requests and the solo-maintainer
+  auto-approval for non-draft pull requests that an owner, member or
+  collaborator opens from a branch of this repository.
 - `.github/workflows/ci.yml`: PHP lint, code style, PHPStan level 10,
   Rector, unit tests and functional tests on SQLite for PHP 8.2 to 8.6
   against TYPO3 12.4, 13.4 and 14.3 (PHP 8.6 not with 12.4), the changelog
