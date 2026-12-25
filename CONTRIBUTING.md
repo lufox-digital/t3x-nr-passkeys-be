@@ -45,7 +45,8 @@ All contributions must pass the following quality gates:
 - New features must include unit tests
 - Bug fixes should include a regression test
 - Functional tests need a database: `Build/Scripts/runTests.sh -s functional -d mysql`
-  runs them locally in containers; CI runs them on MySQL in `.github/workflows/ci.yml`
+  runs them locally in containers; CI runs them on SQLite, and on MySQL in one cell per
+  TYPO3 version, in `.github/workflows/ci.yml`
 - Use `declare(strict_types=1)` in all PHP files
 
 ### Code Style
@@ -134,7 +135,7 @@ Checks that run on every pull request in this repository:
   and the aggregate `All security checks` job, which fails unless every
   one of these jobs succeeded or was skipped.
 - `.github/workflows/ci.yml`: PHP lint, code style, PHPStan level 10,
-  Rector, unit tests and functional tests on MySQL for PHP 8.2 to 8.6
+  Rector, unit tests and functional tests on SQLite for PHP 8.2 to 8.6
   against TYPO3 12.4, 13.4 and 14.3 (PHP 8.6 not with 12.4), the changelog
   fragment check, and the documentation rendering; and
   the aggregate `All CI checks` job, which fails unless every CI job
