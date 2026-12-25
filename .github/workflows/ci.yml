@@ -38,10 +38,17 @@ jobs:
       # run with fewer coverage uploads would often miss those lines.
       pull-request-matrix: full
       typo3-packages: '["typo3/cms-core", "typo3/cms-backend", "typo3/cms-setup"]'
-      php-extensions: 'intl, mbstring, xml, openssl, pdo_mysql'
+      php-extensions: 'intl, mbstring, xml, openssl, pdo_mysql, pdo_sqlite'
       run-rector: true
       run-functional-tests: true
-      functional-test-db: 'mysql'
+      # Unit and functional tests of a cell share one job, on SQLite. One cell
+      # per TYPO3 version runs the functional tests on MySQL as well.
+      functional-test-db: 'sqlite'
+      compact-jobs: true
+      functional-db-matrix: >-
+        [{"php":"8.2","typo3":"^12.4","db":"mysql","image":"ghcr.io/netresearch/ci-mirror/mysql:9.6"},
+         {"php":"8.4","typo3":"^13.4","db":"mysql","image":"ghcr.io/netresearch/ci-mirror/mysql:9.6"},
+         {"php":"8.6","typo3":"^14.3","db":"mysql","image":"ghcr.io/netresearch/ci-mirror/mysql:9.6"}]
       upload-coverage: true
       remove-dev-deps: '[{"dep":"netresearch/typo3-ci-workflows","only-for":"^13.4|^14.3"}]'
       # The shared PHPStan job installs phpunit/phpunit:<13 as a migration
