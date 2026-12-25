@@ -60,6 +60,7 @@
 - **Onboarding banner** -- Dismissible banner with passkey explanation, docs link, and administrator contact for encouraged users
 - **Setup interstitial** -- PSR-15 middleware prompts users to register passkeys after login (skippable during grace period)
 - **Admin dashboard** -- Backend module with adoption stats, per-group enforcement controls, user list, and bulk actions
+- **MFA diagnosis and fix** -- The `MFA` view of the module shows the TYPO3 MFA settings and their conflicts with the passkey enforcement; `Fix MFA settings` previews the changes and applies them after a confirmation
 - **Admin management** -- Admins can list, revoke passkeys, send reminders, and unlock locked accounts
 - **Self-service** -- Users register, rename, and remove their own passkeys in User Settings and on the edit page of the MFA provider "Passkey"
 - **Rate limiting** -- Per-endpoint and per-account lockout protection
