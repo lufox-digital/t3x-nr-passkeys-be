@@ -62,6 +62,8 @@ Tests/
 - Use `self::assert*()` not `$this->assert*()`
 - Services with `LoggerInterface` need logger mock in test setUp
 - `web-auth/webauthn-lib` classes are `final` -- use `dg/bypass-finals` + test doubles
+- A functional test lists `'setup'` in `$coreExtensionsToLoad`: this extension requires `typo3/cms-setup`, which is an extension of its own on TYPO3 12.4 and 13.4. A test without it passes on 14.3 only
+- `$double instanceof MockObject` is also true for a `createStub()` object on PHPUnit 11 (the PHP 8.2 cells and all TYPO3 12.4 cells); pass `null` or an explicit argument to a test helper instead
 - Fuzz tests use randomized input; flakes are expected -- re-run to verify
 
 ## Examples (golden samples)
