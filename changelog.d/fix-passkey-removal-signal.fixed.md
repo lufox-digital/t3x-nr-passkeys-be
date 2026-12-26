@@ -1,0 +1,1 @@
+- A login without a user name no longer asks the browser to remove a valid passkey. The extension did so for every passkey it did not find: one of another backend or of the frontend on the same host name, and any passkey while the database did not answer. It now asks only for a passkey that was removed or revoked in this installation.

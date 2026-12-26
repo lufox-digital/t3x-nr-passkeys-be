@@ -646,7 +646,7 @@ final class LoginControllerTest extends TestCase
     }
 
     #[Test]
-    public function verifyActionDiscoverableUnknownCredentialReturnsSignalReason(): void
+    public function verifyActionDiscoverableRetiredCredentialReturnsSignalReason(): void
     {
         $request = $this->createJsonRequest(
             ['assertion' => ['id' => 'orphan-cred', 'response' => []], 'challengeToken' => 'ct_abc123'],
@@ -657,10 +657,13 @@ final class LoginControllerTest extends TestCase
                 new ExtensionConfiguration(discoverableLoginEnabled: true),
             );
 
-        // Credential ID resolves to no user → genuine unknown credential.
+        // Credential ID resolves to no user, and this store removed or revoked it.
         $this->webAuthnService
             ->method('findBeUserUidFromAssertion')
             ->willReturn(null);
+        $this->webAuthnService
+            ->method('isRetiredCredential')
+            ->willReturn(true);
         $this->webAuthnService
             ->expects(self::never())
             ->method('verifyAssertionResponse');
@@ -668,6 +671,36 @@ final class LoginControllerTest extends TestCase
         self::assertSame(401, $response->getStatusCode());
         $body = $this->decodeResponse($response);
         self::assertSame('unknown_credential', $body['reason']);
+    }
+
+    /**
+     * The passkey can belong to another backend or to the frontend of the same
+     * host, and the browser would remove it for all of them.
+     */
+    #[Test]
+    public function verifyActionDiscoverableCredentialNeverSeenHereReturnsNoSignalReason(): void
+    {
+        $request = $this->createJsonRequest(
+            ['assertion' => ['id' => 'other-backend-cred', 'response' => []], 'challengeToken' => 'ct_abc123'],
+        );
+        $this->configService
+            ->method('getConfiguration')
+            ->willReturn(
+                new ExtensionConfiguration(discoverableLoginEnabled: true),
+            );
+        $this->webAuthnService
+            ->method('findBeUserUidFromAssertion')
+            ->willReturn(null);
+        $this->webAuthnService
+            ->expects(self::once())
+            ->method('isRetiredCredential')
+            ->with(
+                self::stringContains('other-backend-cred'),
+            )
+            ->willReturn(false);
+        $response = $this->subject->verifyAction($request);
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame(['error' => 'Authentication failed'], $this->decodeResponse($response));
     }
 
     #[Test]

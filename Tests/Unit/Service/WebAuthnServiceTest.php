@@ -1517,6 +1517,40 @@ final class WebAuthnServiceTest extends TestCase
     }
 
     #[Test]
+    public function isRetiredCredentialAsksTheStoreForTheCredentialOfTheAssertion(): void
+    {
+        [$assertionJson, $credentialId] = $this->buildAssertionJson('example.com', random_bytes(32), 'https://example.com');
+        $this->credentialRepositoryMock
+            ->expects(self::exactly(2))
+            ->method('isRetired')
+            ->with($credentialId)
+            ->willReturn(
+                true,
+                false,
+            );
+        self::assertTrue($this->subject->isRetiredCredential($assertionJson));
+        self::assertFalse($this->subject->isRetiredCredential($assertionJson));
+    }
+
+    /**
+     * A database that does not answer must not make the browser remove a valid passkey.
+     */
+    #[Test]
+    public function isRetiredCredentialIsFalseWhenTheLookupFails(): void
+    {
+        [$assertionJson, $credentialId] = $this->buildAssertionJson('example.com', random_bytes(32), 'https://example.com');
+        $this->credentialRepositoryMock
+            ->expects(self::once())
+            ->method('isRetired')
+            ->with($credentialId)
+            ->willThrowException(
+                new RuntimeException('Connection lost', 1766730001),
+            );
+        self::assertFalse($this->subject->isRetiredCredential($assertionJson));
+        self::assertFalse($this->subject->isRetiredCredential('not valid json'));
+    }
+
+    #[Test]
     public function verifyAssertionResponseThrowsWhenCredentialNotFound(): void
     {
         $rpId                           = 'example.com';

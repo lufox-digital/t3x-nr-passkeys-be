@@ -258,6 +258,23 @@ final readonly class AssertionService
     }
 
     /**
+     * Whether the assertion names a passkey that was removed or revoked here. A
+     * lookup that fails is no proof of that, so it answers false.
+     */
+    public function isRetiredCredential(string $responseJson): bool
+    {
+        try {
+            $publicKeyCredential = $this->ceremonyFactory
+                ->getSerializer()
+                ->deserialize($responseJson, PublicKeyCredential::class, 'json');
+
+            return $publicKeyCredential instanceof PublicKeyCredential && $this->credentialRepository->isRetired($publicKeyCredential->rawId);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Verify an assertion response for the purpose its challenge was issued for.
      *
      * @throws RuntimeException on verification failure
