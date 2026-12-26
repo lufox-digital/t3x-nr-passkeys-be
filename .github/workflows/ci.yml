@@ -46,9 +46,9 @@ jobs:
       functional-test-db: 'sqlite'
       compact-jobs: true
       functional-db-matrix: >-
-        [{"php":"8.2","typo3":"^12.4","db":"mysql","image":"ghcr.io/netresearch/ci-mirror/mysql:9.6"},
-         {"php":"8.4","typo3":"^13.4","db":"mysql","image":"ghcr.io/netresearch/ci-mirror/mysql:9.6"},
-         {"php":"8.6","typo3":"^14.3","db":"mysql","image":"ghcr.io/netresearch/ci-mirror/mysql:9.6"}]
+        [{"php":"8.2","typo3":"^12.4","db":"mysql","image":"ghcr.io/lufox-digital/ci-mirror/mysql:9.6"},
+         {"php":"8.4","typo3":"^13.4","db":"mysql","image":"ghcr.io/lufox-digital/ci-mirror/mysql:9.6"},
+         {"php":"8.6","typo3":"^14.3","db":"mysql","image":"ghcr.io/lufox-digital/ci-mirror/mysql:9.6"}]
       upload-coverage: true
       remove-dev-deps: '[{"dep":"netresearch/typo3-ci-workflows","only-for":"^13.4|^14.3"}]'
       # The shared PHPStan job installs phpunit/phpunit:<13 as a migration
