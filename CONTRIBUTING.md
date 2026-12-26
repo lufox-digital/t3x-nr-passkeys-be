@@ -147,7 +147,8 @@ Checks that run on every pull request in this repository:
   template with that template.
 - `.github/workflows/canonical-formatting.yml`, `harness-verify.yml`,
   `js-tests.yml` (Vitest) and `e2e.yml` (Playwright against TYPO3 13.4 and
-  14.3, skipped when a pull request changes only documentation);
+  14.3, skipped when a pull request changes only documentation; its
+  aggregate job `All E2E checks` always reports);
   `docs.yml` and `ddev-hardening.yml` run when their paths change.
 
 ## License
