@@ -105,6 +105,14 @@ final readonly class WebAuthnService
     }
 
     /**
+     * Whether the assertion names a passkey that was removed or revoked here.
+     */
+    public function isRetiredCredential(string $responseJson): bool
+    {
+        return $this->assertionService->isRetiredCredential($responseJson);
+    }
+
+    /**
      * Verify an assertion response for the purpose its challenge was issued for.
      *
      * @throws RuntimeException on verification failure

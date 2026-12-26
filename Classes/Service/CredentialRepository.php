@@ -62,6 +62,45 @@ final readonly class CredentialRepository
     }
 
     /**
+     * Whether this store knows the credential ID and no longer accepts it: a user
+     * or an administrator removed or revoked it. False for an ID the store has never
+     * seen, which can be a valid passkey of another site or port with the same
+     * relying party ID.
+     */
+    public function isRetired(string $credentialId): bool
+    {
+        $queryBuilder = $this->getQueryBuilder();
+        $queryBuilder
+            ->getRestrictions()
+            ->removeAll();
+
+        return $queryBuilder
+            ->select('uid')
+            ->from(self::TABLE)
+            ->where(
+                $queryBuilder
+                    ->expr()
+                    ->eq(
+                        'credential_id',
+                        // BINARY for the reason given in findByCredentialId().
+                        $queryBuilder->createNamedParameter($credentialId, ParameterType::BINARY),
+                    ),
+                $queryBuilder
+                    ->expr()
+                    ->or(
+                        $queryBuilder
+                            ->expr()
+                            ->eq('deleted', 1),
+                        $queryBuilder
+                            ->expr()
+                            ->gt('revoked_at', 0),
+                    ),
+            )
+            ->executeQuery()
+            ->fetchOne() !== false;
+    }
+
+    /**
      * @return list<Credential>
      */
     public function findByBeUser(int $beUserUid): array

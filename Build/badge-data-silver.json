@@ -9,7 +9,7 @@
   "code_of_conduct_justification": "CODE_OF_CONDUCT.md implements the Contributor Covenant 3.0. Referenced from CONTRIBUTING.md. See https://github.com/lufox-digital/t3x-nr-passkeys-be/blob/main/CODE_OF_CONDUCT.md",
 
   "roles_responsibilities_status": "Met",
-  "roles_responsibilities_justification": "The organisation's access roster lists the people and teams with administrative or write access to this repository. CONTRIBUTING.md defines contributor roles and expectations. See https://github.com/lufox-digital/.github/blob/main/docs/access-roster.md and https://github.com/lufox-digital/t3x-nr-passkeys-be/blob/main/CONTRIBUTING.md",
+  "roles_responsibilities_justification": "The organisation's access roster lists the accounts with administrative or write access to this repository. CONTRIBUTING.md defines contributor roles and expectations. See https://github.com/lufox-digital/.github/blob/main/docs/access-roster.md and https://github.com/lufox-digital/t3x-nr-passkeys-be/blob/main/CONTRIBUTING.md",
 
   "access_continuity_status": "Met",
   "access_continuity_justification": "The GitHub organization (lufox-digital) owns the repository with multiple team members having admin access via @lufox-digital/typo3. Repository access is not dependent on any single individual. The access roster lists the accounts. See https://github.com/lufox-digital/t3x-nr-passkeys-be and https://github.com/lufox-digital/.github/blob/main/docs/access-roster.md",

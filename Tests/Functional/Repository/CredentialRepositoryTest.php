@@ -127,6 +127,31 @@ final class CredentialRepositoryTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function onlyARemovedOrRevokedCredentialIsRetired(): void
+    {
+        $uids = [];
+
+        foreach (['active', 'removed', 'deleted', 'revoked'] as $id) {
+            $uids[$id] = $this->repository->save(new Credential(beUser: 1, credentialId: $id . "\x00\xff", publicKeyCose: 'cose'));
+        }
+
+        self::assertTrue($this->repository->removeOwned($uids['removed'], 1, false));
+        $this->repository->delete($uids['deleted']);
+        $this->repository->revoke($uids['revoked'], 2);
+
+        $retired = [];
+
+        foreach (['active', 'removed', 'deleted', 'revoked', 'never seen here'] as $id) {
+            $retired[$id] = $this->repository->isRetired($id . "\x00\xff");
+        }
+
+        self::assertSame(
+            ['active' => false, 'removed' => true, 'deleted' => true, 'revoked' => true, 'never seen here' => false],
+            $retired,
+        );
+    }
+
+    #[Test]
     public function findByCredentialIdReturnsCredentialWhenFound(): void
     {
         $this->importCSVDataSet(__DIR__ . '/Fixtures/tx_nrpasskeysbe_credential.csv');

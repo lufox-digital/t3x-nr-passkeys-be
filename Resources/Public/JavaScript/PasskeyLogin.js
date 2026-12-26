@@ -412,7 +412,7 @@ function init() {
    * server returns a single-use login token, which is submitted through the
    * standard login form (the auth service consumes it — the challenge is
    * single-use and cannot be verified again). On the discoverable path a
-   * credential the server does not know yields reason "unknown_credential", which
+   * passkey that was removed or revoked yields reason "unknown_credential", which
    * we report to the authenticator via the WebAuthn Signal API.
    */
   async function verifyAndSubmit(credentialResponse, options, challengeToken, username) {
@@ -449,7 +449,7 @@ function init() {
 
     setLoading(false);
 
-    // The server confirmed this credential ID is not (or no longer) registered
+    // The server confirmed that this passkey was removed or revoked there
     // (discoverable path only — never for username-first, to keep the decoy
     // enumeration defence intact). Ask the authenticator to prune the orphan.
     if (data.reason === 'unknown_credential') {
@@ -485,8 +485,8 @@ function init() {
   }
 
   /**
-   * Best-effort WebAuthn Signal API call: report a credential ID the server no
-   * longer recognises so a supporting authenticator/password manager can remove
+   * Best-effort WebAuthn Signal API call: report a passkey that was removed or
+   * revoked on the server so a supporting authenticator/password manager can remove
    * the orphaned passkey. Feature-detected and error-swallowing.
    */
   function signalUnknownCredential(rpId, credentialId) {

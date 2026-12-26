@@ -175,9 +175,9 @@ final readonly class LoginController
      * challenge is single-use, so it cannot be verified twice).
      *
      * Returning a structured result lets the client drive the WebAuthn Signal
-     * API: on the DISCOVERABLE path, a credential ID that is not in the store is
-     * reported as reason "unknown_credential" so the authenticator can prune the
-     * orphaned passkey. The username-first path never sets that reason — the
+     * API: on the DISCOVERABLE path, a passkey that was removed or revoked here is
+     * reported as reason "unknown_credential" so the authenticator can prune it.
+     * The username-first path never sets that reason — the
      * response for "unknown user" and "known user, unknown credential" must be
      * identical, otherwise the decoy (username-enumeration) defence becomes an
      * oracle.
@@ -217,8 +217,8 @@ final readonly class LoginController
     }
 
     /**
-     * Discoverable (usernameless) verify. A credential ID that resolves to no
-     * user is a genuine unknown credential and is reported to the Signal API.
+     * Discoverable (usernameless) verify. A passkey that was removed or revoked
+     * here is reported to the Signal API; any other miss is only refused.
      */
     private function verifyDiscoverable(string $assertion, string $challengeToken, string $ip): ResponseInterface
     {
@@ -229,14 +229,18 @@ final readonly class LoginController
         }
 
         // Resolve the user from the credential ID alone (no signature check yet).
-        // A miss means the authenticator offered a passkey this server does not
-        // know — safe to report: no username is involved, so no enumeration oracle.
+        // No username is involved, so telling a miss apart is no enumeration oracle.
         $beUserUid = $this->webAuthnService->findBeUserUidFromAssertion($assertion);
 
         if ($beUserUid === null) {
+            // The signal removes the passkey for the whole relying party ID. That ID
+            // names a host, which other backends, ports and the frontend share, so an
+            // ID this store has never seen can be a valid passkey of theirs. A failed
+            // lookup is a miss as well and proves nothing.
+            $reason = $this->webAuthnService->isRetiredCredential($assertion) ? ['reason' => 'unknown_credential'] : [];
             usleep(random_int(50000, 150000));
 
-            return new JsonResponse(['error' => self::AUTH_FAILED, 'reason' => 'unknown_credential'], 401);
+            return new JsonResponse(['error' => self::AUTH_FAILED, ...$reason], 401);
         }
 
         return $this->verifyAndIssueToken($assertion, $challengeToken, $beUserUid, '', $ip);
