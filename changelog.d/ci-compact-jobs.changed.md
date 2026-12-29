@@ -1,1 +1,0 @@
-- CI runs the unit and functional tests of a PHP/TYPO3 combination in one job. The functional tests use SQLite, and MySQL in one combination per TYPO3 version.

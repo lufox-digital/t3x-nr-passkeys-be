@@ -13,6 +13,22 @@ describes the versions up to 1.1.0.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-29
+
+### Upgrading from 1.4
+
+- No database or configuration change is needed. Clear all caches after the update.
+
+### Changed
+
+- CI runs the unit and functional tests of a PHP/TYPO3 combination in one job. The functional tests use SQLite, and MySQL in one combination per TYPO3 version.
+
+### Fixed
+
+- A login without a user name no longer asks the browser to remove a valid passkey. The extension did so for every passkey it did not find: one of another backend or of the frontend on the same host name, and any passkey while the database did not answer. It now asks only for a passkey that was removed or revoked in this installation.
+
+- The auto-detected `rpId` no longer contains the port of the host. A backend on another port than the default one, for example `https://localhost:8443`, had an `rpId` that browsers refuse, so no passkey could be registered there without the setting. The auto-detected `origin` keeps the port. On the default port the `rpId` is the same as before, and registered passkeys keep working.
+
 ## [1.4.1] - 2026-12-24
 
 ### Upgrading from 1.4
@@ -140,7 +156,8 @@ describes the versions up to 1.1.0.
 
 See [`Documentation/Changelog/Index.rst`](Documentation/Changelog/Index.rst).
 
-[Unreleased]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/lufox-digital/t3x-nr-passkeys-be/compare/v1.2.0...v1.3.0
