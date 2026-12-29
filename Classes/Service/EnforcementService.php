@@ -13,9 +13,9 @@ use Doctrine\DBAL\ArrayParameterType;
 use Netresearch\NrPasskeysBe\Domain\Dto\EnforcementStatus;
 use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
+use UnexpectedValueException;
 
 use function array_values;
 use function is_numeric;
@@ -71,8 +71,7 @@ final readonly class EnforcementService
             }
 
             $enforcementValue = $group['passkey_enforcement'] ?? '';
-            $level            = EnforcementLevel::tryFrom(is_string($enforcementValue) ? $enforcementValue : '');
-            $level ??= throw new RuntimeException('Invalid passkey group enforcement policy');
+            $level            = EnforcementLevel::tryFrom(is_string($enforcementValue) ? $enforcementValue : '') ?? throw new UnexpectedValueException('Invalid passkey group enforcement policy');
 
             $graceDaysValue = $group['passkey_grace_period_days'] ?? 0;
             $graceDays      = is_numeric($graceDaysValue) ? (int) $graceDaysValue : 0;
