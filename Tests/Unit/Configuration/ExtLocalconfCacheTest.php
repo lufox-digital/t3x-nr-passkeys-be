@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Netresearch\NrPasskeysBe\Tests\Unit\Configuration;
 
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -34,7 +33,6 @@ use function dirname;
  * defined and writes to $GLOBALS, neither of which should leak into other tests.
  */
 #[RunTestsInSeparateProcesses]
-#[PreserveGlobalState(false)]
 final class ExtLocalconfCacheTest extends TestCase
 {
     /**
