@@ -20,6 +20,7 @@ use UnexpectedValueException;
 use function array_values;
 use function is_numeric;
 use function is_string;
+use function min;
 use function time;
 
 /**
@@ -79,8 +80,9 @@ final readonly class EnforcementService
             if ($level->severity() > $effectiveLevel->severity()) {
                 $effectiveLevel     = $level;
                 $effectiveGraceDays = $graceDays;
-            } elseif ($level->severity() === $effectiveLevel->severity() && $level->severity() > 0 && ($effectiveGraceDays === 0 || $graceDays < $effectiveGraceDays)) {
-                $effectiveGraceDays = $graceDays;
+            } elseif ($level === $effectiveLevel) {
+                // At the same level, the shortest grace period applies; 0 days means none
+                $effectiveGraceDays = min($effectiveGraceDays, $graceDays);
             }
         }
 
