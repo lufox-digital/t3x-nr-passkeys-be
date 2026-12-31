@@ -15,6 +15,7 @@ use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\EnforcementService;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -124,6 +125,71 @@ final class EnforcementServiceTest extends TestCase
 
         // Enforced level always has grace period zeroed
         self::assertSame(0, $status->gracePeriodDays);
+    }
+
+    /**
+     * The groups in the order the database returns them.
+     *
+     * @return iterable<string, array{list<array{uid: int, passkey_enforcement: string, passkey_grace_period_days: int}>, int}>
+     */
+    public static function groupsAndTheirGraceDays(): iterable
+    {
+        yield 'shorter period last' => [
+            [
+                ['uid' => 1, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 30],
+                ['uid' => 2, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 14],
+            ],
+            14,
+        ];
+
+        yield 'shorter period first' => [
+            [
+                ['uid' => 1, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 14],
+                ['uid' => 2, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 30],
+            ],
+            14,
+        ];
+
+        yield 'no period first' => [
+            [
+                ['uid' => 1, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 0],
+                ['uid' => 2, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 14],
+            ],
+            0,
+        ];
+
+        yield 'no period last' => [
+            [
+                ['uid' => 1, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 14],
+                ['uid' => 2, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 0],
+            ],
+            0,
+        ];
+
+        yield 'no period on a weaker group' => [
+            [
+                ['uid' => 1, 'passkey_enforcement' => 'encourage', 'passkey_grace_period_days' => 0],
+                ['uid' => 2, 'passkey_enforcement' => 'required', 'passkey_grace_period_days' => 14],
+            ],
+            14,
+        ];
+    }
+
+    /**
+     * @param list<array{uid: int, passkey_enforcement: string, passkey_grace_period_days: int}> $groups
+     */
+    #[Test]
+    #[DataProvider('groupsAndTheirGraceDays')]
+    public function getStatusUsesShortestGracePeriodInEveryOrderOfTheGroups(array $groups, int $expectedDays): void
+    {
+        $this->setUpGroupQuery($groups);
+        $this->credentialRepository
+            ->expects(self::once())
+            ->method('countByBeUser')
+            ->willReturn(0);
+        $status = $this->subject->getStatus(['uid' => 7, 'usergroup' => '1,2', 'passkey_grace_period_start' => 1700000000]);
+        self::assertSame(EnforcementLevel::Required, $status->level);
+        self::assertSame($expectedDays, $status->gracePeriodDays);
     }
 
     #[Test]

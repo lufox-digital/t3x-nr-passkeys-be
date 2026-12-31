@@ -138,7 +138,8 @@ settings, the extension resolves the effective level using two rules:
    group B (Required), the effective level is **Required**.
 2. **Shortest grace period wins among same-level groups.** If two groups are
    both set to Required but with different grace periods (group A: 30 days,
-   group B: 14 days), the effective grace period is **14 days**.
+   group B: 14 days), the effective grace period is **14 days**. The order of
+   the groups does not matter, and 0 days means no grace period.
 
 ..  code-block:: text
     :caption: Multi-group resolution example
