@@ -1,0 +1,1 @@
+- The toggle "What are passkeys?" on the login page is a button that tells assistive technology whether the explanation is open.

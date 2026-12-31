@@ -743,17 +743,19 @@ function buildPasskeyUI(labels) {
   helpContent.appendChild(document.createElement('br'));
   helpContent.appendChild(learnMore);
 
-  const helpLink = document.createElement('a');
-  helpLink.href = '#';
-  helpLink.id = 'passkey-help-link';
-  helpLink.className = 'passkey-help-link small text-muted d-block text-center mb-2';
-  helpLink.textContent = labels.helpTitle || 'What are passkeys?';
-  helpLink.addEventListener('click', function (e) {
-    e.preventDefault();
-    helpContent.classList.toggle('d-none');
+  const helpToggle = document.createElement('button');
+  helpToggle.type = 'button';
+  helpToggle.id = 'passkey-help-link';
+  helpToggle.className = 'passkey-help-link btn btn-link btn-sm text-muted d-block mx-auto mb-2';
+  helpToggle.textContent = labels.helpTitle || 'What are passkeys?';
+  helpToggle.setAttribute('aria-controls', helpContent.id);
+  helpToggle.setAttribute('aria-expanded', 'false');
+  helpToggle.addEventListener('click', function () {
+    const isHidden = helpContent.classList.toggle('d-none');
+    helpToggle.setAttribute('aria-expanded', String(!isHidden));
   });
 
-  container.appendChild(helpLink);
+  container.appendChild(helpToggle);
   container.appendChild(helpContent);
 
   const errorDiv = document.createElement('div');
