@@ -338,10 +338,19 @@ test('passkeys are added, renamed and removed on the edit page of the provider',
         await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
         await expect(dialog).toHaveCount(0);
     };
+    // On a slow server, too, the list is final when the dialog is gone. A row
+    // drawn later would take the click of a fast user, who sees no effect.
+    await page.route(/\/passkeys\/manage\/list/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await route.continue();
+    });
     await remove('Office key');
-    await expect(rows).toHaveCount(1);
+    expect(await rows.count()).toBe(1);
     await expect(status).toHaveText('Passkey removed successfully.');
     await expect(frame.getByRole('button', { name: 'Rename passkey "Laptop"' })).toBeFocused();
+
+    // TYPO3 14 shows its messages above the button until they disappear.
+    await expect(page.locator('typo3-notification-message')).toHaveCount(0, { timeout: 15000 });
 
     // The last passkey stays while the provider is active, and the reason stays readable.
     await remove('Laptop');

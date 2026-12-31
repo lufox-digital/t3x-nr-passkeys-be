@@ -225,13 +225,47 @@ describe('removing', () => {
     button('Remove passkey "Laptop"').click();
     press(modals[0], 'remove');
     await vi.waitFor(() => expect(requests.filter((request) => request.url === '/list')).toHaveLength(2));
+    // Escape closes the dialog at any time.
+    modals[0].hideModal();
 
     byId('passkey-name-input').focus();
     answerList();
 
     await vi.waitFor(() => expect(document.querySelectorAll('#passkey-list-body tr')).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve));
+    // The message is announced later and must not reach the next test.
+    await status();
     expect(document.activeElement).toBe(byId('passkey-name-input'));
+  });
+
+  it('draws the list while the dialog is open, so that no button changes under a click', async () => {
+    await render();
+    let whenClosed;
+    button('Remove passkey "Laptop"').click();
+    modals[0].addEventListener('typo3-modal-hidden', () => {
+      whenClosed = [...document.querySelectorAll('#passkey-list-body tr')];
+    });
+    press(modals[0], 'remove');
+    await status();
+
+    expect(whenClosed).toHaveLength(1);
+    expect(document.querySelector('#passkey-list-body tr')).toBe(whenClosed[0]);
+    expect(requests.filter((request) => request.url === '/list')).toHaveLength(2);
+  });
+
+  it('repeats the hint on the single passkey after the dialog, for screen readers', async () => {
+    await render();
+    const hint = byId('passkey-single-warning');
+    hint.textContent = 'You only have one passkey registered.';
+    const announced = [];
+    button('Remove passkey "Laptop"').click();
+    modals[0].addEventListener('typo3-modal-hidden', () => {
+      new MutationObserver((records) => announced.push(...records)).observe(hint, { childList: true });
+    });
+    press(modals[0], 'remove');
+    await status();
+
+    expect(announced.length).toBeGreaterThan(0);
+    expect(hint.textContent).toBe('You only have one passkey registered.');
   });
 
   it('sends one request when the button of the dialog is pressed twice', async () => {
