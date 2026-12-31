@@ -149,16 +149,23 @@ class PasskeyManagement {
    * returned promise never rejects and callers discard it with `void`.
    */
   async loadPasskeys() {
+    const failure = await this.drawList();
+    if (failure) {
+      this.notify('error', this.translate('js.manage.load.failed', 'Load failed'), failure);
+    }
+  }
+
+  /**
+   * @returns {Promise<string>} why the list could not be loaded, or an empty string
+   */
+  async drawList() {
     try {
       const response = await new AjaxRequest(this.listUrl).get();
       const data = await response.resolve();
       this.renderList(data.credentials, data.enforcementEnabled);
+      return '';
     } catch (error) {
-      this.notify(
-        'error',
-        this.translate('js.manage.load.failed', 'Load failed'),
-        await this.resolveErrorMessage(error, this.translate('js.manage.load.failedBody', 'Failed to load passkeys.')),
-      );
+      return this.resolveErrorMessage(error, this.translate('js.manage.load.failedBody', 'Failed to load passkeys.'));
     }
   }
 
@@ -533,6 +540,7 @@ class PasskeyManagement {
   handleRemove(uid, label, removeBtn = null) {
     const name = label || this.translate('js.manage.unnamed', 'Unnamed');
     let removal = null;
+    let index = -1;
     // Modal renders a string as text, so the label needs no escaping here.
     const modal = Modal.show(
       this.translate('js.manage.remove.confirm.title', 'Remove passkey'),
@@ -557,7 +565,19 @@ class PasskeyManagement {
             if (removal) {
               return;
             }
-            removal = this.removePasskey(uid);
+            // The list is drawn again while the dialog still covers it. Later, a
+            // button could be replaced between the press and the release of the
+            // mouse, and the browser would report no click.
+            index = this.rowIndexOf(removeBtn);
+            removal = this.removePasskey(uid).then(async (result) => {
+              const failure = result.severity === 'error' ? '' : await this.drawList();
+              if (!failure) {
+                return result;
+              }
+              removeBtn?.closest('tr')?.remove();
+              this.showCount(this.listBody.rows.length);
+              return { ...result, severity: 'warning', message: result.message + ' ' + failure };
+            });
             await removal;
             modal.hideModal();
           },
@@ -565,19 +585,20 @@ class PasskeyManagement {
       ],
     );
 
-    // Everything else waits for the dialog to close: the page behind an open
+    // Focus and messages wait for the dialog to close: the page behind an open
     // dialog takes no focus, and screen readers announce none of its changes.
     modal.addEventListener('typo3-modal-hidden', async () => {
       const result = await removal;
       if (result) {
         this.notify(result.severity, result.title, result.message);
       }
-      if (!result || result.severity !== 'success') {
+      if (!result || result.severity === 'error') {
         removeBtn?.focus();
         return;
       }
-      const index = this.rowIndexOf(removeBtn);
-      await this.loadPasskeys();
+      // Putting the text in again makes screen readers announce a hint that
+      // appeared behind the dialog.
+      this.warningEl?.replaceChildren(...this.warningEl.childNodes);
       if (this.hasNoFocus()) {
         this.focusRow(index);
       }

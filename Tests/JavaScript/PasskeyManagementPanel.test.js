@@ -225,13 +225,69 @@ describe('removing', () => {
     button('Remove passkey "Laptop"').click();
     press(modals[0], 'remove');
     await vi.waitFor(() => expect(requests.filter((request) => request.url === '/list')).toHaveLength(2));
+    // Escape closes the dialog at any time.
+    modals[0].hideModal();
 
     byId('passkey-name-input').focus();
     answerList();
 
     await vi.waitFor(() => expect(document.querySelectorAll('#passkey-list-body tr')).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve));
+    // The message is announced later and must not reach the next test.
+    await status();
     expect(document.activeElement).toBe(byId('passkey-name-input'));
+  });
+
+  it('draws the list while the dialog is open, so that no button changes under a click', async () => {
+    await render();
+    let whenClosed;
+    button('Remove passkey "Laptop"').click();
+    modals[0].addEventListener('typo3-modal-hidden', () => {
+      whenClosed = [...document.querySelectorAll('#passkey-list-body tr')];
+    });
+    press(modals[0], 'remove');
+    await status();
+
+    expect(whenClosed).toHaveLength(1);
+    expect(document.querySelector('#passkey-list-body tr')).toBe(whenClosed[0]);
+    expect(requests.filter((request) => request.url === '/list')).toHaveLength(2);
+  });
+
+  it('repeats the hint on the single passkey after the dialog, for screen readers', async () => {
+    await render();
+    const hint = byId('passkey-single-warning');
+    hint.textContent = 'You only have one passkey registered.';
+    const announced = [];
+    button('Remove passkey "Laptop"').click();
+    modals[0].addEventListener('typo3-modal-hidden', () => {
+      new MutationObserver((records) => announced.push(...records)).observe(hint, { childList: true });
+    });
+    press(modals[0], 'remove');
+    await status();
+
+    expect(announced.length).toBeGreaterThan(0);
+    expect(hint.textContent).toBe('You only have one passkey registered.');
+  });
+
+  it('says that the passkey is removed and that the list could not be loaded', async () => {
+    await render();
+    respondWith(({ url }) => {
+      if (url === '/list') {
+        throw { response: { status: 500, json: async () => ({}) } };
+      }
+      return { status: 'ok' };
+    });
+    button('Remove passkey "Laptop"').click();
+    const shownWhileOpen = [];
+    modals[0].addEventListener('typo3-modal-hidden', () => shownWhileOpen.push(...notifications), { capture: true });
+    press(modals[0], 'remove');
+
+    const message = 'Passkey removed successfully. Failed to load passkeys.';
+    expect(await status()).toBe(message);
+    expect(shownWhileOpen).toEqual([]);
+    expect(notifications).toEqual([{ severity: 'warning', title: 'Passkey removed', message }]);
+    expect(button('Remove passkey "Laptop"')).toBeNull();
+    expect(byId('passkey-count').textContent).toBe('1');
+    expect(document.activeElement).toBe(button('Rename passkey "Phone & <b>tablet</b>"'));
   });
 
   it('sends one request when the button of the dialog is pressed twice', async () => {
@@ -270,6 +326,17 @@ describe('removing', () => {
 });
 
 describe('the list', () => {
+  it('says why it is empty when it could not be loaded', async () => {
+    credentials = [];
+    respondWith(() => {
+      throw { response: { status: 403, json: async () => ({ error: 'Not allowed' }) } };
+    });
+    await render();
+
+    expect(await status()).toBe('Not allowed');
+    expect(notifications).toEqual([{ severity: 'error', title: 'Load failed', message: 'Not allowed' }]);
+  });
+
   it('has no controls for an administrator who switched to the user', async () => {
     await render({ readOnly: 'true' });
 
