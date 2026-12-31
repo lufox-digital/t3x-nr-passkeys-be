@@ -23,6 +23,7 @@ use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\EnforcementService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
+use Netresearch\NrPasskeysBe\Service\UserSessionService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -84,6 +85,7 @@ final class ManagementControllerTest extends TestCase
             $this->enforcementService,
             $this->logger,
             new PasskeyMfaChoice(),
+            $this->createStub(UserSessionService::class),
         );
     }
 
@@ -348,6 +350,7 @@ final class ManagementControllerTest extends TestCase
             $this->enforcementService,
             $this->logger,
             new PasskeyMfaChoice(),
+            $this->createStub(UserSessionService::class),
         );
         $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"passkey":{"active":true}}');
         $this->credentialRepository
@@ -437,6 +440,7 @@ final class ManagementControllerTest extends TestCase
             $this->enforcementService,
             $this->logger,
             new PasskeyMfaChoice(),
+            $this->createStub(UserSessionService::class),
         );
         $this->setUpAuthenticatedUser(42, 'editor', 'Editor', mfa: '{"passkey":{"active":true}}');
         $this->credentialRepository
@@ -535,6 +539,7 @@ final class ManagementControllerTest extends TestCase
             $this->enforcementService,
             $this->logger,
             new PasskeyMfaChoice(),
+            $this->createStub(UserSessionService::class),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);
@@ -811,6 +816,7 @@ final class ManagementControllerTest extends TestCase
             $this->enforcementService,
             $this->logger,
             new PasskeyMfaChoice(),
+            $this->createStub(UserSessionService::class),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest([]);
@@ -986,6 +992,7 @@ final class ManagementControllerTest extends TestCase
             $this->enforcementService,
             $this->logger,
             new PasskeyMfaChoice(),
+            $this->createStub(UserSessionService::class),
         );
         $this->setUpAuthenticatedUser(42, 'admin', 'Admin User');
         $request = $this->createJsonRequest(['uid' => 10]);

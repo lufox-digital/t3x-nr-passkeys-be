@@ -198,6 +198,9 @@
             <trans-unit id="admin.passkeys.notification.revokeAllFailed" resname="admin.passkeys.notification.revokeAllFailed">
                 <source>Failed to revoke passkeys</source>
             </trans-unit>
+            <trans-unit id="admin.passkeys.notification.sessionsNotEnded" resname="admin.passkeys.notification.sessionsNotEnded">
+                <source>Sessions of the user are still open. The TYPO3 log has an entry about it.</source>
+            </trans-unit>
             <trans-unit id="admin.passkeys.notification.unlockDone" resname="admin.passkeys.notification.unlockDone">
                 <source>Login lock reset</source>
             </trans-unit>
@@ -605,6 +608,9 @@
             </trans-unit>
             <trans-unit id="js.manage.remove.success.body" resname="js.manage.remove.success.body">
                 <source>Passkey removed successfully.</source>
+            </trans-unit>
+            <trans-unit id="js.manage.remove.sessionsNotEnded" resname="js.manage.remove.sessionsNotEnded">
+                <source>The passkey is removed, but other sessions of your account are still open. Ask an administrator.</source>
             </trans-unit>
             <trans-unit id="js.manage.remove.failed.title" resname="js.manage.remove.failed.title">
                 <source>Remove failed</source>

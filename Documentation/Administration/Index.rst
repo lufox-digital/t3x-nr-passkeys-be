@@ -100,7 +100,8 @@ Revoke a credential
 Revokes a specific passkey for a backend user. The credential
 is not deleted but marked as revoked with a timestamp and the
 revoking admin's UID. Revoked credentials cannot be used for
-authentication.
+authentication. All backend sessions of the user end, see
+:ref:`administration-revoke-sessions`.
 
 This endpoint requires Sudo Mode verification (HTTP 422 if
 not verified).
@@ -136,12 +137,28 @@ Revoke all credentials
     {"beUserUid": 123}
 
 Revokes all passkeys for a backend user at once. Useful for
-device loss or account recovery scenarios.
+device loss or account recovery scenarios. All backend sessions of the
+user end, also when the user had no active passkey left.
 
 This endpoint requires Sudo Mode verification (HTTP 422 if
 not verified).
 
 ..  versionadded:: 0.6.0
+
+..  _administration-revoke-sessions:
+
+Sessions after a revocation
+---------------------------
+
+After a revocation, the user is logged out on every device and has to log in
+again. This also ends sessions in switch-user mode: an administrator who works
+as another user is logged out when a passkey of the administrator is revoked.
+The session that sent the request always stays.
+
+The result is checked, and the backend says when sessions are still open. The
+revocation is stored in this case too. Both endpoints answer with
+``sessionsEnded`` set to ``false``, the dialog in the user record shows a
+warning, and the TYPO3 log has an entry with the uid of the user.
 
 Update group enforcement
 ------------------------

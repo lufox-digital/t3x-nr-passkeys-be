@@ -143,6 +143,21 @@ class PasskeyAdminInfo {
     );
   }
 
+  /**
+   * The revocation is stored in both cases; the server also says when sessions
+   * of the user are still open.
+   */
+  notifyRevoked(title, data) {
+    if (data.sessionsEnded === false) {
+      Notification.warning(
+        title,
+        this.labels.sessionsNotEnded || 'Sessions of the user are still open. The TYPO3 log has an entry about it.',
+      );
+      return;
+    }
+    Notification.success(title);
+  }
+
   sendRevokeRequest(credentialUid) {
     if (this.request instanceof AjaxRequest) {
       this.request.abort();
@@ -156,7 +171,7 @@ class PasskeyAdminInfo {
       .then(async (response) => {
         const data = await response.resolve();
         if (data.status === 'ok') {
-          Notification.success(this.labels.revoked || 'Passkey revoked');
+          this.notifyRevoked(this.labels.revoked || 'Passkey revoked', data);
           this.markItemAsRevoked(credentialUid);
           this.updateStatusAfterRevoke();
         } else {
@@ -185,7 +200,7 @@ class PasskeyAdminInfo {
       .then(async (response) => {
         const data = await response.resolve();
         if (data.status === 'ok') {
-          Notification.success((this.labels.revokeAllDone || 'All passkeys revoked') + ' (' + data.revokedCount + ')');
+          this.notifyRevoked((this.labels.revokeAllDone || 'All passkeys revoked') + ' (' + data.revokedCount + ')', data);
           this.markAllItemsAsRevoked();
         } else {
           Notification.error(this.labels.revokeAllFailed || 'Failed to revoke passkeys', data.error || '');

@@ -13,6 +13,7 @@ use Netresearch\NrPasskeysBe\Controller\AdminController;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
+use Netresearch\NrPasskeysBe\Service\UserSessionService;
 use Netresearch\NrPasskeysBe\Tests\Unit\QueryBuilderMockTrait;
 use Netresearch\NrPasskeysBe\Tests\Unit\RecordingLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -64,6 +65,7 @@ final class AdminControllerTest extends TestCase
             $this->rateLimiterService,
             $this->connectionPool,
             $this->logger,
+            $this->createStub(UserSessionService::class),
         );
     }
 
@@ -326,8 +328,14 @@ final class AdminControllerTest extends TestCase
             ->expects(self::once())
             ->method('resetLockout')
             ->with('lockeduser');
-        $logger   = new RecordingLogger();
-        $subject  = new AdminController($this->credentialRepository, $this->rateLimiterService, $this->connectionPool, $logger);
+        $logger  = new RecordingLogger();
+        $subject = new AdminController(
+            $this->credentialRepository,
+            $this->rateLimiterService,
+            $this->connectionPool,
+            $logger,
+            $this->createStub(UserSessionService::class),
+        );
         $response = $subject->unlockAction($request);
         self::assertSame(200, $response->getStatusCode());
         $context = $logger->contextOf('Admin unlocked user account');
@@ -899,9 +907,15 @@ final class AdminControllerTest extends TestCase
             ->method('getConnectionForTable')
             ->with('be_users')
             ->willReturn($connection);
-        $request  = $this->createJsonRequest(['beUserUid' => 42]);
-        $logger   = new RecordingLogger();
-        $subject  = new AdminController($this->credentialRepository, $this->rateLimiterService, $this->connectionPool, $logger);
+        $request = $this->createJsonRequest(['beUserUid' => 42]);
+        $logger  = new RecordingLogger();
+        $subject = new AdminController(
+            $this->credentialRepository,
+            $this->rateLimiterService,
+            $this->connectionPool,
+            $logger,
+            $this->createStub(UserSessionService::class),
+        );
         $response = $subject->sendReminderAction($request);
         self::assertSame(200, $response->getStatusCode());
         $context = $logger->contextOf('Admin sent passkey reminder');
@@ -981,9 +995,15 @@ final class AdminControllerTest extends TestCase
             ->method('getConnectionForTable')
             ->with('be_users')
             ->willReturn($connection);
-        $request  = $this->createJsonRequest(['beUserUid' => 42]);
-        $logger   = new RecordingLogger();
-        $subject  = new AdminController($this->credentialRepository, $this->rateLimiterService, $this->connectionPool, $logger);
+        $request = $this->createJsonRequest(['beUserUid' => 42]);
+        $logger  = new RecordingLogger();
+        $subject = new AdminController(
+            $this->credentialRepository,
+            $this->rateLimiterService,
+            $this->connectionPool,
+            $logger,
+            $this->createStub(UserSessionService::class),
+        );
         $response = $subject->clearNudgeAction($request);
         self::assertSame(200, $response->getStatusCode());
         $context = $logger->contextOf('Admin cleared passkey nudge');

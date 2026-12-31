@@ -289,14 +289,15 @@ class PasskeyInfoElement extends AbstractFormElement
                     // Server-translated notification labels (the Modal labels are passed via
                     // data-* attributes; these cover the JS Notification.* calls). I18N-3.
                     'labels' => [
-                        'revoked'         => $lang->sL($ll . 'admin.passkeys.notification.revoked'),
-                        'revokeFailed'    => $lang->sL($ll . 'admin.passkeys.notification.revokeFailed'),
-                        'revokeAllDone'   => $lang->sL($ll . 'admin.passkeys.notification.revokeAllDone'),
-                        'revokeAllFailed' => $lang->sL($ll . 'admin.passkeys.notification.revokeAllFailed'),
-                        'unlockDone'      => $lang->sL($ll . 'admin.passkeys.notification.unlockDone'),
-                        'unlockFailed'    => $lang->sL($ll . 'admin.passkeys.notification.unlockFailed'),
-                        'requestFailed'   => $lang->sL($ll . 'admin.passkeys.notification.requestFailed'),
-                        'badgeRevoked'    => $lang->sL($ll . 'admin.passkeys.status.revoked'),
+                        'revoked'          => $lang->sL($ll . 'admin.passkeys.notification.revoked'),
+                        'revokeFailed'     => $lang->sL($ll . 'admin.passkeys.notification.revokeFailed'),
+                        'revokeAllDone'    => $lang->sL($ll . 'admin.passkeys.notification.revokeAllDone'),
+                        'revokeAllFailed'  => $lang->sL($ll . 'admin.passkeys.notification.revokeAllFailed'),
+                        'sessionsNotEnded' => $lang->sL($ll . 'admin.passkeys.notification.sessionsNotEnded'),
+                        'unlockDone'       => $lang->sL($ll . 'admin.passkeys.notification.unlockDone'),
+                        'unlockFailed'     => $lang->sL($ll . 'admin.passkeys.notification.unlockFailed'),
+                        'requestFailed'    => $lang->sL($ll . 'admin.passkeys.notification.requestFailed'),
+                        'badgeRevoked'     => $lang->sL($ll . 'admin.passkeys.status.revoked'),
                     ],
                 ],
             );

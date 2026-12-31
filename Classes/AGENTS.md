@@ -48,6 +48,7 @@ TYPO3 extension source code. Namespace: `Netresearch\NrPasskeysBe`. Follows PER-
 | `Service/RateLimiterService.php` | Per-endpoint rate limiting + account lockout |
 | `Service/SudoModeTokenService.php` | Single-use Sudo Mode token bound to user, session and claim, signed with its own context |
 | `Service/SudoModeTotpService.php` | Checks a code for the Sudo Mode dialog with the core TOTP provider, which counts wrong attempts and locks itself |
+| `Service/UserSessionService.php` | Ends the backend sessions of a user after a passkey is removed or revoked, also those in switch-user mode that the user started. The current session of the acting user always stays; it gets a new ID only when it belongs to the affected user |
 | `Service/EnforcementService.php` | Evaluates enforcement level and grace period for a user |
 | `Service/AdoptionStatsService.php` | Calculates adoption metrics for dashboard |
 | `Service/ExtensionConfigurationService.php` | Reads extension configuration + centralized encryptionKey access |

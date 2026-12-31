@@ -173,6 +173,18 @@ describe('revoking one passkey', () => {
     expect(info.request).toBeNull();
   });
 
+  it('warns when the passkey is revoked but the sessions of the user go on', async () => {
+    respondWith(() => ({ status: 'ok', sessionsEnded: false }));
+    item(21).querySelector('button').click();
+    press(modals[0], 'revoke');
+    await flush();
+
+    expect(notifications).toEqual([
+      { severity: 'warning', title: 'Passkey revoked', message: expect.stringContaining('Sessions of the user are still open') },
+    ]);
+    expect(item(21).dataset.passkeyStatus).toBe('revoked');
+  });
+
   it('ignores a revoke for an item that is no longer in the list', () => {
     expect(() => info.markItemAsRevoked(99)).not.toThrow();
   });
@@ -196,6 +208,18 @@ describe('revoking all passkeys', () => {
     expect(element.querySelectorAll('.t3js-passkey-revoke-button')).toHaveLength(0);
     expect(revokeAllButton().hasAttribute('disabled')).toBe(true);
     expect(statusLabel().innerText).toBe('No passkeys');
+  });
+
+  it('warns when all passkeys are revoked but the sessions of the user go on', async () => {
+    respondWith(() => ({ status: 'ok', revokedCount: 2, sessionsEnded: false }));
+    revokeAllButton().click();
+    press(modals[0], 'revokeAll');
+    await flush();
+
+    expect(notifications).toEqual([
+      { severity: 'warning', title: 'All passkeys revoked (2)', message: expect.stringContaining('Sessions of the user are still open') },
+    ]);
+    expect(item(22).dataset.passkeyStatus).toBe('revoked');
   });
 
   it('sends nothing when cancelled', () => {

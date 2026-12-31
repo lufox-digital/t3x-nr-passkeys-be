@@ -21,6 +21,7 @@ use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\EnforcementService;
 use Netresearch\NrPasskeysBe\Service\ExtensionConfigurationService;
+use Netresearch\NrPasskeysBe\Service\UserSessionService;
 use Netresearch\NrPasskeysBe\Service\WebAuthnService;
 use Netresearch\NrPasskeysBe\Utility\TypeCastTrait;
 use Psr\Http\Message\ResponseInterface;
@@ -54,6 +55,7 @@ final readonly class ManagementController
         private EnforcementService $enforcementService,
         private LoggerInterface $logger,
         private PasskeyMfaChoice $passkeyMfaChoice,
+        private UserSessionService $userSessionService,
     ) {}
 
     /**
@@ -309,7 +311,7 @@ final readonly class ManagementController
     }
 
     /**
-     * Remove a passkey.
+     * Remove a passkey and end the user's other sessions.
      *
      * POST /passkeys/manage/remove
      * Body: { "uid": 123 }
@@ -406,7 +408,7 @@ final readonly class ManagementController
 
         $this->logger->info('Passkey removed', ['be_user_uid' => $user->uid, 'credential_uid' => $credentialUid]);
 
-        return new JsonResponse(['status' => 'ok']);
+        return new JsonResponse(['status' => 'ok', 'sessionsEnded' => $this->userSessionService->endSessions($user->uid)]);
     }
 
     /**

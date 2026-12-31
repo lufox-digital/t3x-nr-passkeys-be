@@ -241,6 +241,10 @@ The extension supports two credential removal mechanisms:
    authentication, providing a clear audit trail of who
    revoked the credential and when.
 
+Both end the backend sessions of the user, also those in switch-user mode
+that the user started. The session that sent the request stays. When it
+belongs to the same user, it gets a new session ID.
+
 Label sanitization
 ==================
 
