@@ -141,6 +141,7 @@ final readonly class UserSessionService
         set_error_handler(static fn (): bool => true);
 
         try {
+            // nosemgrep: unserialize-use -- no classes allowed, and the data comes from TYPO3's session storage
             $data = unserialize($sessionData, ['allowed_classes' => false]);
         } finally {
             restore_error_handler();
