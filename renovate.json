@@ -2,5 +2,12 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>lufox-digital/renovate-config"
+  ],
+  "packageRules": [
+    {
+      "description": "Version 6 has no name for the relying party: the browser gets the domain in its place. This extension has the setting rpName for that name. Lift this when the setting is removed or has another use.",
+      "matchPackageNames": ["web-auth/webauthn-lib"],
+      "allowedVersions": "<6"
+    }
   ]
 }
