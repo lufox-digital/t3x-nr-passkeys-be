@@ -16,7 +16,7 @@ use TYPO3\CMS\Core\Log\LogLevel;
 use TYPO3\CMS\Core\Log\Writer\FileWriter;
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 
-\defined('TYPO3') || exit;
+\defined('TYPO3') || exit();
 
 // Register passkey authentication service with priority 80 (higher than SaltedPasswordService at 50)
 ExtensionManagementUtility::addService(

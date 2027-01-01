@@ -8,7 +8,7 @@
 declare(strict_types=1);
 use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 
-\defined('TYPO3') || exit;
+\defined('TYPO3') || exit();
 $tempColumns = [
     'passkey_enforcement' => [
         'label'       => 'LLL:EXT:nr_passkeys_be/Resources/Private/Language/locallang_db.xlf:be_groups.passkey_enforcement',
