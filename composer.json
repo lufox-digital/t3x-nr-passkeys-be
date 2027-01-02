@@ -33,7 +33,7 @@
     },
     "require-dev": {
         "netresearch/typo3-ci-workflows": "^2.3.2",
-        "ergebnis/phpstan-rules": "^2.6",
+        "ergebnis/phpstan-rules": "^2.8",
         "dg/bypass-finals": "^1.9",
         "phpunit/phpunit": "^11.5 || ^12.1 || ^13.0",
         "phpstan/phpstan": "^2.1",
