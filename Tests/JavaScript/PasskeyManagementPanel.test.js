@@ -300,6 +300,17 @@ describe('removing', () => {
     expect(requests.filter((request) => request.url === '/remove')).toHaveLength(1);
   });
 
+  it('warns when the other sessions go on, and still reloads the list', async () => {
+    await render();
+    respondWith(({ url }) => (url === '/list' ? { credentials: [credentials[1]] } : { status: 'ok', sessionsEnded: false }));
+    button('Remove passkey "Laptop"').click();
+    press(modals[0], 'remove');
+
+    expect(await status()).toContain('other sessions of your account are still open');
+    expect(notifications).toEqual([expect.objectContaining({ severity: 'warning', title: 'Passkey removed' })]);
+    await vi.waitFor(() => expect(document.querySelectorAll('#passkey-list-body tr')).toHaveLength(1));
+  });
+
   it('shows the refusal only after the dialog has closed and focuses the button again', async () => {
     credentials.pop();
     await render();

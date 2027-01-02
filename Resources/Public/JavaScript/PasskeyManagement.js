@@ -606,7 +606,7 @@ class PasskeyManagement {
   }
 
   /**
-   * @returns {Promise<{severity: 'success'|'error', title: string, message: string}>}
+   * @returns {Promise<{severity: 'success'|'warning'|'error', title: string, message: string}>}
    */
   async removePasskey(uid) {
     const failure = (message) => ({
@@ -622,6 +622,16 @@ class PasskeyManagement {
       const data = await response.resolve();
       if (data.status !== 'ok') {
         return failure(data.error || fallback);
+      }
+      if (data.sessionsEnded === false) {
+        return {
+          severity: 'warning',
+          title: this.translate('js.manage.remove.success.title', 'Passkey removed'),
+          message: this.translate(
+            'js.manage.remove.sessionsNotEnded',
+            'The passkey is removed, but other sessions of your account are still open. Ask an administrator.',
+          ),
+        };
       }
       return {
         severity: 'success',

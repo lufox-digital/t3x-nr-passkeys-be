@@ -15,6 +15,7 @@ use Netresearch\NrPasskeysBe\Domain\Enum\EnforcementLevel;
 use Netresearch\NrPasskeysBe\Domain\Model\Credential;
 use Netresearch\NrPasskeysBe\Service\CredentialRepository;
 use Netresearch\NrPasskeysBe\Service\RateLimiterService;
+use Netresearch\NrPasskeysBe\Service\UserSessionService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
@@ -48,6 +49,7 @@ final readonly class AdminController
         private RateLimiterService $rateLimiterService,
         private ConnectionPool $connectionPool,
         private LoggerInterface $logger,
+        private UserSessionService $userSessionService,
     ) {}
 
     /**
@@ -82,7 +84,8 @@ final readonly class AdminController
     }
 
     /**
-     * Remove/revoke a specific passkey for a backend user.
+     * Remove/revoke a specific passkey for a backend user and end the user's
+     * sessions.
      *
      * POST /passkeys/admin/remove
      * Body: { "beUserUid": 123, "credentialUid": 456 }
@@ -122,7 +125,7 @@ final readonly class AdminController
             ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid, 'credential_uid' => $credentialUid],
         );
 
-        return new JsonResponse(['status' => 'ok']);
+        return new JsonResponse(['status' => 'ok', 'sessionsEnded' => $this->userSessionService->endSessions($beUserUid)]);
     }
 
     /**
@@ -177,7 +180,7 @@ final readonly class AdminController
     }
 
     /**
-     * Revoke all active passkeys for a backend user.
+     * Revoke all active passkeys for a backend user and end the user's sessions.
      *
      * POST /passkeys/admin/revoke-all
      * Body: { "beUserUid": 123 }
@@ -211,7 +214,13 @@ final readonly class AdminController
             ['admin_uid' => $admin->uid, 'be_user_uid' => $beUserUid, 'revoked_count' => $revokedCount],
         );
 
-        return new JsonResponse(['status' => 'ok', 'revokedCount' => $revokedCount]);
+        return new JsonResponse(
+            [
+                'status'        => 'ok',
+                'revokedCount'  => $revokedCount,
+                'sessionsEnded' => $this->userSessionService->endSessions($beUserUid),
+            ],
+        );
     }
 
     /**
